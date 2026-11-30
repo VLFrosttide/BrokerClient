@@ -83,3 +83,14 @@ static markup and the pages re‑render what they build themselves.
 
 * `../InsuranceServer` — the API (`/client/requests`, `/requests`, WebSocket).
 * `../Insurance` — the office client (the request cards on its dashboard).
+
+## Building and publishing
+
+`npm run build` only builds; nothing is published locally unless a CI tag is
+present, so it is the safe command for producing an installer
+(`dist/Broker Setup <version>.exe`). 
+`npm run dist` is `electron-builder --publish always`: it builds **and** creates the GitHub
+release, which needs a token with write access to the repository.
+
+`electron-builder` reads `GH_TOKEN` (or `GITHUB_TOKEN`) from the environment:
+
