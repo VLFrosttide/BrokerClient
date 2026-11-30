@@ -1,0 +1,48 @@
+# Dependencies
+node_modules/
+
+# Build output (electron-builder)
+dist/
+build/
+build/Release
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Diagnostic reports
+report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+
+# Runtime data
+pids/
+*.pid
+*.seed
+*.pid.lock
+*.tsbuildinfo
+.eslintcache
+.npm
+
+# Images generated locally at runtime (the renderer works without them)
+renderer/EssencePics/
+renderer/CurrencyPics/
+renderer/SaveIconPics/
+
+# No real scans or customer documents in the test suite. The OCR test builds a
+# synthetic image at runtime instead.
+test/fixtures/
+
+# Yarn 2+
+.yarn/cache
+.yarn/unplugged
+.yarn/build-state.yml
+.yarn/install-state.gz
+.pnp.*

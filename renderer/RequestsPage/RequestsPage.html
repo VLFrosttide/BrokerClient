@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="bg">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Content-Security-Policy, enforced here because a file:// page gets no
+         headers from the main process. The API origin must match API_DOMAIN in
+         src/config.js; test/client/csp.test.cjs fails if the two drift apart. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://bulsig.online wss://bulsig.online http://127.0.0.1:5501 ws://127.0.0.1:5501; manifest-src 'self'"
+    />
+    <title>Broker - Requests</title>
+    <link rel="stylesheet" href="../app.css" />
+    <link rel="stylesheet" href="RequestsPage.css" />
+  </head>
+  <body>
+    <div id="App">
+      <header id="PageHeader">
+        <div class="row">
+          <h1 data-i18n="requests.title">Заявки</h1>
+          <span id="HeaderSub" class="muted"></span>
+          <div class="spacer"></div>
+          <!-- Automatic printing of the files of an approved request. Lives on
+               this computer (localStorage), like the printer itself. -->
+          <label class="auto-print" title="">
+            <input id="AutoPrintInput" type="checkbox" />
+            <span data-i18n="requests.autoPrint">Автоматичен печат</span>
+          </label>
+          <div id="LangSwitch"></div>
+          <button id="LogoutButton" class="secondary" type="button" data-i18n="logout">
+            Изход
+          </button>
+        </div>
+        <nav id="Nav" class="row"></nav>
+      </header>
+      <main id="Content"></main>
+    </div>
+
+    <div id="ModalBackdrop" class="hidden">
+      <div id="Modal">
+        <div class="row">
+          <h2 id="ModalTitle"></h2>
+          <div class="spacer"></div>
+          <button id="ModalClose" class="secondary small" type="button" data-i18n="close">
+            Затвори
+          </button>
+        </div>
+        <div id="ModalBody"></div>
+      </div>
+    </div>
+
+    <div id="ToastHost"></div>
+
+    <script src="../common.js" defer></script>
+    <script src="../requestsSearch.js" defer></script>
+    <script src="../requestsStatus.js" defer></script>
+    <script src="../documents.js" defer></script>
+    <script src="../realtime.js" defer></script>
+    <script src="RequestsPage.js" defer></script>
+  </body>
+</html>

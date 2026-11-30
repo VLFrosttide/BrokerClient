@@ -1,0 +1,41 @@
+"use strict";
+// The bridge between the window and the main process.
+//
+// Only what the broker pages actually need: the API host (read from
+// src/config.js through the command line arguments main.js passes down), page
+// navigation restricted by the main process, silent printing and the two
+// diagnostics helpers the login form uses.
+
+const { ipcRenderer, contextBridge } = require("electron");
+
+const ArgValue = (prefix) => {
+  const hit = (process.argv || []).find((arg) => String(arg).startsWith(prefix));
+  return hit ? String(hit).slice(prefix.length) : "";
+};
+
+const API_BASE = ArgValue("--api-base=");
+const WS_URL = ArgValue("--ws-url=");
+
+contextBridge.exposeInMainWorld("bridge", {
+  // renderer/common.js reads these as API_BASE / WS_URL.
+  ApiBase: API_BASE,
+  WsUrl: WS_URL,
+
+  // Navigate to one of this client's own pages (the main process refuses
+  // anything that is not in its allow-list).
+  LoadNewPage: (page) => {
+    ipcRenderer.send("LoadPage", page);
+  },
+
+  // Print one document silently on the default printer.
+  // file: { filename, mimeType, base64 }
+  PrintDocument: (file) => ipcRenderer.invoke("PrintDocument", file),
+
+  // Timed GET /ping from the main process (DNS/connect/TLS/first byte), used to
+  // explain a failed login.
+  DiagnoseServer: () => ipcRenderer.invoke("ServerDiagnose"),
+
+  // Append one line to userData/logs/network.log.
+  LogEvent: (channel, message) =>
+    ipcRenderer.send("ClientLog", String(channel || "client"), String(message || "")),
+});

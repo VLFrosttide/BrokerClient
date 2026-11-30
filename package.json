@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json.schemastore.org/package.json",
+  "name": "broker-client",
+  "productName": "Broker",
+  "version": "1.0.0",
+  "description": "Broker client: send requests to the office and receive the approved documents",
+  "license": "ISC",
+  "author": "Frosttide",
+  "type": "module",
+  "main": "src/main.js",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/VLFrosttide/BrokerClient.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run-all.cjs",
+    "build": "electron-builder",
+    "pack": "electron-builder --dir",
+    "dist": "electron-builder --publish always"
+  },
+  "build": {
+    "appId": "com.frosttide.brokerclient",
+    "productName": "Broker",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "renderer/**/*",
+      "Icons/**/*",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "VLFrosttide",
+        "repo": "BrokerClient",
+        "releaseType": "release"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "Icons/frosttide23.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "devDependencies": {
+    "electron": "latest",
+    "electron-builder": "latest"
+  }
+}
