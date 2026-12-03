@@ -36,8 +36,9 @@ const DRAFT_QUEUE_KEY = "queuedRequests";
 const PRINTED_KEY = "printedDocuments";
 const AUTO_PRINT_KEY = "autoPrintApproved";
 
-const MAX_FILES = 5;
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const MAX_FILES = MAX_REQUEST_FILES;
+const MAX_FILE_BYTES = MAX_REQUEST_FILE_BYTES;
+const MIN_FILES = MIN_REQUEST_FILES;
 const REFRESH_MS = 60000;
 
 // The list as the server last sent it, plus what the broker typed.
@@ -60,6 +61,7 @@ let printingNow = new Set();
 function renderHeader() {
   document.title = `${t("requests.title")} - Broker`;
   HeaderSub.textContent = username;
+  HeaderSub.title = username;
 
   const langSwitch = buildLangSwitch(() => {
     renderHeader();
@@ -77,7 +79,7 @@ function renderHeader() {
 
 function renderNav() {
   const button = el("button", t("requests.title"), {
-    class: "secondary nav-btn active",
+    class: "nav-btn active",
     type: "button",
   });
   Nav.replaceChildren(button);
@@ -151,18 +153,25 @@ function render() {
   renderNav();
 
   const toolbar = el("div", null, { class: "page-head" });
-  toolbar.appendChild(el("h2", t("requests.title")));
+  const heading = el("div", null, { class: "page-heading" });
+  heading.appendChild(el("h2", t("requests.title")));
   const countPending = Number(state.counts.pending) || 0;
   if (countPending > 0) {
-    toolbar.appendChild(
+    heading.appendChild(
       el("span", `${countPending} ${t("requests.status.pending").toLowerCase()}`, {
-        class: "muted",
+        class: "count-chip",
       })
     );
   }
-  const spacer = el("div", null, { class: "spacer" });
-  toolbar.appendChild(spacer);
-  const newButton = el("button", t("requests.new"), { type: "button" });
+  toolbar.appendChild(heading);
+  toolbar.appendChild(el("div", null, { class: "spacer" }));
+
+  const newButton = el("button", null, { type: "button", class: "primary-action" });
+  const plus = el("span", null, { class: "btn-icon", "aria-hidden": "true" });
+  plus.innerHTML =
+    '<svg viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14"/></svg>';
+  newButton.appendChild(plus);
+  newButton.appendChild(document.createTextNode(t("requests.new")));
   newButton.addEventListener("click", openNewRequest);
   toolbar.appendChild(newButton);
 
@@ -183,6 +192,10 @@ function render() {
 function searchBar() {
   const wrapper = el("div", null, { class: "email-search" });
   const field = el("div", null, { class: "email-search-field" });
+
+  const icon = el("span", null, { class: "email-search-icon", "aria-hidden": "true" });
+  icon.innerHTML =
+    '<svg viewBox="0 0 24 24" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16.2 16.2 4.3 4.3"/></svg>';
 
   const input = el("input", null, {
     type: "text",
@@ -225,23 +238,52 @@ function searchBar() {
 
   field.appendChild(input);
   field.appendChild(clearButton);
+  field.appendChild(icon);
   wrapper.appendChild(field);
   return wrapper;
+}
+
+function skeletonCards() {
+  const grid = el("div", null, { class: "request-cards" });
+  for (let i = 0; i < 6; i++) {
+    const card = el("div", null, { class: "request-card is-skeleton" });
+    const open = el("div", null, { class: "request-card-open" });
+    open.appendChild(el("span", null, { class: "sk sk-badge" }));
+    open.appendChild(el("span", null, { class: "sk sk-title" }));
+    open.appendChild(el("span", null, { class: "sk sk-line" }));
+    open.appendChild(el("span", null, { class: "sk sk-line short" }));
+    card.appendChild(open);
+    grid.appendChild(card);
+  }
+  return grid;
+}
+
+// A quiet, centred explanation instead of a bare line of grey text.
+function emptyState(message, kind) {
+  const box = el("div", null, { class: `empty-state ${kind || ""}`.trim() });
+  const icon = el("span", null, { class: "empty-state-icon", "aria-hidden": "true" });
+  icon.innerHTML =
+    kind === "search"
+      ? '<svg viewBox="0 0 24 24" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="m16.2 16.2 4.3 4.3"/></svg>'
+      : '<svg viewBox="0 0 24 24" focusable="false"><path d="M4 7.5 12 3l8 4.5v9L12 21l-8-4.5z"/><path d="M12 12v9M4 7.5 12 12l8-4.5"/></svg>';
+  box.appendChild(icon);
+  box.appendChild(el("p", message, { class: "empty-state-text" }));
+  return box;
 }
 
 function cardsContainer() {
   const host = el("div", null, { id: "RequestCardsHost" });
 
   if (state.loading) {
-    host.appendChild(el("p", t("loading"), { class: "muted" }));
+    host.appendChild(skeletonCards());
     return host;
   }
   if (state.error) {
+    const box = emptyState(state.error, "error");
     const retry = el("button", t("retry"), { class: "secondary small", type: "button" });
     retry.addEventListener("click", () => void loadRequests());
-    const message = el("p", state.error, { class: "muted" });
-    host.appendChild(message);
-    host.appendChild(retry);
+    box.appendChild(retry);
+    host.appendChild(box);
     return host;
   }
 
@@ -252,14 +294,12 @@ function cardsContainer() {
 
   if (searching && matches.length === 0) {
     host.appendChild(
-      el("p", fmt(t("requests.searchNoResults"), { q: state.query.trim() }), {
-        class: "muted",
-      })
+      emptyState(fmt(t("requests.searchNoResults"), { q: state.query.trim() }), "search")
     );
     return host;
   }
   if (state.requests.length === 0) {
-    host.appendChild(el("p", t("requests.empty"), { class: "muted" }));
+    host.appendChild(emptyState(t("requests.empty"), "empty"));
     return host;
   }
 
@@ -292,13 +332,46 @@ function cardsContainer() {
 // One card
 // ---------------------------------------------------------------------------
 
+// The client/vehicle facts a request carries. They travel inside the body
+// today (see requestFields.js), so they are parsed from it; a value the server
+// stores as a field wins when it exists.
+function requestInfo(request) {
+  const fields = (request && request.fields) || {};
+  const parsed = parseBrokerInfo(request && request.body);
+  const info = {};
+  for (const [key] of REQUEST_INFO_KEYS) {
+    const stored = fields[key];
+    info[key] =
+      stored !== undefined && stored !== null && String(stored).trim() !== ""
+        ? String(stored).trim()
+        : parsed[key] || "";
+  }
+  return info;
+}
+
+/** The card's heading: the client, then the car, then the blanc. */
+function requestTitle(request) {
+  const info = requestInfo(request);
+  if (info.clientName) return info.clientName;
+  const fields = (request && request.fields) || {};
+  if (fields.carNumber) return String(fields.carNumber);
+  if (fields.blancNumber !== null && fields.blancNumber !== undefined) {
+    return `${t("requests.fields.blancNumber")} ${fields.blancNumber}`;
+  }
+  return (request && request.subject) || t("requests.title");
+}
+
 function requestCard(request) {
   const status = normalizeRequestStatus(request.status);
   const card = el("div", null, { class: `request-card is-${status}` });
 
   const open = el("button", null, { class: "request-card-open", type: "button" });
 
-  const badge = el("span", t(requestBadgeKey(request)), { class: "request-badge" });
+  // Status badge on the left, when it arrived on the right.
+  const top = el("div", null, { class: "request-card-top" });
+  const badge = el("span", null, { class: "request-badge" });
+  badge.appendChild(el("span", null, { class: "request-badge-dot" }));
+  badge.appendChild(document.createTextNode(t(requestBadgeKey(request))));
   if (status === "approved") badge.classList.add("is-approved");
   if (status === "rejected") badge.classList.add("is-rejected");
   if (
@@ -308,16 +381,23 @@ function requestCard(request) {
   ) {
     badge.classList.add("is-office");
   }
-  open.appendChild(badge);
+  top.appendChild(badge);
+  top.appendChild(el("span", null, { class: "spacer" }));
 
-  open.appendChild(
-    el("span", request.subject || t("requests.title"), {
-      class: "request-card-title",
-    })
-  );
+  const time = el("span", null, { class: "request-card-time" });
+  time.appendChild(el("span", formatDateTime(request.createdAt || request.updatedAt)));
+  if (request.handledByName) time.appendChild(el("span", request.handledByName));
+  top.appendChild(time);
+  open.appendChild(top);
 
-  const fieldList = policyFieldList(request);
-  if (fieldList) open.appendChild(fieldList);
+  const title = requestTitle(request);
+  open.appendChild(el("span", title, { class: "request-card-title" }));
+  if (request.subject && request.subject !== title) {
+    open.appendChild(el("span", request.subject, { class: "request-card-subject" }));
+  }
+
+  const facts = requestFactsList(request);
+  if (facts) open.appendChild(facts);
 
   // The office's answer, when it is the newest thing on the card.
   if (
@@ -328,15 +408,10 @@ function requestCard(request) {
     const preview = String(request.lastMessage.text).replace(/\s+/g, " ").trim();
     open.appendChild(
       el("span", preview.length > 120 ? `${preview.slice(0, 117)}…` : preview, {
-        class: "request-card-subject",
+        class: "request-card-note",
       })
     );
   }
-
-  const time = el("span", null, { class: "request-card-time" });
-  time.appendChild(el("span", formatDateTime(request.createdAt || request.updatedAt)));
-  if (request.handledByName) time.appendChild(el("span", request.handledByName));
-  open.appendChild(time);
 
   open.addEventListener("click", () => openDetails(request));
   card.appendChild(open);
@@ -350,28 +425,31 @@ function requestCard(request) {
   return card;
 }
 
-// The policy details the broker reported. Only the ones it actually sent are
-// listed; what is missing is the office's job and is named in the details view.
-function policyFieldList(request) {
-  const fields = request.fields || {};
+// The handful of values an employee needs at a glance, as small chips. Only
+// what the broker actually sent is listed.
+function requestFactsList(request) {
+  const fields = (request && request.fields) || {};
   const rows = [
-    ["requests.fields.carNumber", fields.carNumber],
-    ["requests.fields.policyNumber", fields.policyNumber],
     ["requests.fields.blancNumber", fields.blancNumber],
-    ["requests.fields.duration", fields.duration],
+    ["requests.fields.carNumber", fields.carNumber],
     ["requests.fields.vehicleType", fields.vehicleType],
-    ["requests.fields.startDate", fields.startDate],
-    ["requests.fields.currency", fields.currency],
+    [
+      "requests.fields.startDate",
+      fields.startDate ? requestDayDisplay(fields.startDate) : "",
+    ],
+    ["requests.fields.duration", fields.duration],
   ];
   const filled = rows.filter(
     ([, value]) => value !== null && value !== undefined && value !== ""
   );
   if (filled.length === 0) return null;
 
-  const list = el("dl", null, { class: "request-field-list" });
+  const list = el("dl", null, { class: "request-facts" });
   for (const [key, value] of filled) {
-    list.appendChild(el("dt", t(key)));
-    list.appendChild(el("dd", String(value)));
+    const fact = el("div", null, { class: "request-fact" });
+    fact.appendChild(el("dt", t(key)));
+    fact.appendChild(el("dd", String(value)));
+    list.appendChild(fact);
   }
   return list;
 }
@@ -550,6 +628,15 @@ function openModal(title, body) {
 }
 
 function closeModal() {
+  // A calendar opened from a date field inside the modal would otherwise stay
+  // on the screen after the form is gone: close every field first, then drop
+  // the hidden popups they leave behind.
+  for (const field of Array.from(ModalBody.querySelectorAll(".date-field"))) {
+    if (typeof field.close === "function") field.close();
+  }
+  for (const popup of Array.from(document.querySelectorAll(".date-field-popup"))) {
+    if (popup.hidden && popup.parentNode) popup.parentNode.removeChild(popup);
+  }
   ModalBackdrop.classList.add("hidden");
   ModalBody.replaceChildren();
 }
@@ -559,9 +646,11 @@ ModalBackdrop.addEventListener("click", (event) => {
   if (event.target === ModalBackdrop) closeModal();
 });
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !ModalBackdrop.classList.contains("hidden")) {
-    closeModal();
-  }
+  if (event.key !== "Escape") return;
+  // The calendar popup closes itself first; Escape must not also throw away the
+  // whole form.
+  if (document.querySelector(".date-field-popup:not([hidden])")) return;
+  if (!ModalBackdrop.classList.contains("hidden")) closeModal();
 });
 
 // ---------------------------------------------------------------------------
@@ -585,24 +674,59 @@ async function openDetails(request) {
 
   const body = el("div", null, { class: "details" });
 
-  const badge = el("span", t(requestStatusKey(full.status)), { class: "request-badge" });
+  // Status and who handled it.
+  const head = el("div", null, { class: "details-head" });
+  const badge = el("span", null, { class: "request-badge" });
+  badge.appendChild(el("span", null, { class: "request-badge-dot" }));
+  badge.appendChild(document.createTextNode(t(requestStatusKey(full.status))));
   if (full.status === "approved") badge.classList.add("is-approved");
   if (full.status === "rejected") badge.classList.add("is-rejected");
-  body.appendChild(badge);
+  head.appendChild(badge);
+  head.appendChild(el("div", null, { class: "spacer" }));
+  if (full.handledByName) {
+    head.appendChild(el("span", full.handledByName, { class: "muted" }));
+  }
+  body.appendChild(head);
 
-  // Policy details, with what the broker did not send marked in red.
   const fields = full.fields || {};
-  const rows = [
+  const info = requestInfo(full);
+
+  // Client and vehicle: what the car is, who owns it and what it looks like.
+  // These are optional on the broker's form, so a missing value is quiet.
+  body.appendChild(el("h3", t("requests.fields.infoTitle")));
+  const infoList = el("dl", null, { class: "request-field-list" });
+  for (const definition of REQUEST_INFO_FIELDS) {
+    infoList.appendChild(el("dt", t(definition.labelKey)));
+    const value = info[definition.key];
+    const dd = el("dd", value || t("requests.fields.notProvided"));
+    if (!value) dd.classList.add("is-quiet");
+    infoList.appendChild(dd);
+  }
+  body.appendChild(infoList);
+
+  // Policy details, with what the broker did not send marked in red: those are
+  // required on its form, so a gap means the request predates the change.
+  const policyRows = [
     ["requests.fields.carNumber", fields.carNumber],
-    ["requests.fields.policyNumber", fields.policyNumber],
     ["requests.fields.blancNumber", fields.blancNumber],
-    ["requests.fields.duration", fields.duration],
     ["requests.fields.vehicleType", fields.vehicleType],
-    ["requests.fields.startDate", fields.startDate],
-    ["requests.fields.currency", fields.currency],
+    [
+      "requests.fields.startDate",
+      fields.startDate ? requestDayDisplay(fields.startDate) : "",
+    ],
+    ["requests.fields.duration", fields.duration],
   ];
+  // Older requests may still carry the two fields the form no longer asks for.
+  if (fields.policyNumber) {
+    policyRows.push(["requests.fields.policyNumber", fields.policyNumber]);
+  }
+  if (fields.currency) {
+    policyRows.push(["requests.fields.currency", fields.currency]);
+  }
+
+  body.appendChild(el("h3", t("requests.fields.title")));
   const fieldList = el("dl", null, { class: "request-field-list" });
-  for (const [key, value] of rows) {
+  for (const [key, value] of policyRows) {
     fieldList.appendChild(el("dt", t(key)));
     const filled = value !== null && value !== undefined && value !== "";
     const dd = el("dd", filled ? String(value) : t("requests.fields.notProvided"));
@@ -629,6 +753,13 @@ async function openDetails(request) {
   if (messages.length > 0) {
     const list = el("ul", null, { class: "conversation" });
     for (const message of messages) {
+      // The broker's opening message carries the client info block, which is
+      // already shown above: only its own words belong in the conversation.
+      const text =
+        message.direction === "client"
+          ? requestMessageText(message.text)
+          : message.text || "";
+      if (!text) continue;
       const item = el("li", null, {
         class: message.direction === "employee" ? "is-employee" : "",
       });
@@ -639,7 +770,7 @@ async function openDetails(request) {
       item.appendChild(
         el("span", `${who} · ${formatDateTime(message.at)}`, { class: "meta" })
       );
-      item.appendChild(document.createTextNode(message.text || ""));
+      item.appendChild(document.createTextNode(text));
       list.appendChild(item);
     }
     body.appendChild(list);
@@ -707,7 +838,7 @@ async function openDetails(request) {
   }
   body.appendChild(actions);
 
-  openModal(full.subject || t("requests.title"), body);
+  openModal(requestTitle(full), body);
 }
 
 
@@ -739,130 +870,204 @@ function openNewRequest() {
   const form = el("form", null, { class: "request-form", autocomplete: "off" });
   const errorLine = el("p", null, { class: "form-error", role: "alert" });
 
-  // --- Subject and message ------------------------------------------------
-  const main = el("div", null, { class: "form-section" });
-  const mainGrid = el("div", null, { class: "form-grid" });
+  // Everything the form collects, keyed by the names in requestFields.js, plus
+  // the field wrappers so a failed check can outline the right one.
+  const fieldNodes = {};
+  const controls = {};
+  let messageInput = null;
+  let dropArea = null;
 
-  const subjectField = el("div", null, { class: "field wide" });
-  subjectField.appendChild(el("label", t("requests.form.subject"), { for: "NewSubject" }));
-  const subjectInput = el("input", null, {
-    id: "NewSubject",
-    type: "text",
-    maxlength: "150",
-    placeholder: t("requests.form.subjectPlaceholder"),
-  });
-  subjectField.appendChild(subjectInput);
-  mainGrid.appendChild(subjectField);
+  function readValues() {
+    const values = {};
+    for (const definition of REQUEST_FIELDS) {
+      const control = controls[definition.key];
+      values[definition.key] = control ? String(control.value || "").trim() : "";
+    }
+    values.message = messageInput ? messageInput.value.trim() : "";
+    return values;
+  }
 
-  const messageField = el("div", null, { class: "field wide" });
-  messageField.appendChild(el("label", t("requests.form.message"), { for: "NewMessage" }));
-  const messageInput = el("textarea", null, {
-    id: "NewMessage",
-    placeholder: t("requests.form.messagePlaceholder"),
-  });
-  messageField.appendChild(messageInput);
-  mainGrid.appendChild(messageField);
-  main.appendChild(mainGrid);
-  form.appendChild(main);
+  function formSection(title, hint) {
+    const section = el("div", null, { class: "form-section" });
+    const head = el("div", null, { class: "form-section-head" });
+    head.appendChild(el("h3", title));
+    section.appendChild(head);
+    if (hint) section.appendChild(el("p", hint, { class: "form-hint" }));
+    return section;
+  }
+
+  function addField(definition, grid) {
+    const field = el("div", null, {
+      class: `field${definition.required ? " is-required" : ""}`,
+    });
+    const id = `New-${definition.key}`;
+    const label = el("label", t(definition.labelKey), { for: id });
+    if (definition.required) {
+      label.appendChild(el("span", "*", { class: "required-mark", "aria-hidden": "true" }));
+    }
+    field.appendChild(label);
+
+    let control;
+    if (definition.type === "select") {
+      control = el("select", null, { id });
+      control.appendChild(el("option", "—", { value: "" }));
+      for (const option of definition.options) {
+        control.appendChild(el("option", option, { value: option }));
+      }
+    } else if (definition.type === "date") {
+      // The employee client's own calendar (renderer/dateField.js): dd/mm/yyyy
+      // on screen, an ISO day through `.value`.
+      control = createDateField({ mode: "date", id });
+    } else {
+      const attrs = { id, autocomplete: definition.autocomplete || "off" };
+      if (definition.type === "number") {
+        attrs.type = "number";
+        attrs.inputmode = "numeric";
+        attrs.min = "1";
+      } else {
+        attrs.type = "text";
+      }
+      if (definition.maxLength) attrs.maxlength = String(definition.maxLength);
+      control = el("input", null, attrs);
+    }
+
+    field.appendChild(control);
+    grid.appendChild(field);
+    fieldNodes[definition.key] = field;
+    controls[definition.key] = control;
+  }
+
+  function setInvalid(key, invalid) {
+    const field = fieldNodes[key];
+    if (field) field.classList.toggle("is-invalid", invalid);
+    const control = controls[key];
+    if (control && control.setAttribute) {
+      if (invalid) control.setAttribute("aria-invalid", "true");
+      else control.removeAttribute("aria-invalid");
+    }
+  }
+
+  function clearInvalid() {
+    for (const key of Object.keys(fieldNodes)) setInvalid(key, false);
+    if (dropArea) dropArea.classList.remove("is-invalid");
+  }
+
+  // --- Client and vehicle -------------------------------------------------
+  const infoSection = formSection(t("requests.fields.infoTitle"));
+  const infoGrid = el("div", null, { class: "form-grid" });
+  for (const definition of REQUEST_INFO_FIELDS) addField(definition, infoGrid);
+  infoSection.appendChild(infoGrid);
+  form.appendChild(infoSection);
 
   // --- Policy details -----------------------------------------------------
   // The same values the office form offers, so nothing has to be mapped there.
-  const details = el("div", null, { class: "form-section" });
-  details.appendChild(el("h3", t("requests.fields.title")));
-  details.appendChild(el("p", t("requests.fields.hint"), { class: "form-hint" }));
-  const detailGrid = el("div", null, { class: "form-grid" });
+  const policySection = formSection(t("requests.fields.title"), t("requests.fields.hint"));
+  policySection.appendChild(
+    el("p", t("requests.form.requiredHint"), { class: "form-hint required-hint" })
+  );
+  const policyGrid = el("div", null, { class: "form-grid" });
+  for (const definition of REQUEST_POLICY_FIELDS) addField(definition, policyGrid);
+  policySection.appendChild(policyGrid);
 
-  function textField(key, options = {}) {
-    const field = el("div", null, { class: "field" });
-    const id = `New-${key}`;
-    field.appendChild(el("label", t(key), { for: id }));
-    const input = el("input", null, {
-      id,
-      type: options.type || "text",
-      maxlength: "50",
-    });
-    field.appendChild(input);
-    detailGrid.appendChild(field);
-    return input;
+  // The subject is composed, never typed: show exactly what the office will see.
+  const subjectPreview = el("p", null, { class: "subject-preview", "aria-live": "polite" });
+  policySection.appendChild(subjectPreview);
+  form.appendChild(policySection);
+
+  function refreshSubject() {
+    const values = readValues();
+    // Nothing to preview until the three values the subject is made of exist;
+    // an empty "Subject:" line reading "Duration: , Starting Date: , …" would
+    // only look broken.
+    const complete = ["duration", "startDate", "blancNumber"].every(
+      (key) => String(values[key] || "").trim() !== ""
+    );
+    subjectPreview.textContent = complete
+      ? fmt(t("requests.form.subjectPreview"), { subject: buildRequestSubject(values) })
+      : "";
+    subjectPreview.classList.toggle("is-empty", !complete);
   }
-
-  function selectField(key, values) {
-    const field = el("div", null, { class: "field" });
-    const id = `New-${key}`;
-    field.appendChild(el("label", t(key), { for: id }));
-    const select = el("select", null, { id });
-    select.appendChild(el("option", "—", { value: "" }));
-    for (const value of values) {
-      select.appendChild(el("option", value, { value }));
-    }
-    field.appendChild(select);
-    detailGrid.appendChild(field);
-    return select;
-  }
-
-  const carNumber = textField("requests.fields.carNumber");
-  const policyNumber = textField("requests.fields.policyNumber");
-  const blancNumber = textField("requests.fields.blancNumber", { type: "number" });
-  const duration = selectField("requests.fields.duration", [
-    "15 дена",
-    "1 месец",
-    "3 месеца",
-  ]);
-  const vehicleType = selectField("requests.fields.vehicleType", [
-    "Automobile",
-    "Motor",
-    "Bus",
-    "Trailer",
-  ]);
-  const startDate = textField("requests.fields.startDate", { type: "date" });
-  const currency = selectField("requests.fields.currency", ["EUR", "TRY"]);
-
-  details.appendChild(detailGrid);
-  form.appendChild(details);
+  form.addEventListener("input", refreshSubject);
+  form.addEventListener("change", refreshSubject);
 
 
-  // --- Files --------------------------------------------------------------
-  const filesSection = el("div", null, { class: "form-section" });
-  filesSection.appendChild(el("h3", t("requests.form.files")));
+  // --- Files (at least one) -----------------------------------------------
+  const filesSection = formSection(
+    t("requests.form.files"),
+    t("requests.form.filesNote")
+  );
+  filesSection.classList.add("form-section-files");
+  const fileCounter = el("span", null, { class: "files-counter" });
+  const filesHead = filesSection.querySelector(".form-section-head");
+  if (filesHead) filesHead.appendChild(fileCounter);
+
   const fileInput = el("input", null, {
     id: "NewFiles",
     type: "file",
     multiple: "multiple",
     hidden: "hidden",
   });
-  const addFilesButton = el("button", t("requests.form.addFiles"), {
-    class: "secondary small",
-    type: "button",
-  });
-  const fileList = el("ul", null, { class: "form-files" });
+
+  dropArea = el("div", null, { class: "drop-area", role: "button", tabindex: "0" });
+  const dropIcon = el("span", null, { class: "drop-icon", "aria-hidden": "true" });
+  dropIcon.innerHTML =
+    '<svg viewBox="0 0 24 24" focusable="false"><path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4 15v3.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V15"/></svg>';
+  dropArea.appendChild(dropIcon);
+  dropArea.appendChild(el("span", t("requests.form.dropTitle"), { class: "drop-title" }));
+  dropArea.appendChild(
+    el(
+      "span",
+      fmt(t("requests.form.dropHint"), {
+        n: MIN_FILES,
+        max: MAX_FILES,
+        size: Math.round(MAX_FILE_BYTES / (1024 * 1024)),
+      }),
+      { class: "drop-hint" }
+    )
+  );
+  const fileList = el("ul", null, { class: "form-files drop-files" });
+  dropArea.appendChild(fileList);
+
   const pickedFiles = [];
+
+  function updateFileState() {
+    fileCounter.textContent = `${pickedFiles.length} / ${MAX_FILES}`;
+    dropArea.classList.toggle("has-files", pickedFiles.length > 0);
+    if (pickedFiles.length > 0) dropArea.classList.remove("is-invalid");
+  }
 
   function renderPickedFiles() {
     fileList.replaceChildren();
     pickedFiles.forEach((file, index) => {
       const item = el("li");
+      const kind = documentKind(file.mimeType, file.filename);
+      item.dataset.kind = kind;
       const icon = el("span", null, { class: "doc-icon" });
-      icon.innerHTML = documentIconSvg(documentKind(file.mimeType, file.filename));
+      icon.innerHTML = documentIconSvg(kind);
       item.appendChild(icon);
       item.appendChild(el("span", file.filename, { class: "doc-name" }));
       item.appendChild(el("span", formatFileSize(file.size), { class: "doc-size" }));
-      const remove = el("button", t("requests.form.removeFile"), {
-        class: "secondary small",
+      const remove = el("button", "✕", {
+        class: "drop-remove",
         type: "button",
+        title: t("requests.form.removeFile"),
+        "aria-label": `${t("requests.form.removeFile")}: ${file.filename}`,
       });
-      remove.addEventListener("click", () => {
+      remove.addEventListener("click", (event) => {
+        event.stopPropagation();
         pickedFiles.splice(index, 1);
         renderPickedFiles();
       });
       item.appendChild(remove);
       fileList.appendChild(item);
     });
+    updateFileState();
   }
 
-  addFilesButton.addEventListener("click", () => fileInput.click());
-  fileInput.addEventListener("change", async () => {
+  async function addFiles(files) {
     errorLine.textContent = "";
-    for (const file of Array.from(fileInput.files || [])) {
+    // Captured before the first await, so clearing the input cannot empty it.
+    for (const file of Array.from(files || [])) {
       if (pickedFiles.length >= MAX_FILES) {
         errorLine.textContent = fmt(t("requests.form.tooManyFiles"), { n: MAX_FILES });
         break;
@@ -880,14 +1085,70 @@ function openNewRequest() {
         errorLine.textContent = (err && err.message) || String(err);
       }
     }
-    fileInput.value = "";
     renderPickedFiles();
+  }
+
+  dropArea.addEventListener("click", (event) => {
+    // The remove buttons live inside the drop area: they are not a request to
+    // open the file picker.
+    if (event.target.closest(".form-files")) return;
+    fileInput.click();
+  });
+  dropArea.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      fileInput.click();
+    }
+  });
+  for (const name of ["dragenter", "dragover"]) {
+    dropArea.addEventListener(name, (event) => {
+      event.preventDefault();
+      dropArea.classList.add("is-dragover");
+    });
+  }
+  for (const name of ["dragleave", "dragend"]) {
+    dropArea.addEventListener(name, () => dropArea.classList.remove("is-dragover"));
+  }
+  dropArea.addEventListener("drop", (event) => {
+    event.preventDefault();
+    dropArea.classList.remove("is-dragover");
+    void addFiles(event.dataTransfer ? event.dataTransfer.files : null);
+  });
+  fileInput.addEventListener("change", () => {
+    void addFiles(fileInput.files);
+    fileInput.value = "";
   });
 
-  filesSection.appendChild(addFilesButton);
+  filesSection.appendChild(dropArea);
   filesSection.appendChild(fileInput);
-  filesSection.appendChild(fileList);
-  form.appendChild(filesSection);
+  updateFileState();
+
+  // --- Files + message, side by side --------------------------------------
+  // Both are optional-but-bulky, so they share a row: the form then fits on a
+  // normal screen without scrolling.
+  const messageSection = el("div", null, { class: "form-section form-section-message" });
+  const messageHead = el("div", null, { class: "form-section-head" });
+  messageHead.appendChild(el("h3", t("requests.form.message")));
+  messageHead.appendChild(
+    el("span", t("requests.form.messageOptional"), { class: "optional-mark" })
+  );
+  messageSection.appendChild(messageHead);
+
+  const messageField = el("div", null, { class: "field wide" });
+  messageInput = el("textarea", null, {
+    id: "NewMessage",
+    maxlength: "5000",
+    rows: "3",
+    placeholder: t("requests.form.messagePlaceholder"),
+    "aria-label": t("requests.form.message"),
+  });
+  messageField.appendChild(messageInput);
+  messageSection.appendChild(messageField);
+
+  const fileRow = el("div", null, { class: "form-pair" });
+  fileRow.appendChild(filesSection);
+  fileRow.appendChild(messageSection);
+  form.appendChild(fileRow);
 
   // --- Actions ------------------------------------------------------------
   form.appendChild(errorLine);
@@ -899,38 +1160,41 @@ function openNewRequest() {
   actions.appendChild(sendButton);
   form.appendChild(actions);
 
+  function describeError(error) {
+    const values = Object.assign({}, error.values || {});
+    if (error.labelKey) values.field = t(error.labelKey);
+    return fmt(t(error.messageKey), values);
+  }
+
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     errorLine.textContent = "";
+    clearInvalid();
 
-    const subject = subjectInput.value.trim();
-    if (!subject) {
-      errorLine.textContent = t("requests.form.subjectRequired");
-      subjectInput.focus();
+    const values = readValues();
+    const errors = validateRequestValues(values, pickedFiles);
+    if (errors.length > 0) {
+      for (const error of errors) {
+        if (error.key === "documents") {
+          dropArea.classList.add("is-invalid");
+          continue;
+        }
+        setInvalid(error.key, true);
+      }
+      errorLine.textContent = describeError(errors[0]);
+      const first = errors[0];
+      const target =
+        first.key === "documents" ? dropArea : controls[first.key] || dropArea;
+      if (target && typeof target.focus === "function") target.focus();
       return;
     }
 
-    const payload = {
-      subject,
-      body: messageInput.value.trim(),
-      carNumber: carNumber.value.trim(),
-      policyNumber: policyNumber.value.trim(),
-      blancNumber: blancNumber.value.trim(),
-      duration: duration.value,
-      vehicleType: vehicleType.value,
-      startDate: startDate.value,
-      currency: currency.value,
-      documents: pickedFiles.map((file) => ({
-        filename: file.filename,
-        mimeType: file.mimeType,
-        base64: file.base64,
-      })),
-      // The server answers a repeated id with the request it already stored, so
-      // a retry after a dropped answer can never create a second request.
-      clientMessageId: `req-${Date.now().toString(36)}-${Math.random()
-        .toString(16)
-        .slice(2, 8)}`,
-    };
+    const payload = buildRequestPayload(values, pickedFiles);
+    // The server answers a repeated id with the request it already stored, so a
+    // retry after a dropped answer can never create a second request.
+    payload.clientMessageId = `req-${Date.now().toString(36)}-${Math.random()
+      .toString(16)
+      .slice(2, 8)}`;
 
     sendButton.disabled = true;
     sendButton.textContent = t("requests.form.sending");
@@ -949,6 +1213,7 @@ function openNewRequest() {
     errorLine.textContent = result.error;
   });
 
+  refreshSubject();
   openModal(t("requests.new"), form);
 }
 
@@ -978,7 +1243,11 @@ async function submitRequest(payload) {
     return { ok: true };
   } catch (err) {
     if (isNetworkError(err)) {
-      queueRequest(payload);
+      // A request carries at least one file now, so the local copy can be large:
+      // say so instead of promising a delivery that will never happen.
+      if (!queueRequest(payload)) {
+        return { ok: false, error: t("requests.form.queueFailed") };
+      }
       logEvent("requests", "queued a request while the connection was down");
       return { ok: true, queued: true };
     }
@@ -999,15 +1268,18 @@ function readQueue() {
 function writeQueue(list) {
   try {
     localStorage.setItem(DRAFT_QUEUE_KEY, JSON.stringify(list.slice(-20)));
+    return true;
   } catch {
-    // storage blocked: the request is lost, but the broker was told so
+    // Storage full or blocked: the caller must tell the broker the request was
+    // not kept, instead of pretending it will be sent later.
+    return false;
   }
 }
 
 function queueRequest(payload) {
   const queue = readQueue();
   queue.push({ payload, attempts: 0, queuedAt: Date.now() });
-  writeQueue(queue);
+  return writeQueue(queue);
 }
 
 // Try every queued request once. A connection failure stops the pass (the rest

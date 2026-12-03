@@ -35,6 +35,15 @@ contextBridge.exposeInMainWorld("bridge", {
   // explain a failed login.
   DiagnoseServer: () => ipcRenderer.invoke("ServerDiagnose"),
 
+  // "Remember login details". The credentials are encrypted and kept by the main
+  // process (Electron safeStorage - DPAPI on Windows, tied to the Windows
+  // account); the window only asks for them back, so the password is never
+  // stored in localStorage.
+  LoadRememberedLogin: () => ipcRenderer.invoke("LoadRememberedLogin"),
+  SaveRememberedLogin: (username, password) =>
+    ipcRenderer.invoke("SaveRememberedLogin", { username, password }),
+  ForgetRememberedLogin: () => ipcRenderer.invoke("ForgetRememberedLogin"),
+
   // Append one line to userData/logs/network.log.
   LogEvent: (channel, message) =>
     ipcRenderer.send("ClientLog", String(channel || "client"), String(message || "")),

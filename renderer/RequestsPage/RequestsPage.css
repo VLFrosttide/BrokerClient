@@ -1,35 +1,216 @@
-/* Broker requests - the card grid the broker works in.
-   The card, the search bar and the parked "low priority" section are the office
-   client's email cards (WorkPage.css) recreated here: same sizes, same colours,
-   same behaviour. A broker who has seen the office dashboard finds the same
-   shapes, and the two clients can be compared side by side. */
+/* Broker requests - the page the broker works in.
+   Layout, glass surfaces and motion only: colours and controls come from
+   app.css, so the whole client changes together. */
 
-#Content {
-  padding: 18px 22px 40px;
+/* ---------------------------------------------------------------------------
+   The window frame
+   --------------------------------------------------------------------------- */
+
+#App {
+  min-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+}
+
+/* A sticky, frosted bar: the list scrolls under it instead of pushing it away,
+   which is what makes a long dashboard feel like an application. */
+#PageHeader {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: 12px 24px;
+  background: rgba(9, 13, 23, 0.82);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border-bottom: 1px solid rgba(60, 78, 116, 0.45);
+}
+
+.header-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+/* Brand mark: a rounded gradient tile with the shield, and the name under it. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.brand-mark {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: var(--gradient-accent);
+  box-shadow: 0 8px 22px rgba(75, 102, 214, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.brand-mark svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.brand-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brand-user {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brand-user::before {
+  content: "●";
+  margin-right: 6px;
+  font-size: 8px;
+  vertical-align: 1px;
+  color: var(--success);
+}
+
+.nav-pills {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.nav-btn {
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(109, 141, 255, 0.35);
+  background: rgba(109, 141, 255, 0.12);
+  color: #dbe4ff;
+  font-weight: 600;
+  box-shadow: none;
+}
+.nav-btn:hover {
+  background: rgba(109, 141, 255, 0.22);
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+.nav-btn.active {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+
+.header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Header switch */
+.auto-print {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.5);
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+.auto-print:hover {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.auto-print input {
+  width: auto;
+  margin: 0;
+}
+.auto-print.on {
+  color: var(--text);
+  border-color: rgba(109, 141, 255, 0.6);
+  background: rgba(109, 141, 255, 0.12);
+}
+
+/* ---------------------------------------------------------------------------
+   Page body
+   --------------------------------------------------------------------------- */
+
+#Content {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 26px 24px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
 
 .page-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.page-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
 }
 .page-head h2 {
   margin: 0;
-  font-size: 18px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.count-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(240, 180, 41, 0.14);
+  border: 1px solid rgba(240, 180, 41, 0.4);
+  color: #ffd27d;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.primary-action {
+  padding: 10px 18px;
+  border-radius: 13px;
+  font-size: 13.5px;
 }
 
 /* Search bar above the cards: filters the cards by their content (subject,
-   message, policy details, file names, the office's answer). The ✕ sits inside
-   the field. */
+   message, client and policy details, file names, the office's answer). */
 .email-search {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
-  max-width: 420px;
+  max-width: 460px;
+  margin-bottom: 18px;
 }
 .email-search-field {
   position: relative;
@@ -39,31 +220,58 @@
 }
 .email-search-input {
   width: 100%;
-  padding-right: 32px;
+  height: 42px;
+  padding-left: 38px;
+  padding-right: 36px;
+  border-radius: 13px;
+  background: rgba(8, 12, 22, 0.62);
+}
+.email-search-icon {
+  position: absolute;
+  left: 13px;
+  display: flex;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+  pointer-events: none;
+}
+.email-search-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.email-search-input:focus ~ .email-search-icon {
+  color: var(--accent);
 }
 .email-search-clear {
   position: absolute;
-  right: 4px;
+  right: 6px;
   top: 50%;
   transform: translateY(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   background: transparent;
   border: none;
-  border-radius: 5px;
+  border-radius: 8px;
   color: var(--muted);
   font-size: 13px;
   line-height: 1;
+  box-shadow: none;
   cursor: pointer;
-  transition: background 150ms ease, color 150ms ease;
 }
 .email-search-clear:hover {
-  background: var(--bg-soft);
+  background: rgba(109, 141, 255, 0.16);
   color: var(--text);
+  transform: translateY(-50%);
+  filter: none;
+  box-shadow: none;
 }
 
 .requests-layout {
@@ -73,20 +281,33 @@
   margin-bottom: 18px;
 }
 
-/* The two blocks: answered requests first (they are what the broker came for),
-   the awaiting ones parked underneath, dimmed. */
+/* ---------------------------------------------------------------------------
+   The two blocks
+   Answered requests first (they are what the broker came for), the awaiting
+   ones parked underneath, dimmed.
+   --------------------------------------------------------------------------- */
+
 .request-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 16px;
 }
 .request-block-heading {
-  margin: 0 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.7px;
   text-transform: uppercase;
   color: var(--muted);
+}
+.request-block-heading::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: rgba(60, 78, 116, 0.6);
 }
 .requests-pending {
   display: flex;
@@ -103,144 +324,250 @@
   width: 100%;
 }
 .requests-pending .request-card {
-  flex: 0 1 260px;
-  min-width: 220px;
+  flex: 0 1 300px;
+  min-width: 250px;
 }
+
+/* ---------------------------------------------------------------------------
+   One card
+   --------------------------------------------------------------------------- */
 
 .request-card {
   position: relative;
   overflow: hidden;
-  background: var(--panel);
-  border: 1px solid var(--panel-border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
+  border: 1px solid rgba(60, 78, 116, 0.55);
+  background: #141d2f;
   color: var(--text);
   font-size: 14px;
   word-break: break-word;
-  transition: border-color 150ms ease, background 150ms ease, opacity 150ms ease,
-    transform 150ms ease, box-shadow 150ms ease;
+  box-shadow: var(--shadow-1);
+  animation: card-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+/* The status edge: a hairline of colour down the left side, so the state of a
+   card is readable without reading its badge. */
+.request-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--warning);
+  opacity: 0.85;
 }
 .request-card:hover {
-  background: var(--bg-soft);
-  border-color: var(--accent);
+  transform: translateY(-3px);
+  border-color: rgba(109, 141, 255, 0.6);
+  box-shadow: 0 22px 44px rgba(3, 6, 14, 0.6), 0 0 0 1px rgba(109, 141, 255, 0.18);
 }
-.request-card:active {
-  transform: scale(0.99);
-}
+/* Answered cards arrive one after another instead of all at once. */
+.request-cards .request-card:nth-child(1) { animation-delay: 0ms; }
+.request-cards .request-card:nth-child(2) { animation-delay: 40ms; }
+.request-cards .request-card:nth-child(3) { animation-delay: 80ms; }
+.request-cards .request-card:nth-child(4) { animation-delay: 120ms; }
+.request-cards .request-card:nth-child(5) { animation-delay: 160ms; }
+.request-cards .request-card:nth-child(6) { animation-delay: 200ms; }
+.request-cards .request-card:nth-child(n + 7) { animation-delay: 240ms; }
+
+/* The whole upper part of the card is one button. It must not inherit the
+   filled look of a normal button. */
 .request-card-open {
   display: block;
   width: 100%;
-  padding: 14px 16px;
+  padding: 15px 17px 14px 19px;
   background: transparent;
   border: none;
   border-radius: inherit;
   color: inherit;
   font: inherit;
   text-align: left;
+  box-shadow: none;
   cursor: pointer;
 }
-.request-card-open:hover {
+.request-card-open:hover,
+.request-card-open:active {
   background: transparent;
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+.request-card-open:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px rgba(109, 141, 255, 0.55);
+}
+
+.request-card-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
 }
 .request-card-title {
   display: block;
-  font-weight: 600;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.1px;
+  line-height: 1.3;
 }
 .request-card-subject {
   display: block;
-  margin-top: 4px;
+  margin-top: 3px;
   font-size: 12px;
   color: var(--muted);
 }
-
-/* Approved: the documents are what matters, so the card carries the success
-   colour of the office client's answered cards. */
-.request-card.is-approved {
-  border-left: 4px solid var(--success);
-  background: linear-gradient(90deg, rgba(63, 185, 80, 0.08), var(--panel) 60%);
+.request-card-note {
+  display: block;
+  margin-top: 12px;
+  padding: 8px 11px;
+  border-radius: 4px 12px 12px 12px;
+  background: rgba(109, 141, 255, 0.1);
+  border: 1px solid rgba(109, 141, 255, 0.28);
+  color: #cfdaf6;
+  font-size: 12.5px;
+  line-height: 1.45;
 }
-.request-card.is-rejected {
-  border-left: 4px solid var(--danger);
-}
-.request-card.is-cancelled {
-  opacity: 0.6;
-}
-/* Awaiting approval: low priority - dimmed and dashed, exactly like the office
-   client parks an answered email card. */
-.request-card.is-pending {
-  opacity: 0.62;
-  filter: saturate(0.7);
-  border-left: 4px dashed var(--warning);
-}
-.request-card.is-pending:hover {
-  opacity: 1;
-  filter: none;
-}
-
-.request-badge {
-  display: inline-block;
-  margin-bottom: 6px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  color: var(--warning);
-  background: rgba(210, 153, 34, 0.16);
-  border: 1px solid rgba(210, 153, 34, 0.45);
-}
-.request-badge.is-approved {
-  color: var(--success);
-  background: rgba(63, 185, 80, 0.16);
-  border-color: rgba(63, 185, 80, 0.45);
-}
-.request-badge.is-rejected {
-  color: #f0a29d;
-  background: rgba(229, 83, 75, 0.16);
-  border-color: rgba(229, 83, 75, 0.45);
-}
-.request-badge.is-office {
-  color: #9ecbff;
-  background: rgba(56, 139, 253, 0.16);
-  border-color: rgba(56, 139, 253, 0.45);
-  margin-left: 6px;
-}
-
 .request-card-time {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  margin-top: 8px;
-  font-size: 12px;
+  gap: 3px 8px;
+  font-size: 11.5px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.request-card-time span + span::before {
+  content: "·";
+  margin-right: 6px;
+  opacity: 0.6;
 }
 
-/* The policy details the request carries, at a glance on the card. */
-.request-field-list {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 8px;
-  margin: 10px 0 0;
-  font-size: 12px;
+/* Approved: the documents are what matters, so the edge turns green. */
+.request-card.is-approved {
+  background: #12241d;
 }
-.request-field-list dt {
+.request-card.is-approved::before {
+  background: var(--success);
+}
+.request-card.is-rejected::before {
+  background: var(--danger);
+}
+.request-card.is-cancelled {
+  opacity: 0.62;
+}
+/* Awaiting approval: low priority - dimmed and dashed, exactly like the office
+   client parks an unanswered request. */
+.request-card.is-pending {
+  opacity: 0.72;
+  border-left-style: dashed;
+}
+.request-card.is-pending::before {
+  background: var(--warning);
+}
+.request-card.is-pending:hover {
+  opacity: 1;
+}
+
+
+/* ---------------------------------------------------------------------------
+   Badges
+   --------------------------------------------------------------------------- */
+
+.request-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.25px;
+  color: #ffd27d;
+  background: rgba(240, 180, 41, 0.13);
+  border: 1px solid rgba(240, 180, 41, 0.38);
+  white-space: nowrap;
+}
+.request-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px rgba(240, 180, 41, 0.16);
+}
+.request-badge.is-approved {
+  color: #8ef2bd;
+  background: rgba(53, 208, 127, 0.13);
+  border-color: rgba(53, 208, 127, 0.4);
+}
+.request-badge.is-approved .request-badge-dot {
+  box-shadow: 0 0 0 3px rgba(53, 208, 127, 0.16);
+}
+.request-badge.is-rejected {
+  color: #ffb3b3;
+  background: rgba(255, 107, 107, 0.13);
+  border-color: rgba(255, 107, 107, 0.4);
+}
+.request-badge.is-rejected .request-badge-dot {
+  box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.16);
+}
+.request-badge.is-office {
+  color: #b9c8ff;
+  background: rgba(109, 141, 255, 0.15);
+  border-color: rgba(109, 141, 255, 0.45);
+  margin-left: 6px;
+}
+.request-badge.is-office .request-badge-dot {
+  box-shadow: 0 0 0 3px rgba(109, 141, 255, 0.16);
+}
+
+/* ---------------------------------------------------------------------------
+   Facts the broker sent, as small chips
+   --------------------------------------------------------------------------- */
+
+.request-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 0;
+}
+.request-fact {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.55);
+  border: 1px solid rgba(60, 78, 116, 0.5);
+  font-size: 11.5px;
+  max-width: 100%;
+}
+.request-fact dt {
   color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
-.request-field-list dd {
+.request-fact dd {
   margin: 0;
-}
-.request-field-list dd.missing {
-  color: #f0a29d;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-/* Documents on a card: icon + name + size, and the whole row is the print
-   button. Printing is silent, so the row shows its own state
-   (printing / printed / failed) instead of a dialog. */
+/* ---------------------------------------------------------------------------
+   Documents on a card: icon + name + size, and the whole row is the print
+   button. Printing is silent, so the row reports its own state.
+   --------------------------------------------------------------------------- */
+
 .request-documents {
   list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
+  margin: 0;
+  padding: 0 15px 14px 19px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -248,22 +575,26 @@
 .doc-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   width: 100%;
-  padding: 6px 8px;
-  background: #1b2029;
-  border: 1px solid var(--panel-border);
-  border-radius: 7px;
+  padding: 7px 10px;
+  background: rgba(8, 12, 22, 0.6);
+  border: 1px solid rgba(60, 78, 116, 0.55);
+  border-radius: 11px;
   color: var(--text);
   font: inherit;
   font-size: 12px;
   text-align: left;
+  box-shadow: none;
   cursor: pointer;
-  transition: border-color 150ms ease, background 150ms ease;
+  transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
 }
 .doc-row:hover {
-  border-color: var(--accent);
-  background: var(--bg-soft);
+  border-color: rgba(109, 141, 255, 0.65);
+  background: rgba(109, 141, 255, 0.1);
+  transform: none;
+  filter: none;
+  box-shadow: none;
 }
 .doc-row:disabled {
   cursor: progress;
@@ -285,13 +616,13 @@
   stroke-linejoin: round;
 }
 .doc-row[data-kind="pdf"] .doc-icon svg {
-  stroke: #ff7b72;
+  stroke: #ff8a8a;
 }
 .doc-row[data-kind="image"] .doc-icon svg {
-  stroke: #a371f7;
+  stroke: #c49bff;
 }
 .doc-row[data-kind="spreadsheet"] .doc-icon svg {
-  stroke: #3fb950;
+  stroke: var(--success);
 }
 .doc-name {
   flex: 1 1 auto;
@@ -320,140 +651,643 @@
 }
 .doc-empty {
   margin: 10px 0 0;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(60, 78, 116, 0.6);
   font-size: 12px;
   color: var(--muted);
-}
-
-/* Header switch */
-.auto-print {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 10px;
-  border: 1px solid var(--panel-border);
-  border-radius: 7px;
-  font-size: 12px;
-  color: var(--muted);
-  cursor: pointer;
-  user-select: none;
-}
-.auto-print:hover {
-  color: var(--text);
-  border-color: var(--accent);
-}
-.auto-print input {
-  width: auto;
-  margin: 0;
-  accent-color: var(--accent);
-}
-.auto-print.on {
-  color: var(--text);
-  border-color: var(--accent);
+  text-align: center;
 }
 
 /* ---------------------------------------------------------------------------
-   Modals (new request / request details). Same dark panel as the office
-   client's modal, so a broker recognises it.
+   Loading (skeleton cards) and empty states
    --------------------------------------------------------------------------- */
+
+.request-card.is-skeleton {
+  animation: none;
+  pointer-events: none;
+}
+.request-card.is-skeleton::before {
+  background: rgba(60, 78, 116, 0.5);
+}
+.request-card.is-skeleton .request-card-open {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.sk {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: rgba(86, 108, 156, 0.42);
+  animation: sk-pulse 1.3s ease-in-out infinite;
+}
+.sk-badge {
+  width: 92px;
+  height: 20px;
+  border-radius: 999px;
+}
+.sk-title {
+  width: 62%;
+  height: 18px;
+}
+.sk-line {
+  width: 88%;
+}
+.sk-line.short {
+  width: 48%;
+}
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 46px 20px;
+  border-radius: var(--radius-lg);
+  border: 1px dashed rgba(60, 78, 116, 0.6);
+  background: rgba(8, 12, 22, 0.3);
+  color: var(--muted);
+  text-align: center;
+}
+.empty-state-icon {
+  display: flex;
+  width: 42px;
+  height: 42px;
+  color: rgba(109, 141, 255, 0.75);
+}
+.empty-state-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.empty-state-text {
+  margin: 0;
+  font-size: 13.5px;
+  max-width: 46ch;
+}
+.empty-state.error .empty-state-icon {
+  color: rgba(255, 107, 107, 0.85);
+}
+
+
+/* ---------------------------------------------------------------------------
+   Modals (new request / request details)
+   --------------------------------------------------------------------------- */
+
 #ModalBackdrop {
   position: fixed;
   inset: 0;
-  background: rgba(10, 12, 16, 0.66);
+  z-index: 60;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 40px 20px;
+  padding: 40px 20px 24px;
   overflow-y: auto;
-  z-index: 40;
+  background: rgba(3, 6, 13, 0.72);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+  animation: backdrop-in 180ms ease-out;
 }
 #ModalBackdrop.hidden {
   display: none;
 }
 #Modal {
+  position: relative;
   width: 100%;
-  max-width: 720px;
-  background: var(--panel);
-  border: 1px solid var(--panel-border);
-  border-radius: 12px;
-  padding: 20px 22px;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  max-width: 900px;
+  border-radius: 22px;
+  border: 1px solid rgba(72, 92, 138, 0.5);
+  background: #141e30;
+  box-shadow: var(--shadow-2);
+  overflow: hidden;
+  animation: modal-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-#Modal h2 {
+/* A flat accent hairline along the top edge: the one flourish that says "this
+   is the thing you are working in". */
+#Modal::before {
+  content: "";
+  display: block;
+  height: 2px;
+  background: var(--accent);
+}
+.modal-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  gap: 12px;
+  padding: 12px 18px;
+  background: #101b2b;
+  border-bottom: 1px solid rgba(60, 78, 116, 0.45);
+}
+.modal-head h2 {
   margin: 0;
   font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+#ModalBody {
+  padding: 14px 18px 16px;
+}
+
+/* --- Sections of the form ------------------------------------------------ */
 
 .form-section {
   margin-top: 16px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  border: 1px solid rgba(60, 78, 116, 0.45);
+  background: rgba(8, 12, 22, 0.34);
+}
+.form-section:first-child {
+  margin-top: 0;
+}
+.form-section-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+}
+.form-section-head::before {
+  content: "";
+  width: 3px;
+  height: 15px;
+  border-radius: 2px;
+  background: var(--accent);
+  flex: 0 0 auto;
 }
 .form-section h3 {
-  margin: 0 0 8px;
-  font-size: 13px;
+  margin: 0;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.4px;
+  letter-spacing: 0.7px;
   text-transform: uppercase;
-  color: var(--muted);
+  color: #b9c6e4;
 }
 .form-hint {
-  margin: 0 0 10px;
+  margin: 0 0 12px;
   font-size: 12px;
   color: var(--muted);
 }
+.required-hint {
+  margin-top: -4px;
+}
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 10px 14px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px 16px;
 }
 .field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-}
-.field label,
-.field .field-label {
-  font-size: 12px;
-  color: var(--muted);
+  gap: 6px;
+  min-width: 0;
 }
 .field.wide {
   grid-column: 1 / -1;
 }
+.field label,
+.field .field-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.required-mark {
+  color: #ff9d9d;
+  font-weight: 700;
+  line-height: 1;
+}
+.optional-mark {
+  margin-left: auto;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: rgba(147, 160, 186, 0.14);
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
 .field textarea {
-  min-height: 90px;
+  min-height: 104px;
   resize: vertical;
 }
+/* A field the last submit refused: red edge and a soft ring, never a jump. */
+.field.is-invalid input,
+.field.is-invalid select,
+.field.is-invalid textarea,
+.field.is-invalid .date-field > input {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.16);
+}
+.field.is-invalid label {
+  color: #ffb3b3;
+}
 
+/* What the office will see as the request's subject. */
+.subject-preview {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px dashed rgba(109, 141, 255, 0.4);
+  background: rgba(109, 141, 255, 0.08);
+  color: #c9d5f4;
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+/* Nothing to show until the subject can actually be composed. */
+.subject-preview:empty,
+.subject-preview.is-empty {
+  display: none;
+}
+
+
+/* --- The file drop area -------------------------------------------------- */
+
+.form-section-files .form-section-head {
+  margin-bottom: 4px;
+}
+.files-counter {
+  margin-left: auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  background: rgba(8, 12, 22, 0.6);
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.drop-area {
+  position: relative;
+  margin-top: 10px;
+  padding: 22px 18px;
+  border: 1.5px dashed rgba(109, 141, 255, 0.42);
+  border-radius: 16px;
+  background: rgba(8, 12, 22, 0.38);
+  text-align: center;
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease,
+    box-shadow 160ms ease, transform 160ms ease;
+}
+.drop-area:hover {
+  border-color: var(--accent);
+  background: rgba(109, 141, 255, 0.07);
+}
+.drop-area:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+.drop-area.is-dragover {
+  border-color: var(--accent);
+  border-style: solid;
+  background: rgba(109, 141, 255, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(109, 141, 255, 0.4);
+  transform: scale(1.004);
+}
+.drop-area.is-invalid {
+  border-color: var(--danger);
+  background: rgba(255, 107, 107, 0.08);
+  animation: drop-shake 360ms ease;
+}
+.drop-area.has-files {
+  border-style: solid;
+  border-color: rgba(53, 208, 127, 0.45);
+  background: rgba(53, 208, 127, 0.05);
+  text-align: left;
+  cursor: default;
+}
+.drop-area.has-files:hover {
+  border-color: rgba(53, 208, 127, 0.6);
+  background: rgba(53, 208, 127, 0.07);
+}
+.drop-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 10px;
+  border-radius: 12px;
+  background: rgba(109, 141, 255, 0.14);
+  color: var(--accent);
+}
+.drop-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.drop-area.has-files .drop-icon {
+  display: none;
+}
+.drop-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.drop-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.drop-area.has-files .drop-title,
+.drop-area.has-files .drop-hint {
+  display: none;
+}
 .form-files {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 .form-files li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding: 9px 11px;
+  background: rgba(19, 27, 44, 0.9);
+  border: 1px solid rgba(60, 78, 116, 0.55);
+  border-radius: 12px;
   font-size: 12px;
-  padding: 6px 8px;
-  background: #1b2029;
-  border: 1px solid var(--panel-border);
-  border-radius: 7px;
 }
 .form-files .doc-name {
   flex: 1 1 auto;
+}
+/* Same colour coding as the document rows on a card. */
+.form-files li[data-kind="pdf"] .doc-icon svg {
+  stroke: #ff8a8a;
+}
+.form-files li[data-kind="image"] .doc-icon svg {
+  stroke: #c49bff;
+}
+.form-files li[data-kind="spreadsheet"] .doc-icon svg {
+  stroke: var(--success);
+}
+.drop-remove {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  box-shadow: none;
+}
+.drop-remove:hover {
+  background: rgba(255, 107, 107, 0.18);
+  color: var(--danger);
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+
+/* --- Message + actions --------------------------------------------------- */
+
+.form-section-message {
+  border-style: dashed;
+  background: rgba(8, 12, 22, 0.22);
+}
+.form-error {
+  margin: 14px 0 0;
+  min-height: 18px;
+  font-size: 13px;
+  color: #ff9d9d;
 }
 .form-actions {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(60, 78, 116, 0.4);
 }
-.form-error {
-  margin: 12px 0 0;
-  min-height: 18px;
+.form-actions button {
+  min-width: 118px;
+  padding: 10px 18px;
+  border-radius: 12px;
+}
+
+/* ---------------------------------------------------------------------------
+   Compact form: fits a normal window without scrolling.
+   Tighter sections, five columns where there is room, and the two bulky
+   optional parts (files, message) side by side in one row.
+   --------------------------------------------------------------------------- */
+
+.request-form .form-section {
+  margin-top: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+.request-form .form-section-head {
+  margin-bottom: 8px;
+}
+.request-form .form-section h3 {
+  font-size: 11.5px;
+}
+.request-form .form-hint {
+  margin: 0 0 8px;
+  font-size: 11.5px;
+}
+.request-form .required-hint {
+  margin-top: -2px;
+}
+.request-form .form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 12px;
+}
+.request-form .field {
+  gap: 4px;
+}
+.request-form .field label {
+  font-size: 11.5px;
+}
+.request-form input,
+.request-form select,
+.request-form textarea {
+  padding: 7px 9px;
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+.request-form .date-field > button.date-field-toggle,
+.request-form .date-field > button.date-field-clear {
+  width: 28px;
+  height: 32px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+.request-form .subject-preview {
+  margin-top: 10px;
+  padding: 7px 10px;
+  font-size: 12px;
+}
+
+/* Files and message share one row. */
+.form-pair {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 10px;
+  align-items: stretch;
+}
+.form-pair .form-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.form-pair .form-section-message .field {
+  flex: 1 1 auto;
+}
+.form-pair .form-section-message textarea {
+  flex: 1 1 auto;
+  min-height: 92px;
+  height: 100%;
+  resize: none;
+}
+
+/* A compact drop area: same target, half the height. */
+.request-form .drop-area {
+  margin-top: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.request-form .drop-area.has-files {
+  align-items: stretch;
+  justify-content: flex-start;
+}
+.request-form .drop-icon {
+  width: 30px;
+  height: 30px;
+  margin-bottom: 6px;
+  border-radius: 9px;
+}
+.request-form .drop-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.request-form .drop-title {
+  font-size: 12.5px;
+}
+.request-form .drop-hint {
+  margin-top: 2px;
+  font-size: 11px;
+}
+.request-form .form-files {
+  gap: 6px;
+}
+.request-form .form-files li {
+  padding: 5px 8px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  gap: 7px;
+}
+.request-form .drop-remove {
+  width: 22px;
+  height: 22px;
+}
+.request-form .doc-icon,
+.request-form .doc-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.request-form .form-actions {
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.request-form .form-actions button {
+  padding: 9px 16px;
+}
+@media (max-width: 720px) {
+  .form-pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ---------------------------------------------------------------------------
+   Request details
+   --------------------------------------------------------------------------- */
+
+.details-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.details h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 20px 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #b9c6e4;
+}
+.details h3::before {
+  content: "";
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--accent);
+  flex: 0 0 auto;
+}
+.request-field-list {
+  display: grid;
+  grid-template-columns: minmax(130px, max-content) 1fr;
+  align-items: baseline;
+  gap: 9px 18px;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(60, 78, 116, 0.45);
+  background: rgba(8, 12, 22, 0.4);
   font-size: 13px;
-  color: var(--danger);
+}
+.request-field-list dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.request-field-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.request-field-list dd.missing {
+  color: #ff9d9d;
+}
+.request-field-list dd.is-quiet {
+  color: #6d7893;
+}
+/* The same document list is used on a card (where the padding belongs to the
+   card) and inside the details modal (where it would only indent). */
+.details .request-documents {
+  padding: 0;
+  margin-top: 0;
 }
 
 /* Conversation inside the details modal. */
@@ -463,21 +1297,25 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 260px;
+  gap: 10px;
+  max-height: 300px;
   overflow-y: auto;
 }
 .conversation li {
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: #1b2029;
-  border: 1px solid var(--panel-border);
+  max-width: 86%;
+  padding: 10px 13px;
+  border-radius: 4px 14px 14px 14px;
+  background: rgba(19, 27, 44, 0.9);
+  border: 1px solid rgba(60, 78, 116, 0.5);
   font-size: 13px;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .conversation li.is-employee {
-  border-color: rgba(56, 139, 253, 0.45);
-  background: rgba(56, 139, 253, 0.08);
+  align-self: flex-end;
+  border-radius: 14px 14px 4px 14px;
+  border-color: rgba(109, 141, 255, 0.42);
+  background: rgba(109, 141, 255, 0.12);
 }
 .conversation .meta {
   display: block;
@@ -488,15 +1326,115 @@
 .reply-row {
   display: flex;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 .reply-row input {
   flex: 1 1 auto;
+  height: 40px;
+}
+.reply-row button {
+  padding: 0 18px;
+  border-radius: 10px;
 }
 .details-actions {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  margin-top: 18px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(60, 78, 116, 0.4);
+}
+
+/* ---------------------------------------------------------------------------
+   Motion
+   --------------------------------------------------------------------------- */
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes sk-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes drop-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  50% {
+    transform: translateX(5px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .request-card,
+  .request-cards .request-card:nth-child(n),
+  #Modal,
+  #ModalBackdrop,
+  .sk,
+  .drop-area.is-invalid {
+    animation: none;
+  }
+  .request-card:hover {
+    transform: none;
+  }
+}
+
+/* Narrow windows: the header wraps instead of squeezing the brand away. */
+@media (max-width: 900px) {
+  .header-bar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  #Content {
+    padding: 20px 16px 44px;
+  }
+  .request-field-list {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .request-field-list dt {
+    margin-top: 8px;
+  }
 }
 

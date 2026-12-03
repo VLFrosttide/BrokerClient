@@ -42,6 +42,17 @@
             title="Show password"
           ></button>
         </div>
+        <!-- "Remember login details" - the same pill switch as the auto-print
+             switch on the requests page. Ticked, the username and password are
+             handed to the main process, which keeps them encrypted on this
+             computer (Electron safeStorage / DPAPI) - the window never stores
+             the password itself. logic.js restores them on load, saves them
+             after a successful login and forgets them the moment the box is
+             cleared. -->
+        <label class="checkbox-toggle remember-row" data-i18n-title="rememberLoginHint">
+          <input id="RememberInput" type="checkbox" />
+          <span data-i18n="rememberLogin">Запомни данните за вход</span>
+        </label>
         <button id="SubmitButton" type="submit">
           <span id="LoginSpinner" class="login-spinner" aria-hidden="true"></span>
           <span id="SubmitLabel" data-i18n="login">Вход</span>

@@ -27,6 +27,7 @@ const LoginSpinner = document.getElementById("LoginSpinner");
 const LoginProgress = document.getElementById("LoginProgress");
 const LoginProgressText = document.getElementById("LoginProgressText");
 const LangSwitchHost = document.getElementById("LangSwitch");
+const RememberInput = document.getElementById("RememberInput");
 
 // Handle of the reachability monitor started at the bottom of this file. It is
 // read while a login is in flight, so the phase line can say "no connection"
@@ -61,6 +62,83 @@ if (langSwitch) {
     if (passwordToggle) passwordToggle.sync();
   });
 }
+
+// ---------------------------------------------------------------------------
+// "Remember login details"
+//
+// Ticked, the username and password are handed to the main process, which keeps
+// them encrypted with Electron's safeStorage (DPAPI on Windows, tied to the
+// Windows account) in userData/login.json. The window never stores the password
+// itself, so nothing readable is left on the disk and another Windows user of
+// the same computer cannot decrypt the record. Clearing the box forgets the
+// record at once; the credentials of a FAILED attempt are never stored.
+// ---------------------------------------------------------------------------
+
+function bridgeCall(name) {
+  const fn = window.bridge && window.bridge[name];
+  return typeof fn === "function" ? fn : null;
+}
+
+async function restoreRememberedLogin() {
+  const load = bridgeCall("LoadRememberedLogin");
+  if (!load || !RememberInput) return;
+  let saved = null;
+  try {
+    saved = await load();
+  } catch (err) {
+    console.error("Could not read the remembered login details:", err);
+    return;
+  }
+  if (!saved || !saved.username) return;
+  // An attempt already in flight owns the form: filling it now would push a
+  // stored password into a field the broker is no longer typing into.
+  if (busy) return;
+  UserName.value = saved.username;
+  if (saved.password) Pass.value = saved.password;
+  RememberInput.checked = true;
+  // Ready to log in: put the focus where the broker would click.
+  const target = Pass.value ? SubmitButton : Pass;
+  if (target && typeof target.focus === "function") target.focus();
+}
+
+async function saveRememberedLogin(username, password) {
+  const save = bridgeCall("SaveRememberedLogin");
+  if (!save) return;
+  try {
+    const result = await save(username, password);
+    if (result && result.ok === false) {
+      console.error("The login details could not be remembered:", result);
+      logEvent(
+        "login",
+        `remember failed: ${result.code || result.error || "unknown"}`
+      );
+    }
+  } catch (err) {
+    console.error("The login details could not be remembered:", err);
+    logEvent("login", `remember failed: ${describeLoginError(err)}`);
+  }
+}
+
+async function forgetRememberedLogin() {
+  const forget = bridgeCall("ForgetRememberedLogin");
+  if (!forget) return;
+  try {
+    await forget();
+  } catch (err) {
+    console.error("Could not forget the remembered login details:", err);
+  }
+}
+
+// Ticking the box has nothing to save yet (only a successful login is worth
+// keeping); clearing it means "do not keep me", so the record goes immediately
+// instead of surviving until the next successful login.
+if (RememberInput) {
+  RememberInput.addEventListener("change", () => {
+    if (!RememberInput.checked) void forgetRememberedLogin();
+  });
+}
+
+void restoreRememberedLogin();
 
 // Login requests are retried a few times, each with a deadline that covers the
 // WHOLE exchange: sending the credentials, receiving the headers AND reading the
@@ -290,7 +368,7 @@ function setPhase(key, suffix, keepSince) {
 }
 
 function setFormEnabled(enabled) {
-  [UserName, Pass, SubmitButton].forEach((node) => {
+  [UserName, Pass, SubmitButton, RememberInput].forEach((node) => {
     if (node) node.disabled = !enabled;
   });
   if (LoginForm) {
@@ -478,6 +556,14 @@ async function doLogin() {
     }
 
     showSuccess();
+
+    // "Remember login details": only a successful login is worth keeping, and
+    // the record is written before the window moves on, so the next launch
+    // starts with the form filled in. With the box clear nothing is stored (and
+    // an older record was already dropped when the broker cleared it).
+    if (RememberInput && RememberInput.checked) {
+      await saveRememberedLogin(UserName.value, Pass.value);
+    }
 
     localStorage.setItem("token", data.token || "");
     localStorage.setItem("username", data.username || "");

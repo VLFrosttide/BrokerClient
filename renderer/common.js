@@ -38,6 +38,9 @@ const I18N = {
     logout: "Logout",
     showPassword: "Show password",
     hidePassword: "Hide password",
+    rememberLogin: "Remember login details",
+    rememberLoginHint:
+      "The username and password are kept encrypted on this computer, so the form is filled in next time.",
     enterCredentials: "Enter username and password",
     accessDenied: "Access Denied",
     sessionExpired: "Session expired",
@@ -101,6 +104,12 @@ const I18N = {
 
     "requests.fields.title": "Policy details",
     "requests.fields.hint": "Fill in what you know — the office completes the rest.",
+    "requests.fields.infoTitle": "Client and vehicle",
+    "requests.fields.clientName": "Client name",
+    "requests.fields.address": "Address",
+    "requests.fields.chassisNumber": "Chassis number",
+    "requests.fields.carBrand": "Car brand",
+    "requests.fields.color": "Color",
     "requests.fields.carNumber": "Car number",
     "requests.fields.policyNumber": "Policy number",
     "requests.fields.blancNumber": "Blanc number",
@@ -109,14 +118,24 @@ const I18N = {
     "requests.fields.startDate": "Start date",
     "requests.fields.currency": "Currency",
     "requests.fields.notProvided": "not provided",
+    "requests.subjectTemplate":
+      "Duration: {duration}, Starting Date: {startDate}, Blanc Number: {blancNumber}",
 
-    "requests.form.subject": "Subject",
-    "requests.form.subjectPlaceholder": "What do you need?",
-    "requests.form.subjectRequired": "Write a subject for the request.",
-    "requests.form.message": "Message",
-    "requests.form.messagePlaceholder": "Describe the request…",
+    "requests.form.subjectPreview": "Subject: {subject}",
+    "requests.form.required": "Fill in “{field}”.",
+    "requests.form.requiredHint": "Fields marked * are required.",
+    "requests.form.blancInvalid":
+      "The Blanc number must be a positive whole number.",
+    "requests.form.filesRequired": "Attach at least one file.",
     "requests.form.files": "Files",
-    "requests.form.addFiles": "Add files",
+    "requests.form.dropTitle": "Drop files here",
+    "requests.form.dropHint":
+      "or click to choose — at least {n}, up to {max}, {size} MB each",
+    "requests.form.filesNote":
+      "The office needs the document in order to issue the policy.",
+    "requests.form.message": "Message",
+    "requests.form.messageOptional": "optional",
+    "requests.form.messagePlaceholder": "Anything else the office should know…",
     "requests.form.removeFile": "Remove",
     "requests.form.fileTooBig": "“{name}” is larger than {size} MB.",
     "requests.form.tooManyFiles": "You can attach at most {n} files.",
@@ -125,6 +144,8 @@ const I18N = {
     "requests.form.sent": "Request sent.",
     "requests.form.queued":
       "No connection — the request is saved here and will be sent automatically.",
+    "requests.form.queueFailed":
+      "No connection, and this request is too large to keep on this computer. Reconnect and send it again.",
     "requests.form.failed": "The request could not be sent: {reason}",
 
     "requests.documents": "Documents",
@@ -148,6 +169,9 @@ const I18N = {
     logout: "Изход",
     showPassword: "Покажи паролата",
     hidePassword: "Скрий паролата",
+    rememberLogin: "Запомни данните за вход",
+    rememberLoginHint:
+      "Потребителят и паролата се запазват шифровани на този компютър, за да се попълват при следващо стартиране.",
     enterCredentials: "Въведете потребител и парола",
     accessDenied: "Достъпът е отказан",
     sessionExpired: "Сесията изтече",
@@ -211,6 +235,12 @@ const I18N = {
 
     "requests.fields.title": "Данни за полицата",
     "requests.fields.hint": "Попълнете каквото знаете — останалото го допълва офисът.",
+    "requests.fields.infoTitle": "Клиент и автомобил",
+    "requests.fields.clientName": "Име на клиент",
+    "requests.fields.address": "Адрес",
+    "requests.fields.chassisNumber": "Номер на рама",
+    "requests.fields.carBrand": "Марка автомобил",
+    "requests.fields.color": "Цвят",
     "requests.fields.carNumber": "Номер автомобил",
     "requests.fields.policyNumber": "Полица номер",
     "requests.fields.blancNumber": "Бланка номер",
@@ -219,14 +249,24 @@ const I18N = {
     "requests.fields.startDate": "Начална дата",
     "requests.fields.currency": "Валута",
     "requests.fields.notProvided": "не е подадено",
+    "requests.subjectTemplate":
+      "Срок: {duration}, Начална дата: {startDate}, Бланка номер: {blancNumber}",
 
-    "requests.form.subject": "Тема",
-    "requests.form.subjectPlaceholder": "Какво ви е нужно?",
-    "requests.form.subjectRequired": "Напишете тема на заявката.",
-    "requests.form.message": "Съобщение",
-    "requests.form.messagePlaceholder": "Опишете заявката…",
+    "requests.form.subjectPreview": "Тема: {subject}",
+    "requests.form.required": "Попълнете „{field}“.",
+    "requests.form.requiredHint": "Полетата с * са задължителни.",
+    "requests.form.blancInvalid":
+      "Бланка номер трябва да е положително цяло число.",
+    "requests.form.filesRequired": "Прикачете поне един файл.",
     "requests.form.files": "Файлове",
-    "requests.form.addFiles": "Добави файлове",
+    "requests.form.dropTitle": "Пуснете файлове тук",
+    "requests.form.dropHint":
+      "или щракнете, за да изберете — поне {n}, до {max}, по {size} MB",
+    "requests.form.filesNote":
+      "Офисът се нуждае от документа, за да издаде полицата.",
+    "requests.form.message": "Съобщение",
+    "requests.form.messageOptional": "по избор",
+    "requests.form.messagePlaceholder": "Друго, което офисът трябва да знае…",
     "requests.form.removeFile": "Премахни",
     "requests.form.fileTooBig": "„{name}“ е по-голям от {size} MB.",
     "requests.form.tooManyFiles": "Може да прикачите най-много {n} файла.",
@@ -235,6 +275,8 @@ const I18N = {
     "requests.form.sent": "Заявката е изпратена.",
     "requests.form.queued":
       "Няма връзка — заявката е запазена тук и ще бъде изпратена автоматично.",
+    "requests.form.queueFailed":
+      "Няма връзка, а заявката е твърде голяма, за да се запази на този компютър. Свържете се отново и я изпратете.",
     "requests.form.failed": "Заявката не може да бъде изпратена: {reason}",
 
     "requests.documents": "Документи",
@@ -259,6 +301,9 @@ const I18N = {
     logout: "Çıkış",
     showPassword: "Şifreyi göster",
     hidePassword: "Şifreyi gizle",
+    rememberLogin: "Giriş bilgilerini hatırla",
+    rememberLoginHint:
+      "Kullanıcı adı ve şifre bu bilgisayarda şifrelenmiş olarak saklanır; form bir sonraki açılışta doldurulur.",
     enterCredentials: "Kullanıcı adı ve şifre girin",
     accessDenied: "Erişim reddedildi",
     sessionExpired: "Oturum sona erdi",
@@ -322,6 +367,12 @@ const I18N = {
 
     "requests.fields.title": "Poliçe bilgileri",
     "requests.fields.hint": "Bildiklerinizi girin — gerisini ofis tamamlar.",
+    "requests.fields.infoTitle": "Müşteri ve araç",
+    "requests.fields.clientName": "Müşteri adı",
+    "requests.fields.address": "Adres",
+    "requests.fields.chassisNumber": "Şasi numarası",
+    "requests.fields.carBrand": "Araç markası",
+    "requests.fields.color": "Renk",
     "requests.fields.carNumber": "Araç numarası",
     "requests.fields.policyNumber": "Poliçe numarası",
     "requests.fields.blancNumber": "Blank numarası",
@@ -330,14 +381,23 @@ const I18N = {
     "requests.fields.startDate": "Başlangıç tarihi",
     "requests.fields.currency": "Para birimi",
     "requests.fields.notProvided": "verilmedi",
+    "requests.subjectTemplate":
+      "Süre: {duration}, Başlangıç tarihi: {startDate}, Blank numarası: {blancNumber}",
 
-    "requests.form.subject": "Konu",
-    "requests.form.subjectPlaceholder": "Neye ihtiyacınız var?",
-    "requests.form.subjectRequired": "Talep için bir konu yazın.",
-    "requests.form.message": "Mesaj",
-    "requests.form.messagePlaceholder": "Talebi açıklayın…",
+    "requests.form.subjectPreview": "Konu: {subject}",
+    "requests.form.required": "„{field}“ alanını doldurun.",
+    "requests.form.requiredHint": "* işaretli alanlar zorunludur.",
+    "requests.form.blancInvalid": "Blank numarası pozitif bir tam sayı olmalıdır.",
+    "requests.form.filesRequired": "En az bir dosya ekleyin.",
     "requests.form.files": "Dosyalar",
-    "requests.form.addFiles": "Dosya ekle",
+    "requests.form.dropTitle": "Dosyaları buraya bırakın",
+    "requests.form.dropHint":
+      "veya seçmek için tıklayın — en az {n}, en fazla {max}, her biri {size} MB",
+    "requests.form.filesNote":
+      "Ofisin poliçeyi düzenleyebilmesi için belgeye ihtiyacı var.",
+    "requests.form.message": "Mesaj",
+    "requests.form.messageOptional": "isteğe bağlı",
+    "requests.form.messagePlaceholder": "Ofisin bilmesi gereken başka bir şey…",
     "requests.form.removeFile": "Kaldır",
     "requests.form.fileTooBig": "„{name}“ {size} MB'dan büyük.",
     "requests.form.tooManyFiles": "En fazla {n} dosya ekleyebilirsiniz.",
@@ -346,6 +406,8 @@ const I18N = {
     "requests.form.sent": "Talep gönderildi.",
     "requests.form.queued":
       "Bağlantı yok — talep burada kaydedildi ve otomatik olarak gönderilecek.",
+    "requests.form.queueFailed":
+      "Bağlantı yok ve bu talep bu bilgisayarda saklanamayacak kadar büyük. Yeniden bağlanıp tekrar gönderin.",
     "requests.form.failed": "Talep gönderilemedi: {reason}",
 
     "requests.documents": "Belgeler",

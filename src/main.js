@@ -7,13 +7,18 @@
 // renderer. Everything else it needs - the API host, the CSP - also comes from
 // config.js, which is the only file that names the server.
 
-import { app, BrowserWindow, ipcMain, Menu, session } from "electron";
+import { app, BrowserWindow, ipcMain, Menu, safeStorage, session } from "electron";
 import path from "node:path";
 import fs from "node:fs";
 import https from "node:https";
 import dnsLookup from "node:dns";
 import { API } from "./config.js";
 import { printDocument, clearPrintTemp } from "./print.js";
+import {
+  readRememberedLogin,
+  writeRememberedLogin,
+  forgetRememberedLogin,
+} from "./loginStore.js";
 
 let win = null;
 const PreloadPath = path.join(app.getAppPath(), "renderer", "preload.js");
@@ -148,6 +153,11 @@ function createWindow() {
 // Renderer bridge
 // ---------------------------------------------------------------------------
 
+// "Remember login details": userData/login.json, encrypted by safeStorage (see
+// src/loginStore.js). The renderer only asks for it, loads it and forgets it -
+// the window's localStorage never holds the password.
+const LoginFile = () => path.join(app.getPath("userData"), "login.json");
+
 // Page navigation, restricted to the pages this client owns.
 ipcMain.on("LoadPage", (event, page) => {
   const target = String(page || "").replace(/\\/g, "/");
@@ -174,6 +184,42 @@ ipcMain.handle("PrintDocument", async (event, file) => {
 });
 
 ipcMain.handle("ServerDiagnose", async () => diagnoseServer());
+
+// The remembered login details of the login form.
+ipcMain.handle("LoadRememberedLogin", () =>
+  readRememberedLogin(LoginFile(), safeStorage)
+);
+
+ipcMain.handle("SaveRememberedLogin", (event, credentials) => {
+  const data = credentials || {};
+  const result = writeRememberedLogin(
+    LoginFile(),
+    safeStorage,
+    data.username,
+    data.password
+  );
+  if (!result.ok) {
+    // The broker is told nothing: the login itself has succeeded and the window
+    // is moving on. The trail is here for support.
+    console.error(
+      `[SaveRememberedLogin] not stored: ${result.code}`,
+      result.error || ""
+    );
+    appendLog(
+      "login",
+      `remember refused: ${result.code}${result.error ? ` (${result.error})` : ""}`
+    );
+  }
+  return result;
+});
+
+ipcMain.handle("ForgetRememberedLogin", () => {
+  const result = forgetRememberedLogin(LoginFile());
+  if (!result.ok) {
+    console.error("[ForgetRememberedLogin] could not remove the record:", result.error);
+  }
+  return result;
+});
 
 ipcMain.on("ClientLog", (event, channel, message) => {
   appendLog(String(channel || "client"), String(message || ""));

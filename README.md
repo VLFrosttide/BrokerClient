@@ -47,13 +47,50 @@ if it disagrees with `config.js`.
 |---|---|
 | `src/main.js` | the window, the page allow‑list, the IPC bridge, server diagnostics |
 | `src/print.js` | silent printing (temp file → off‑screen window → default printer) |
+| `src/loginStore.js` | "Remember login details": the encrypted credentials record |
 | `renderer/LoginPage/` | the login form (from the office client, minus the branch) |
 | `renderer/RequestsPage/` | the Requests tab: cards, search, new request, details |
 | `renderer/common.js` | i18n (BG/EN/TR), `api()`, session, password toggle, toasts |
+| `renderer/dateField.js` | the employee client's dd/mm/yyyy date field + calendar (same file) |
+| `renderer/requestFields.js` | the request form model: fields, validation, subject, body |
 | `renderer/requestsSearch.js` | the search rules (pure, tested) |
 | `renderer/requestsStatus.js` | which block a card goes in, how it is badged (pure) |
 | `renderer/documents.js` | file icons, sizes, and which documents a print still owes |
 | `renderer/realtime.js` | the WebSocket that says "this request changed" |
+
+## Login
+
+A broker signs in with their role‑3 account; the form is the office client's,
+minus the branch. **Remember login details** (under the password field) keeps the
+username and password for the next launch: the window hands them to the main
+process, which encrypts them with Electron's `safeStorage` (DPAPI on Windows,
+tied to the Windows account) in `userData/login.json` and nothing else. The
+password is therefore never in `localStorage` and never in clear text on the
+disk, and another Windows user of the same computer cannot decrypt the record.
+The record is only written after a successful login, and clearing the box forgets
+it immediately (`src/loginStore.js`, tested in
+`test/client/loginStore.test.cjs`).
+
+## The new-request form
+
+* **Required:** car number, Blanc number, duration, vehicle type, start date and
+  **at least one file**. Everything else is optional.
+* **Client and vehicle** (optional): client name, address, chassis number, car
+  brand, color. They are written into the request's `body` as a labelled block
+  under a fixed `[Broker info]` marker (fixed English keys, never translated),
+  because the request table has no columns for them. The office client parses
+  that block for its own panels, and the raw payload also carries the same keys
+  as top-level fields, so a server that stores them later needs no change here.
+* **Files** are a drop area (drag & drop, or click to choose): up to 5, 10 MB
+  each. With no connection a request is kept locally and retried; if it is too
+  large to keep, the broker is told instead of being promised a delivery.
+* **The subject is composed**, never typed:
+  `Срок: 1 месец, Начална дата: 01/12/2026, Бланка номер: 174505`
+  (`requests.subjectTemplate` per language), and previewed live on the form.
+* **Start date** is the employee client's own dd/mm/yyyy field with its calendar
+  (`dateField.js`), not a native date input.
+* The message is the last field and is optional; there is no policy number or
+  currency - the office fills those in when it creates the insurance.
 
 ## The Requests tab
 

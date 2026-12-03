@@ -34,8 +34,9 @@ function requestsSearchMatches(haystack, query) {
 }
 
 /**
- * Every searchable text of one request: the subject, the broker's message, the
- * policy details it carries, the file names and the newest answer.
+ * Every searchable text of one request: the composed subject, the broker's
+ * message, the client/vehicle facts, the policy details it carries, the file
+ * names and the newest answer.
  *
  * @param {Object} request  A request as the server returns it.
  * @returns {string}
@@ -46,6 +47,11 @@ function requestSearchText(request) {
   const parts = [
     request.subject,
     request.body,
+    fields.clientName,
+    fields.address,
+    fields.chassisNumber,
+    fields.carBrand,
+    fields.color,
     fields.carNumber,
     fields.policyNumber,
     fields.blancNumber,

@@ -48,9 +48,14 @@ function eq(actual, expected, label) {
 
 const REQUEST = {
   id: 1,
-  subject: "Полица за CB1234AB",
+  subject: "Duration: 1 месец, Starting Date: 01/12/2026, Blanc Number: 174505",
   body: "Моля издайте полица за автомобила.",
   fields: {
+    clientName: "Иван Иванов",
+    address: "София, ул. „Витоша“ 12",
+    chassisNumber: "WVWZZZ1JZ3W386752",
+    carBrand: "Volkswagen",
+    color: "Черен",
     carNumber: "CB1234AB",
     policyNumber: null,
     blancNumber: 174505,
@@ -89,6 +94,32 @@ check("the search text covers subject, body and policy fields", () => {
   for (const needle of ["CB1234AB", "издайте", "174505", "1 месец", "EUR"]) {
     if (!text.includes(needle)) throw new Error(`missing "${needle}"`);
   }
+});
+
+check("the search text covers the client and vehicle facts", () => {
+  const text = requestSearchText(REQUEST);
+  for (const needle of [
+    "Иван Иванов",
+    "Витоша",
+    "WVWZZZ1JZ3W386752",
+    "Volkswagen",
+    "Черен",
+  ]) {
+    if (!text.includes(needle)) throw new Error(`missing "${needle}"`);
+  }
+  eq(requestMatchesSearch(REQUEST, "chassis"), false, "a label is not content");
+  eq(requestMatchesSearch(REQUEST, "vwzzz"), true);
+});
+
+check("the facts are searchable when they only exist in the body", () => {
+  const bodyOnly = {
+    id: 3,
+    subject: "Duration: 1 месец, Starting Date: 01/12/2026, Blanc Number: 174505",
+    body: "[Broker info]\nClient name: Мария\nColor: Червен",
+    fields: { blancNumber: 174505 },
+  };
+  eq(requestMatchesSearch(bodyOnly, "мария"), true);
+  eq(requestMatchesSearch(bodyOnly, "червен"), true);
 });
 
 check("the search text covers file names and the office's answer", () => {
