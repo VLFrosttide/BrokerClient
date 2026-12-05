@@ -25,7 +25,7 @@ const {
   requestSection,
   isLowPriorityRequest,
   requestStatusKey,
-  requestBadgeKey,
+  requestOfficeBadgeKey,
   sortRequestCards,
   groupRequestCards,
 } = CTX;
@@ -74,22 +74,30 @@ check("the badge is the status key", () => {
   eq(requestStatusKey("nonsense"), "requests.status.pending");
 });
 
-check("the office's message wins the badge", () => {
+check("the office's message gets its own badge, never the status one", () => {
   eq(
-    requestBadgeKey({
+    requestOfficeBadgeKey({
       status: "pending",
       lastMessage: { direction: "employee", text: "Need the blanc" },
     }),
     "requests.messageFromOffice"
   );
   eq(
-    requestBadgeKey({
+    requestOfficeBadgeKey({
+      status: "pending",
+      lastMessage: { direction: "employee", text: "Need the blanc" },
+      unreadForBroker: true,
+    }),
+    "requests.unreadOfficeMessage"
+  );
+  eq(
+    requestOfficeBadgeKey({
       status: "pending",
       lastMessage: { direction: "client", text: "Any news?" },
     }),
-    "requests.status.pending"
+    ""
   );
-  eq(requestBadgeKey({ status: "approved", lastMessage: null }), "requests.status.approved");
+  eq(requestOfficeBadgeKey({ status: "approved", lastMessage: null }), "");
 });
 
 check("awaiting cards read oldest first, decided cards newest first", () => {

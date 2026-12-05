@@ -400,6 +400,7 @@
 
 .request-card-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 10px;
@@ -417,16 +418,66 @@
   font-size: 12px;
   color: var(--muted);
 }
+/* The office's answer on the card. It is deliberately loud - the broker opened
+   the page for exactly this - with a label that says whose words these are. */
 .request-card-note {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
   margin-top: 12px;
-  padding: 8px 11px;
-  border-radius: 4px 12px 12px 12px;
-  background: rgba(109, 141, 255, 0.1);
-  border: 1px solid rgba(109, 141, 255, 0.28);
-  color: #cfdaf6;
+  padding: 9px 12px 10px;
+  border-radius: 10px;
+  background: rgba(109, 141, 255, 0.16);
+  border: 1px solid rgba(109, 141, 255, 0.5);
+  border-left: 3px solid var(--accent);
+  color: #dbe3fb;
   font-size: 12.5px;
   line-height: 1.45;
+}
+.request-card-note-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: #b9c8ff;
+}
+.request-card-note-icon {
+  display: inline-flex;
+  width: 13px;
+  height: 13px;
+}
+.request-card-note-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.request-card-note-text {
+  color: #dbe3fb;
+}
+/* A message the broker has not opened yet: brighter still, so it stands apart
+   from older answers. */
+.request-card-note.is-unread {
+  background: rgba(109, 141, 255, 0.26);
+  border-color: rgba(109, 141, 255, 0.75);
+  box-shadow: 0 0 0 1px rgba(109, 141, 255, 0.35);
+}
+/* A card that carries the office's answer is never dimmed, even while the
+   request itself is still awaiting approval. */
+.request-card.has-office-message {
+  border-color: rgba(109, 141, 255, 0.5);
+}
+/* Not read yet: the whole card is outlined, so it is found before its text is
+   read at all. */
+.request-card.has-unread-office-message {
+  border-color: rgba(109, 141, 255, 0.8);
+  box-shadow: 0 0 0 1px rgba(109, 141, 255, 0.45), var(--shadow-1);
 }
 .request-card-time {
   display: flex;
@@ -467,6 +518,11 @@
   background: var(--warning);
 }
 .request-card.is-pending:hover {
+  opacity: 1;
+}
+/* An answer from the office is not low priority: the card stays at full
+   strength until the broker has read it. */
+.request-card.is-pending.has-office-message {
   opacity: 1;
 }
 

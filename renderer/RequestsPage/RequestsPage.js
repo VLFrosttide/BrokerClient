@@ -361,27 +361,48 @@ function requestTitle(request) {
   return (request && request.subject) || t("requests.title");
 }
 
+// The office's newest message, when it is the newest thing on the card: it is
+// what the broker is waiting for, so the card marks it in its own right.
+function officeMessageText(request) {
+  const last = request && request.lastMessage;
+  if (!last || last.direction !== "employee") return "";
+  return String(last.text || "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function requestCard(request) {
   const status = normalizeRequestStatus(request.status);
   const card = el("div", null, { class: `request-card is-${status}` });
 
   const open = el("button", null, { class: "request-card-open", type: "button" });
 
-  // Status badge on the left, when it arrived on the right.
+  // The office's answer is the reason the broker opens this page: the card is
+  // lifted out of the dimmed "awaiting approval" look and gets its own badge and
+  // note, so a reply can never be mistaken for the broker's own message.
+  const officeText = officeMessageText(request);
+  const officeBadgeKey = officeText ? requestOfficeBadgeKey(request) : "";
+  const unreadOffice = officeBadgeKey === "requests.unreadOfficeMessage";
+  if (officeText) {
+    card.classList.add("has-office-message");
+    if (unreadOffice) card.classList.add("has-unread-office-message");
+  }
+
+  // Status badge on the left, together with the office badge - never instead of
+  // it: an approved request that has been answered is both.
   const top = el("div", null, { class: "request-card-top" });
   const badge = el("span", null, { class: "request-badge" });
   badge.appendChild(el("span", null, { class: "request-badge-dot" }));
-  badge.appendChild(document.createTextNode(t(requestBadgeKey(request))));
+  badge.appendChild(document.createTextNode(t(requestStatusKey(request.status))));
   if (status === "approved") badge.classList.add("is-approved");
   if (status === "rejected") badge.classList.add("is-rejected");
-  if (
-    request.lastMessage &&
-    request.lastMessage.direction === "employee" &&
-    request.lastMessage.text
-  ) {
-    badge.classList.add("is-office");
-  }
   top.appendChild(badge);
+  if (officeText) {
+    const officeBadge = el("span", null, { class: "request-badge is-office" });
+    officeBadge.appendChild(el("span", null, { class: "request-badge-dot" }));
+    officeBadge.appendChild(document.createTextNode(t(officeBadgeKey)));
+    top.appendChild(officeBadge);
+  }
   top.appendChild(el("span", null, { class: "spacer" }));
 
   const time = el("span", null, { class: "request-card-time" });
@@ -399,18 +420,31 @@ function requestCard(request) {
   const facts = requestFactsList(request);
   if (facts) open.appendChild(facts);
 
-  // The office's answer, when it is the newest thing on the card.
-  if (
-    request.lastMessage &&
-    request.lastMessage.direction === "employee" &&
-    request.lastMessage.text
-  ) {
-    const preview = String(request.lastMessage.text).replace(/\s+/g, " ").trim();
-    open.appendChild(
-      el("span", preview.length > 120 ? `${preview.slice(0, 117)}…` : preview, {
-        class: "request-card-note",
-      })
+  // The office's answer, when it is the newest thing on the card: labelled, so
+  // the broker reads whose words these are before reading the words.
+  if (officeText) {
+    // Spans, not divs: the whole card body is one <button>, which may only hold
+    // phrasing content.
+    const note = el("span", null, { class: "request-card-note" });
+    if (unreadOffice) note.classList.add("is-unread");
+    const label = el("span", null, { class: "request-card-note-label" });
+    const icon = el("span", null, {
+      class: "request-card-note-icon",
+      "aria-hidden": "true",
+    });
+    icon.innerHTML =
+      '<svg viewBox="0 0 24 24" focusable="false"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg>';
+    label.appendChild(icon);
+    label.appendChild(document.createTextNode(t(officeBadgeKey)));
+    note.appendChild(label);
+    note.appendChild(
+      el(
+        "span",
+        officeText.length > 120 ? `${officeText.slice(0, 117)}…` : officeText,
+        { class: "request-card-note-text" }
+      )
     );
+    open.appendChild(note);
   }
 
   open.addEventListener("click", () => openDetails(request));

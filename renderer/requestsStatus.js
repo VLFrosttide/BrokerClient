@@ -41,17 +41,19 @@ function requestStatusKey(status) {
 }
 
 /**
- * The card's badge: the office's answer wins when it is the newest thing on the
- * card, otherwise the status itself.
+ * The card's badge: the office's answer gets its OWN badge next to the status
+ * (see requestCard in RequestsPage.js), so the status is never hidden.
  *
  * @returns {string} i18n key
  */
-function requestBadgeKey(request) {
+function requestOfficeBadgeKey(request) {
   const last = request && request.lastMessage;
   if (last && last.direction === "employee" && last.text) {
-    return "requests.messageFromOffice";
+    return request.unreadForBroker
+      ? "requests.unreadOfficeMessage"
+      : "requests.messageFromOffice";
   }
-  return requestStatusKey(request && request.status);
+  return "";
 }
 
 /**
