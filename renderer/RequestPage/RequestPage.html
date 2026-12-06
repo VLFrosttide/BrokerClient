@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="bg">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Content-Security-Policy, enforced here because a file:// page gets no
+         headers from the main process. The API origin must match API_DOMAIN in
+         src/config.js; test/client/csp.test.cjs fails if the two drift apart. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://bulsig.online wss://bulsig.online http://127.0.0.1:5501 ws://127.0.0.1:5501; manifest-src 'self'"
+    />
+    <title>Broker - Request</title>
+    <link rel="stylesheet" href="../app.css" />
+    <link rel="stylesheet" href="RequestPage.css" />
+  </head>
+  <body>
+    <div id="App">
+      <header id="PageHeader">
+        <div class="header-bar">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" focusable="false">
+                <path d="M12 2.5 20.5 6v5.6c0 5.1-3.4 8.6-8.5 10.9-5.1-2.3-8.5-5.8-8.5-10.9V6z" />
+                <path d="M8.4 12.1l2.5 2.5 4.7-4.9" />
+              </svg>
+            </span>
+            <div class="brand-text">
+              <span class="brand-name" data-i18n="brand">Портал за брокери</span>
+              <span id="HeaderSub" class="brand-user"></span>
+            </div>
+          </div>
+          <div class="header-actions">
+            <div id="LangSwitch"></div>
+            <button id="LogoutButton" class="ghost" type="button" data-i18n="logout">
+              Изход
+            </button>
+          </div>
+        </div>
+      </header>
+      <main id="Content"></main>
+    </div>
+
+    <div id="ToastHost"></div>
+
+    <script src="../common.js" defer></script>
+    <script src="../dateField.js" defer></script>
+    <script src="../requestFields.js" defer></script>
+    <script src="../requestsStatus.js" defer></script>
+    <script src="../documents.js" defer></script>
+    <script src="../requestPrint.js" defer></script>
+    <script src="../requestView.js" defer></script>
+    <script src="../pageHandoff.js" defer></script>
+    <script src="../requestQueue.js" defer></script>
+    <script src="RequestPage.js" defer></script>
+  </body>
+</html>

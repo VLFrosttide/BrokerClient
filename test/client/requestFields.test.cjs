@@ -284,6 +284,28 @@ check("the payload sends the client facts both in the body and as keys", () => {
   eq(payload.address, "София, ул. „Витоша“ 12");
 });
 
+check("a request with nothing optional still says something", () => {
+  const bare = {
+    carNumber: "CB1234AB",
+    blancNumber: "174505",
+    duration: "1 месец",
+    vehicleType: "Automobile",
+    startDate: "2026-12-01",
+  };
+  const payload = buildRequestPayload(bare, FILES);
+  eq(payload.body, payload.subject, "the subject is the body the office reads");
+  ok(payload.body.length > 0, "never an empty request");
+});
+
+check("the broker's facts win over the fallback", () => {
+  const payload = buildRequestPayload({ ...VALUES, message: "" }, FILES);
+  eq(
+    payload.body,
+    "[Broker info]\nClient name: Иван Иванов\nAddress: София, ул. „Витоша“ 12\n" +
+      "Chassis number: WVWZZZ1JZ3W386752\nCar brand: Volkswagen\nColor: Черен"
+  );
+});
+
 check("the payload no longer sends the removed fields", () => {
   const payload = buildRequestPayload(VALUES, FILES);
   ok(!("policyNumber" in payload), "no policy number");

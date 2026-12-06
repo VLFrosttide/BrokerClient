@@ -25,10 +25,13 @@
 //        Car brand: Volkswagen
 //        Color: Черен
 //
-//        <the broker's own message, optional>
+//        <the broker's own words, when there are any>
 //
+//      Writing to the office is done in the request's conversation, not on the
+//      form, so a new request has no words of its own; a correction carries the
+//      words the request was sent with, so nothing is lost by sending it again.
 //      The office renders the block as translated rows (parseBrokerInfo) and
-//      the broker's message on its own, so nothing is read twice.
+//      those words on its own, so nothing is read twice.
 
 // The required values are the ones an employee cannot safely invent: the policy
 // numbers and dates come from the blanc. Everything else only helps.
@@ -325,9 +328,15 @@ function validateRequestValues(values, documents) {
  * @returns {Object}
  */
 function buildRequestPayload(values, documents) {
+  const subject = buildRequestSubject(values);
   const payload = {
-    subject: buildRequestSubject(values),
-    body: buildRequestBody(values, requestFieldValue(values, "message")),
+    subject,
+    // The broker's own words travel with the conversation now, so the body is
+    // often just the info block. When it would be empty - no client/vehicle
+    // facts, no earlier message carried over by a correction - the subject is
+    // sent instead, so the office never receives a request with nothing in it.
+    body:
+      buildRequestBody(values, requestFieldValue(values, "message")) || subject,
     carNumber: requestFieldValue(values, "carNumber"),
     blancNumber: Number(requestFieldValue(values, "blancNumber")),
     duration: requestFieldValue(values, "duration"),

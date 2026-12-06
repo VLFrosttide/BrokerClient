@@ -1673,3 +1673,327 @@ button.link-button:hover {
   background: #22322a;
 }
 
+/* ---------------------------------------------------------------------------
+   Shared by the broker pages: the window frame, the header, the page head and
+   a printable document row.
+   (Moved out of RequestsPage.css when a request got its own page; every page
+   that loads this file gets the same header, so the shield and the bar can
+   never fall back to the browser defaults again.)
+   --------------------------------------------------------------------------- */
+
+#App {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A sticky, frosted bar: the page scrolls under it instead of pushing it away,
+   which is what makes a long dashboard feel like an application. */
+#PageHeader {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  padding: 12px 24px;
+  background: rgba(9, 13, 23, 0.82);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+  border-bottom: 1px solid rgba(60, 78, 116, 0.45);
+}
+
+.header-bar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  max-width: 1360px;
+  margin: 0 auto;
+}
+
+/* Brand mark: a rounded gradient tile with the shield, and the name under it. */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+.brand-mark {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  background: var(--gradient-accent);
+  box-shadow: 0 8px 22px rgba(75, 102, 214, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+/* The size is not optional: an inline <svg> without one is a 300x150 block
+   filled with black, which is what a page with no header rules shows. */
+.brand-mark svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.brand-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brand-user {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.brand-user::before {
+  content: "●";
+  margin-right: 6px;
+  font-size: 8px;
+  vertical-align: 1px;
+  color: var(--success);
+}
+
+.header-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+#Content {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 26px 24px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.page-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+.page-head h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+
+/* ---------------------------------------------------------------------------
+   Documents on a card: icon + name + size, and the whole row is the print
+   button. Printing is silent, so the row reports its own state.
+   --------------------------------------------------------------------------- */
+
+.request-documents {
+  list-style: none;
+  margin: 0;
+  padding: 0 15px 14px 19px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.doc-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 10px;
+  background: rgba(8, 12, 22, 0.6);
+  border: 1px solid rgba(60, 78, 116, 0.55);
+  border-radius: 11px;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  box-shadow: none;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+}
+.doc-row:hover {
+  border-color: rgba(109, 141, 255, 0.65);
+  background: rgba(109, 141, 255, 0.1);
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+.doc-row:disabled {
+  cursor: progress;
+  opacity: 0.8;
+}
+.doc-icon {
+  flex: 0 0 auto;
+  display: flex;
+  width: 18px;
+  height: 18px;
+}
+.doc-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.doc-row[data-kind="pdf"] .doc-icon svg {
+  stroke: #ff8a8a;
+}
+.doc-row[data-kind="image"] .doc-icon svg {
+  stroke: #c49bff;
+}
+.doc-row[data-kind="spreadsheet"] .doc-icon svg {
+  stroke: var(--success);
+}
+.doc-name {
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.doc-size {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.doc-state {
+  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--muted);
+}
+.doc-state.is-printing::after {
+  content: "…";
+}
+.doc-state.is-printed {
+  color: var(--success);
+}
+.doc-state.is-failed {
+  color: var(--danger);
+}
+.doc-empty {
+  margin: 10px 0 0;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px dashed rgba(60, 78, 116, 0.6);
+  font-size: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Shared by the broker pages: the header and the page body on a narrow
+   window. (Moved out of RequestsPage.css when the client got a second page.) */
+/* Narrow windows: the header wraps instead of squeezing the brand away. */
+@media (max-width: 900px) {
+  .header-bar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  #Content {
+    padding: 20px 16px 44px;
+  }
+  .request-field-list {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .request-field-list dt {
+    margin-top: 8px;
+  }
+}
+/* ---------------------------------------------------------------------------
+   Badges
+   --------------------------------------------------------------------------- */
+
+.request-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.25px;
+  color: #ffd27d;
+  background: rgba(240, 180, 41, 0.13);
+  border: 1px solid rgba(240, 180, 41, 0.38);
+  white-space: nowrap;
+}
+.request-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px rgba(240, 180, 41, 0.16);
+}
+.request-badge.is-approved {
+  color: #8ef2bd;
+  background: rgba(53, 208, 127, 0.13);
+  border-color: rgba(53, 208, 127, 0.4);
+}
+.request-badge.is-approved .request-badge-dot {
+  box-shadow: 0 0 0 3px rgba(53, 208, 127, 0.16);
+}
+.request-badge.is-rejected {
+  color: #ffb3b3;
+  background: rgba(255, 107, 107, 0.13);
+  border-color: rgba(255, 107, 107, 0.4);
+}
+.request-badge.is-rejected .request-badge-dot {
+  box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.16);
+}
+.request-badge.is-office {
+  color: #b9c8ff;
+  background: rgba(109, 141, 255, 0.15);
+  border-color: rgba(109, 141, 255, 0.45);
+  margin-left: 6px;
+}
+.request-badge.is-office .request-badge-dot {
+  box-shadow: 0 0 0 3px rgba(109, 141, 255, 0.16);
+}
+/* "Expired" next to "Rejected": the two hours to correct it are over. */
+.request-badge.is-stale {
+  color: #a7b0c4;
+  background: rgba(148, 163, 184, 0.12);
+  border-color: rgba(148, 163, 184, 0.38);
+  margin-left: 6px;
+}
+.request-badge.is-stale .request-badge-dot {
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.14);
+}
+
+/* The badges of one request, in a row (requestStatusBadges in requestView.js).
+   Shared: the board draws them on a card, the request page in its heading. */
+.request-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}

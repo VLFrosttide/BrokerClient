@@ -48,6 +48,7 @@ export const RENDERER_ARGS = [`--api-base=${API_BASE}`, `--ws-url=${WS_URL}`];
 export const ALLOWED_PAGES = [
   "renderer/LoginPage/index.html",
   "renderer/RequestsPage/RequestsPage.html",
+  "renderer/RequestPage/RequestPage.html",
 ];
 
 export const API = {

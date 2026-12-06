@@ -44,6 +44,18 @@ contextBridge.exposeInMainWorld("bridge", {
     ipcRenderer.invoke("SaveRememberedLogin", { username, password }),
   ForgetRememberedLogin: () => ipcRenderer.invoke("ForgetRememberedLogin"),
 
+  // Auto-update banner. The download state is owned by the main process (a page
+  // change destroys this renderer), so a page asks for it once it has loaded and
+  // then follows the broadcasts. See SetupAutoUpdater in src/main.js.
+  UpdateGetState: () => ipcRenderer.invoke("UpdateGetState"),
+  UpdateInstall: () => ipcRenderer.invoke("UpdateInstall"),
+  UpdateDismiss: () => ipcRenderer.invoke("UpdateDismiss"),
+  OnUpdateState: (callback) => {
+    const listener = (event, state) => callback(state);
+    ipcRenderer.on("UpdateState", listener);
+    return () => ipcRenderer.removeListener("UpdateState", listener);
+  },
+
   // Append one line to userData/logs/network.log.
   LogEvent: (channel, message) =>
     ipcRenderer.send("ClientLog", String(channel || "client"), String(message || "")),

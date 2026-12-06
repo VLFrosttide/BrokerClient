@@ -15,6 +15,7 @@ const ROOT = path.join(__dirname, "..", "..");
 const PAGES = [
   path.join(ROOT, "renderer", "LoginPage", "index.html"),
   path.join(ROOT, "renderer", "RequestsPage", "RequestsPage.html"),
+  path.join(ROOT, "renderer", "RequestPage", "RequestPage.html"),
 ];
 
 let passed = 0;

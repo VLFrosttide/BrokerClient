@@ -69,6 +69,7 @@ for (const file of jsFiles(path.join(ROOT, "renderer"))) {
 for (const page of [
   path.join(ROOT, "renderer", "LoginPage", "index.html"),
   path.join(ROOT, "renderer", "RequestsPage", "RequestsPage.html"),
+  path.join(ROOT, "renderer", "RequestPage", "RequestPage.html"),
 ]) {
   const html = fs.readFileSync(page, "utf8");
   for (const match of html.matchAll(/data-i18n(?:-placeholder|-title)?="([^"]+)"/g)) {

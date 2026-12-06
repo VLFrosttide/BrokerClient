@@ -1,0 +1,111 @@
+"use strict";
+
+// Printing a request's documents, and the record of what this computer has
+// printed.
+//
+// Brokers print from two places - the document rows on a card and the document
+// list on a request's page - so the code lives here instead of in either of
+// them. Printing is SILENT (src/print.js: temp file -> off-screen window ->
+// default printer), which is why every row shows its own state: there is no
+// dialog that would tell the broker what happened.
+//
+// "Printed" is remembered per computer (PRINTED_KEY), and only after the main
+// process reported that the printer accepted the job - a failed print must be
+// owed again, not lost (see documentsAwaitingPrint in documents.js).
+
+const PRINTED_KEY = "printedDocuments";
+
+// Documents being printed right now, so a double click cannot queue the same
+// file twice.
+const printingNow = new Set();
+
+function readPrintedSet() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(PRINTED_KEY) || "[]");
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writePrintedSet(set) {
+  try {
+    // The list only ever grows; keep the newest 500 ids so it stays small.
+    const values = Array.from(set).slice(-500);
+    localStorage.setItem(PRINTED_KEY, JSON.stringify(values));
+  } catch {
+    // storage full/blocked: automatic printing repeats next launch, which is
+    // better than losing an approval
+  }
+}
+
+function markPrinted(requestId, documentId) {
+  const set = readPrintedSet();
+  set.add(documentPrintKey(requestId, documentId));
+  writePrintedSet(set);
+}
+
+/**
+ * Fetch the bytes of one document and print it silently on the default printer.
+ *
+ * @param {Object} request
+ * @param {Object} document
+ * @param {HTMLElement|null} row
+ * @param {HTMLElement|null} stateNode
+ * @param {{automatic?: boolean}} [options]
+ * @returns {Promise<boolean>} whether the job reached the printer
+ */
+async function printRequestDocument(request, document, row, stateNode, options = {}) {
+  const key = documentPrintKey(request.id, document.id);
+  if (printingNow.has(key)) return false;
+  printingNow.add(key);
+  if (row) row.disabled = true;
+  if (stateNode) {
+    stateNode.className = "doc-state is-printing";
+    stateNode.textContent = t("requests.printing");
+  }
+
+  try {
+    const data = await api(`/client/requests/${request.id}/documents/${document.id}`);
+    const file = data && data.document;
+    if (!file) throw new Error("The document could not be read");
+
+    if (!window.bridge || typeof window.bridge.PrintDocument !== "function") {
+      throw new Error("Printing is not available in this build");
+    }
+    const result = await window.bridge.PrintDocument({
+      filename: file.filename || document.filename,
+      mimeType: file.mimeType || document.mimeType,
+      base64: file.base64,
+    });
+    if (!result || !result.ok) {
+      const reason =
+        result && result.code === "no-printer"
+          ? t("requests.noPrinter")
+          : fmt(t("requests.printFailed"), {
+              reason: (result && result.error) || t("serverError"),
+            });
+      throw new Error(reason);
+    }
+
+    if (stateNode) {
+      stateNode.className = "doc-state is-printed";
+      stateNode.textContent = t("requests.printed");
+    }
+    markPrinted(request.id, document.id);
+    if (!options.automatic) toast(t("requests.printed"), "success");
+    return true;
+  } catch (err) {
+    console.error("Failed to print a document:", err);
+    if (stateNode) {
+      stateNode.className = "doc-state is-failed";
+      stateNode.textContent = t("requests.printFailed").replace("{reason}", "").trim();
+      stateNode.title = (err && err.message) || String(err);
+    }
+    if (!options.automatic) toast((err && err.message) || t("serverError"), "error");
+    return false;
+  } finally {
+    printingNow.delete(key);
+    if (row) row.disabled = false;
+  }
+}

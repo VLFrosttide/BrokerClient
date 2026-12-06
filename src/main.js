@@ -7,11 +7,20 @@
 // renderer. Everything else it needs - the API host, the CSP - also comes from
 // config.js, which is the only file that names the server.
 
-import { app, BrowserWindow, ipcMain, Menu, safeStorage, session } from "electron";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  powerMonitor,
+  safeStorage,
+  session,
+} from "electron";
 import path from "node:path";
 import fs from "node:fs";
 import https from "node:https";
 import dnsLookup from "node:dns";
+import electronUpdater from "electron-updater";
 import { API } from "./config.js";
 import { printDocument, clearPrintTemp } from "./print.js";
 import {
@@ -20,10 +29,26 @@ import {
   forgetRememberedLogin,
 } from "./loginStore.js";
 
+// electron-updater's singleton: releases come from this repo's GitHub Releases
+// page (see SetupAutoUpdater below).
+const { autoUpdater } = electronUpdater;
+
 let win = null;
 const PreloadPath = path.join(app.getAppPath(), "renderer", "preload.js");
 const LogDir = () => path.join(app.getPath("userData"), "logs");
 const LogFile = () => path.join(LogDir(), "network.log");
+
+// The app's release number (package.json "version"). Reading it directly keeps
+// the update banner accurate during `npm start`, where app.getVersion() would
+// report Electron's own version instead of this release.
+let APP_VERSION = "";
+try {
+  APP_VERSION = JSON.parse(
+    fs.readFileSync(path.join(app.getAppPath(), "package.json"), "utf8")
+  ).version;
+} catch {
+  APP_VERSION = app.getVersion();
+}
 
 console.log(`[API] Using ${API.apiBase} (WebSocket ${API.wsUrl})`);
 
@@ -33,9 +58,21 @@ if (!app.isPackaged) {
   app.setPath("userData", path.join(app.getPath("appData"), "Broker (dev)"));
 }
 
+// Only one copy of the client may run per profile. This matters for the login
+// form: a second Chromium on the same userData directory cannot open the disk
+// cache ("Unable to move the cache: Access is denied"), and its page load never
+// finishes - the broker is left in front of an empty dark window that takes
+// many seconds to fill in, or never does.
+//
+// `app.quit()` on its own does NOT prevent that: it is not honoured before the
+// `ready` event, so the copy that lost the lock still reaches app.whenReady()
+// below and createWindow() opens the window anyway. The exit is therefore
+// forced here; the copy that keeps the lock focuses its window instead
+// ("second-instance").
 const HasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!HasSingleInstanceLock) {
   app.quit();
+  app.exit(0);
 } else {
   app.on("second-instance", () => {
     if (!win || win.isDestroyed()) return;
@@ -240,12 +277,233 @@ app.whenReady().then(() => {
   }
 
   clearPrintTemp();
+  // A published release installs itself in the background; the strip on every
+  // page reports the download (see SetupAutoUpdater above).
+  SetupAutoUpdater();
   createWindow();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
 });
+
+// ---------------------------------------------------------------------------
+// Auto-update: download state + banner
+// ---------------------------------------------------------------------------
+// electron-updater downloads a new release in the background (autoDownload is
+// on). The renderer draws a strip along the top of the window with the live
+// percentage and, once the download has finished, the "Restart now / Later"
+// buttons - the same banner the office client shows, so a broker who also uses
+// it recognises it.
+//
+// The state lives here, not in a page: every page change destroys the renderer,
+// so a freshly loaded page asks for the current state (UpdateGetState) and then
+// follows the broadcasts.
+const UpdateState = {
+  phase: "idle", // "idle" | "downloading" | "ready"
+  version: null, // release being downloaded / waiting to be installed
+  percent: null, // 0-100; null while the total size is still unknown
+  transferred: 0,
+  total: 0,
+  bytesPerSecond: 0,
+  demo: false, // set by BROKER_UPDATE_DEMO, see SetupUpdateDemo below
+  dismissedVersion: null, // the broker chose "Later" for this version
+};
+
+const UpdateStateSnapshot = () => ({
+  phase: UpdateState.phase,
+  version: UpdateState.version,
+  percent: UpdateState.percent,
+  transferred: UpdateState.transferred,
+  total: UpdateState.total,
+  bytesPerSecond: UpdateState.bytesPerSecond,
+  demo: UpdateState.demo,
+});
+
+// Push a payload to every open window (the banner lives on each page).
+const BroadcastToWindows = (channel, payload) => {
+  for (const w of BrowserWindow.getAllWindows()) {
+    if (!w.isDestroyed()) w.webContents.send(channel, payload);
+  }
+};
+
+// Merge a patch into the state and push it to every open window.
+const SetUpdateState = (patch) => {
+  Object.assign(UpdateState, patch);
+  BroadcastToWindows("UpdateState", UpdateStateSnapshot());
+};
+
+// Unpackaged builds never download a release, so during `npm start` the banner
+// would never appear. BROKER_UPDATE_DEMO=1 walks the real states (0 -> 100 %
+// and then "ready") with a fake version, so the look can be checked without
+// publishing anything; its buttons are inert.
+const SetupUpdateDemo = () => {
+  const version = `${APP_VERSION}-demo`;
+  UpdateState.demo = true;
+  let percent = 0;
+  SetUpdateState({
+    phase: "downloading",
+    version,
+    percent: 0,
+    transferred: 0,
+    total: 0,
+    bytesPerSecond: 0,
+  });
+  const timer = setInterval(() => {
+    percent = Math.min(100, percent + 4);
+    SetUpdateState({
+      percent,
+      transferred: percent,
+      total: 100,
+      bytesPerSecond: 1250 * 1024,
+    });
+    if (percent >= 100) {
+      clearInterval(timer);
+      SetUpdateState({ phase: "ready" });
+    }
+  }, 400);
+  console.log(`Auto-update: DEMO mode, simulating version ${version}.`);
+};
+
+// Auto-update from GitHub Releases. Only runs in the packaged app, but the IPC
+// handlers are registered on every build so the renderer can always ask for the
+// state (an unpackaged build simply never leaves "idle").
+const SetupAutoUpdater = () => {
+  ipcMain.handle("UpdateGetState", () => UpdateStateSnapshot());
+
+  // "Restart now" in the banner. The reply is returned before the restart so
+  // the renderer can still report a failure.
+  ipcMain.handle("UpdateInstall", () => {
+    if (UpdateState.phase !== "ready") return { ok: false, error: "not-ready" };
+    // The demo has no downloaded installer behind it.
+    if (UpdateState.demo) return { ok: false, error: "demo" };
+    appendLog("update", "restarting to install the downloaded release");
+    setImmediate(() => autoUpdater.quitAndInstall());
+    return { ok: true };
+  });
+
+  // "Later" in the banner: take it off the screen for this version.
+  // autoInstallOnAppQuit then installs the update the next time the app closes,
+  // and a newer release asks again.
+  ipcMain.handle("UpdateDismiss", () => {
+    UpdateState.dismissedVersion = UpdateState.version;
+    SetUpdateState({ phase: "idle" });
+    return { ok: true };
+  });
+
+  if (!app.isPackaged) {
+    if (process.env.BROKER_UPDATE_DEMO === "1") SetupUpdateDemo();
+    return;
+  }
+
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+
+  // Every lifecycle step also goes to userData/logs/network.log, so "is the
+  // update working?" can be answered from the machine that has the problem.
+  autoUpdater.on("checking-for-update", () => {
+    console.log("Auto-update: checking for updates…");
+    appendLog("update", "checking for updates");
+  });
+  autoUpdater.on("update-available", (info) => {
+    console.log(`Auto-update: version ${info.version} available, downloading…`);
+    appendLog("update", `version ${info.version} available, downloading`);
+    // "Later" was chosen for exactly this release: keep it off the screen.
+    if (UpdateState.dismissedVersion === info.version) return;
+    SetUpdateState({
+      phase: "downloading",
+      version: info.version,
+      percent: 0,
+      transferred: 0,
+      total: 0,
+      bytesPerSecond: 0,
+    });
+  });
+  autoUpdater.on("update-not-available", () => {
+    console.log("Auto-update: already up to date.");
+    appendLog("update", "already up to date");
+  });
+
+  // The progress event fires for every chunk; the banner only needs a few
+  // updates per second (its CSS keeps the line moving in between), so the
+  // broadcasts are throttled. The final 100 % is always sent.
+  let lastProgressAt = 0;
+  autoUpdater.on("download-progress", (progress) => {
+    const total = Number(progress && progress.total) || 0;
+    const transferred = Number(progress && progress.transferred) || 0;
+    const reported = Number(progress && progress.percent);
+    const percent = Number.isFinite(reported)
+      ? reported
+      : total > 0
+        ? (transferred / total) * 100
+        : null;
+    const rounded =
+      percent === null ? null : Math.max(0, Math.min(100, Math.round(percent)));
+    const now = Date.now();
+    if (rounded !== 100 && now - lastProgressAt < 250) return;
+    lastProgressAt = now;
+    SetUpdateState({
+      phase: "downloading",
+      percent: rounded,
+      transferred,
+      total,
+      bytesPerSecond: Number(progress && progress.bytesPerSecond) || 0,
+    });
+  });
+
+  autoUpdater.on("error", (err) => {
+    console.error("Auto-update error:", err);
+    appendLog("update", `error: ${(err && err.message) || err}`);
+    // Never leave the banner stuck at "downloading 37 %": an error that stops
+    // the download takes it off the screen.
+    if (UpdateState.phase === "downloading") SetUpdateState({ phase: "idle" });
+  });
+
+  // The download has finished: the banner turns into the "Restart now / Later"
+  // prompt. A periodic re-check re-emits this event for the cached download, so
+  // "Later" is remembered per version and a newer release asks again.
+  autoUpdater.on("update-downloaded", (info) => {
+    console.log(`Auto-update: version ${info.version} downloaded.`);
+    appendLog("update", `version ${info.version} downloaded`);
+    if (info.version === UpdateState.dismissedVersion) return;
+    SetUpdateState({ phase: "ready", version: info.version, percent: 100 });
+  });
+
+  // Check for new releases while the app keeps running, so a broker does not
+  // have to restart the window just to discover that an update is live. One
+  // check an hour is enough: a published release stays published, and the
+  // focus/resume checks below catch the moment the broker comes back to the app.
+  const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000; // hourly background poll
+  const MIN_CHECK_GAP_MS = 60 * 1000; // throttle for focus/resume triggers
+  let checking = false;
+  let lastCheckAt = 0;
+
+  const check = async () => {
+    if (checking) return;
+    checking = true;
+    lastCheckAt = Date.now();
+    try {
+      await autoUpdater.checkForUpdates();
+    } catch {
+      // Already logged by the "error" listener above.
+    } finally {
+      checking = false;
+    }
+  };
+
+  // Extra checks on window focus / wake-from-sleep, throttled so they never
+  // hammer the release server.
+  const checkIfStale = () => {
+    if (Date.now() - lastCheckAt >= MIN_CHECK_GAP_MS) check();
+  };
+
+  check();
+  setInterval(check, UPDATE_CHECK_INTERVAL_MS);
+  app.on("browser-window-focus", checkIfStale);
+  // Timers do not run while the PC sleeps; check as soon as it wakes up.
+  powerMonitor.on("resume", checkIfStale);
+  powerMonitor.on("unlock-screen", checkIfStale);
+};
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();

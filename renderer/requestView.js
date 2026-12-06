@@ -1,0 +1,147 @@
+"use strict";
+
+// How a request is shown, on the cards AND on a request's own page.
+//
+// Both pages build the same things - the title of a request, the badges that say
+// what happened to it, the small facts the broker sent, the printable document
+// rows - so they are built here, once. Display only: nothing in this file reads
+// or writes the server.
+
+/**
+ * The client/vehicle facts a request carries. They travel inside the body (see
+ * requestFields.js), so they are parsed from it; a value the server stores as a
+ * field wins when it exists.
+ */
+function requestInfo(request) {
+  const fields = (request && request.fields) || {};
+  const parsed = parseBrokerInfo(request && request.body);
+  const info = {};
+  for (const [key] of REQUEST_INFO_KEYS) {
+    const stored = fields[key];
+    info[key] =
+      stored !== undefined && stored !== null && String(stored).trim() !== ""
+        ? String(stored).trim()
+        : parsed[key] || "";
+  }
+  return info;
+}
+
+/** The heading of a request: the client, then the car, then the blanc. */
+function requestTitle(request) {
+  const info = requestInfo(request);
+  if (info.clientName) return info.clientName;
+  const fields = (request && request.fields) || {};
+  if (fields.carNumber) return String(fields.carNumber);
+  if (fields.blancNumber !== null && fields.blancNumber !== undefined) {
+    return `${t("requests.fields.blancNumber")} ${fields.blancNumber}`;
+  }
+  return (request && request.subject) || t("requests.title");
+}
+
+// The office's newest message, when it is the newest thing on the card: it is
+// what the broker is waiting for, so the card marks it in its own right.
+function officeMessageText(request) {
+  const last = request && request.lastMessage;
+  if (!last || last.direction !== "employee") return "";
+  return String(last.text || "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * The badges of one request: the status (always), "Expired" when a rejection can
+ * no longer be corrected, and the office's answer next to them - never instead
+ * of the status, because an approved request that has been answered is both.
+ *
+ * @param {Object} request
+ * @returns {HTMLElement}
+ */
+function requestStatusBadges(request) {
+  const status = normalizeRequestStatus(request.status);
+  const host = el("span", null, { class: "request-badges" });
+
+  const badge = el("span", null, { class: "request-badge" });
+  badge.appendChild(el("span", null, { class: "request-badge-dot" }));
+  badge.appendChild(document.createTextNode(t(requestStatusKey(request.status))));
+  if (status === "approved") badge.classList.add("is-approved");
+  if (status === "rejected") badge.classList.add("is-rejected");
+  host.appendChild(badge);
+
+  if (isStaleRequest(request)) {
+    const staleBadge = el("span", null, { class: "request-badge is-stale" });
+    staleBadge.appendChild(el("span", null, { class: "request-badge-dot" }));
+    staleBadge.appendChild(document.createTextNode(t("requests.stale")));
+    host.appendChild(staleBadge);
+  }
+
+  if (officeMessageText(request)) {
+    const officeBadge = el("span", null, { class: "request-badge is-office" });
+    officeBadge.appendChild(el("span", null, { class: "request-badge-dot" }));
+    officeBadge.appendChild(
+      document.createTextNode(t(requestOfficeBadgeKey(request)))
+    );
+    host.appendChild(officeBadge);
+  }
+  return host;
+}
+
+// The handful of values an employee needs at a glance, as small chips. Only
+// what the broker actually sent is listed.
+function requestFactsList(request) {
+  const fields = (request && request.fields) || {};
+  const rows = [
+    ["requests.fields.blancNumber", fields.blancNumber],
+    ["requests.fields.carNumber", fields.carNumber],
+    ["requests.fields.vehicleType", fields.vehicleType],
+    [
+      "requests.fields.startDate",
+      fields.startDate ? requestDayDisplay(fields.startDate) : "",
+    ],
+    ["requests.fields.duration", fields.duration],
+  ];
+  const filled = rows.filter(
+    ([, value]) => value !== null && value !== undefined && value !== ""
+  );
+  if (filled.length === 0) return null;
+
+  const list = el("dl", null, { class: "request-facts" });
+  for (const [key, value] of filled) {
+    const fact = el("div", null, { class: "request-fact" });
+    fact.appendChild(el("dt", t(key)));
+    fact.appendChild(el("dd", String(value)));
+    list.appendChild(fact);
+  }
+  return list;
+}
+
+/**
+ * The files of a request: icon + name + size, and the row prints the document.
+ * A row shows its own state (printing / printed / failed) because printing is
+ * silent - there is no dialog to close.
+ */
+function documentList(request, documents) {
+  const list = el("ul", null, { class: "request-documents" });
+  for (const document of documents) {
+    const kind = documentKind(document.mimeType, document.filename);
+    const row = el("button", null, { class: "doc-row", type: "button" });
+    row.dataset.kind = kind;
+    row.title = `${document.filename} - ${t("requests.print")}`;
+
+    const icon = el("span", null, { class: "doc-icon" });
+    icon.innerHTML = documentIconSvg(kind);
+    row.appendChild(icon);
+    row.appendChild(el("span", document.filename, { class: "doc-name" }));
+    row.appendChild(el("span", formatFileSize(document.size), { class: "doc-size" }));
+
+    const printState = el("span", null, { class: "doc-state" });
+    row.appendChild(printState);
+
+    row.addEventListener("click", (event) => {
+      event.stopPropagation();
+      void printRequestDocument(request, document, row, printState);
+    });
+
+    list.appendChild(row);
+  }
+  return list;
+}

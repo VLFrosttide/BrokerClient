@@ -11,7 +11,8 @@
 // Protocol (see Users/websocket.js on the server):
 //   -> { type: "auth", token }
 //   <- { type: "auth_ok", username } | { type: "auth_error", error }
-//   <- { type: "request_updated", data: request }
+//   <- { type: "request_new" | "request_updated", data: request }
+//   <- { type: "request_deleted", data: { id, brokerId } }
 //   -> { type: "ping", ts }   <- { type: "pong", ts }
 
 const REALTIME_PING_MS = 25000;

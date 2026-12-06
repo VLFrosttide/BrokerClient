@@ -28,6 +28,11 @@ const {
   requestOfficeBadgeKey,
   sortRequestCards,
   groupRequestCards,
+  requestActivityAt,
+  requestResubmitDeadline,
+  isStaleRequest,
+  canResubmitRequest,
+  splitStaleRequests,
 } = CTX;
 
 let passed = 0;
@@ -132,6 +137,117 @@ check("sorting uses updatedAt when it exists", () => {
 check("a missing date does not throw", () => {
   const list = [{ id: 1, status: "approved" }, { id: 2, status: "approved" }];
   eq(sortRequestCards(list).map((r) => r.id), [1, 2]);
+});
+
+// ---------------------------------------------------------------------------
+// The two hours a rejected request can still be corrected
+// ---------------------------------------------------------------------------
+
+const NOW = Date.parse("2026-12-06T12:00:00Z");
+const iso = (minutesAgo) => new Date(NOW - minutesAgo * 60000).toISOString();
+// How long a rejection stays correctable, measured through the deadline helper
+// (the file is a plain script, so its `const`s are not reachable from here).
+const WINDOW =
+  requestResubmitDeadline({ status: "rejected", updatedAt: iso(0) }) - NOW;
+
+check("the window is two hours", () => {
+  eq(WINDOW, 2 * 60 * 60 * 1000);
+});
+
+check("the newest activity on the card sets the clock", () => {
+  eq(
+    requestActivityAt({
+      status: "rejected",
+      statusChangedAt: iso(180),
+      updatedAt: iso(240),
+      lastMessage: { direction: "client", at: iso(5) },
+    }),
+    NOW - 5 * 60000
+  );
+  eq(requestActivityAt({}), 0);
+  eq(requestActivityAt(null), 0);
+});
+
+check("the deadline is two hours after the last activity", () => {
+  eq(
+    requestResubmitDeadline({ status: "rejected", updatedAt: iso(30) }),
+    NOW - 30 * 60000 + WINDOW
+  );
+  eq(requestResubmitDeadline({ status: "rejected" }), 0);
+});
+
+check("a fresh rejection can still be corrected", () => {
+  const fresh = { status: "rejected", updatedAt: iso(119) };
+  eq(isStaleRequest(fresh, { now: NOW }), false);
+  eq(canResubmitRequest(fresh, { now: NOW }), true);
+});
+
+check("exactly two hours is still correctable, a second more is not", () => {
+  const exact = {
+    status: "rejected",
+    updatedAt: new Date(NOW - WINDOW).toISOString(),
+  };
+  eq(isStaleRequest(exact, { now: NOW }), false);
+  const over = {
+    status: "rejected",
+    updatedAt: new Date(NOW - WINDOW - 1000).toISOString(),
+  };
+  eq(isStaleRequest(over, { now: NOW }), true);
+  eq(canResubmitRequest(over, { now: NOW }), false);
+});
+
+check("only a rejected request can expire", () => {
+  for (const status of ["pending", "approved", "cancelled"]) {
+    const old = { status, updatedAt: iso(600) };
+    eq(isStaleRequest(old, { now: NOW }), false, status);
+    eq(canResubmitRequest(old, { now: NOW }), false, status);
+  }
+});
+
+check("a request without a usable time is never expired", () => {
+  eq(isStaleRequest({ status: "rejected" }, { now: NOW }), false);
+  eq(canResubmitRequest({ status: "rejected" }, { now: NOW }), true);
+});
+
+check("a message from either side resurrects an expired request", () => {
+  // Rejected four hours ago, but the office wrote ten minutes ago.
+  const officeWrote = {
+    status: "rejected",
+    statusChangedAt: iso(240),
+    updatedAt: iso(10),
+    lastMessage: { direction: "employee", at: iso(10) },
+  };
+  eq(isStaleRequest(officeWrote, { now: NOW }), false);
+  eq(canResubmitRequest(officeWrote, { now: NOW }), true);
+
+  const brokerWrote = {
+    status: "rejected",
+    statusChangedAt: iso(240),
+    updatedAt: iso(10),
+    lastMessage: { direction: "client", at: iso(10) },
+  };
+  eq(canResubmitRequest(brokerWrote, { now: NOW }), true);
+});
+
+check("expired cards are split off from the grid, in their own order", () => {
+  const list = [
+    { id: 1, status: "rejected", updatedAt: iso(5) },
+    { id: 2, status: "rejected", updatedAt: iso(240) },
+    { id: 3, status: "approved", updatedAt: iso(300) },
+    { id: 4, status: "pending", createdAt: iso(400) },
+  ];
+  const { live, stale } = splitStaleRequests(list, { now: NOW });
+  eq(live.map((r) => r.id), [1, 3, 4]);
+  eq(stale.map((r) => r.id), [2]);
+});
+
+check("splitting does not reorder the caller's array", () => {
+  const list = [
+    { id: 1, status: "rejected", updatedAt: iso(240) },
+    { id: 2, status: "approved", updatedAt: iso(5) },
+  ];
+  splitStaleRequests(list, { now: NOW });
+  eq(list.map((r) => r.id), [1, 2]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

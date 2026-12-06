@@ -86,6 +86,11 @@ const I18N = {
     "requests.empty": "You have not sent any requests yet.",
     "requests.pendingSection": "Awaiting approval",
     "requests.decidedSection": "Answered",
+    "requests.conversation": "Conversation",
+    "requests.gone": "This request no longer exists.",
+    "requests.pageUnavailable":
+      "This computer cannot open the request's page. Close and open the program again.",
+    "requests.withdrawn": "Request withdrawn.",
     "requests.status.pending": "Awaiting approval",
     "requests.status.approved": "Approved",
     "requests.status.rejected": "Rejected",
@@ -102,6 +107,25 @@ const I18N = {
     "requests.sendMessage": "Send",
     "requests.messageSent": "Message sent.",
     "requests.messageFailed": "The message could not be sent.",
+
+    "requests.resubmit": "Fix and send again",
+    "requests.resubmitReason": "The office rejected this request: “{text}”",
+    "requests.resubmitDeadline": "You can change it and send it again until {time}.",
+    "requests.resubmitExpired":
+      "This request can no longer be changed — the two hours are over.",
+    "requests.resubmitOffline":
+      "No connection — nothing was sent. The request is unchanged; try again when the connection is back.",
+    "requests.resubmitFailed": "The request could not be sent again.",
+    "requests.stale": "Expired",
+    "requests.staleSection": "Expired",
+    "requests.staleHint":
+      "Nobody has written for two hours, so these can no longer be changed. Write a message to bring one back — the office clears them out once a day.",
+    "requests.delete": "Delete request",
+    "requests.deleteTitle": "Delete this request?",
+    "requests.deleteConfirm":
+      "Delete “{name}”? It disappears from your list and from the office dashboard.",
+    "requests.deleted": "Request deleted.",
+    "requests.deleteFailed": "The request could not be deleted.",
 
     "requests.fields.title": "Policy details",
     "requests.fields.hint": "Fill in what you know — the office completes the rest.",
@@ -134,15 +158,21 @@ const I18N = {
       "or click to choose — at least {n}, up to {max}, {size} MB each",
     "requests.form.filesNote":
       "The office needs the document in order to issue the policy.",
-    "requests.form.message": "Message",
-    "requests.form.messageOptional": "optional",
-    "requests.form.messagePlaceholder": "Anything else the office should know…",
     "requests.form.removeFile": "Remove",
     "requests.form.fileTooBig": "“{name}” is larger than {size} MB.",
     "requests.form.tooManyFiles": "You can attach at most {n} files.",
     "requests.form.send": "Send request",
     "requests.form.sending": "Sending…",
     "requests.form.sent": "Request sent.",
+    "requests.form.resend": "Send again",
+    "requests.form.resending": "Sending again…",
+    "requests.form.sentAgain": "Request sent to the office again.",
+    "requests.form.keepFiles": "Already attached",
+    "requests.form.removeAttachment": "Remove the file",
+    "requests.form.leaveTitle": "Leave the form?",
+    "requests.form.leaveConfirm":
+      "What you typed has not been sent, and leaving throws it away.",
+    "requests.form.leave": "Leave without sending",
     "requests.form.queued":
       "No connection — the request is saved here and will be sent automatically.",
     "requests.form.queueFailed":
@@ -160,6 +190,30 @@ const I18N = {
     "requests.autoPrint": "Print approved files automatically",
     "requests.autoPrintHint":
       "New documents are printed as soon as a request is approved.",
+
+    // Auto-update banner (renderUpdateBanner below).
+    "update.downloading": "Downloading update {version}… {percent}%",
+    "update.downloadingUnknown": "Downloading update {version}…",
+    "update.unknownVersion": "a new version",
+    "update.ready": "Update {version} is ready to install",
+    "update.readyHint":
+      "Restart to apply it now, or it will be installed when the app is closed.",
+    "update.restartNow": "Restart now",
+    "update.later": "Later",
+    "update.restarting": "Restarting…",
+    "update.restartFailed":
+      "Could not restart — close and open the app manually to apply the update.",
+
+    // Confirmation dialog (appConfirm below) and its restart question.
+    confirmTitle: "Please confirm",
+    confirmOk: "Confirm",
+    confirmCancel: "Cancel",
+    "update.restartTitle": "Restart to install the update",
+    "update.restartConfirm":
+      "The app closes and opens again with version {version}. Anything not saved is lost.",
+    "update.restartConfirmDraft":
+      "The request you are writing has not been sent yet. Restarting now loses it — send the request first, or cancel and restart later.",
+    "update.restartAnyway": "Restart and lose it",
   },
 
   bg: {
@@ -218,6 +272,11 @@ const I18N = {
     "requests.empty": "Все още не сте изпратили заявки.",
     "requests.pendingSection": "Чакащи одобрение",
     "requests.decidedSection": "Отговорени",
+    "requests.conversation": "Разговор",
+    "requests.gone": "Тази заявка вече не съществува.",
+    "requests.pageUnavailable":
+      "Този компютър не може да отвори страницата на заявката. Затворете и отворете програмата отново.",
+    "requests.withdrawn": "Заявката е оттеглена.",
     "requests.status.pending": "Чака одобрение",
     "requests.status.approved": "Одобрена",
     "requests.status.rejected": "Отказана",
@@ -234,6 +293,26 @@ const I18N = {
     "requests.sendMessage": "Изпрати",
     "requests.messageSent": "Съобщението е изпратено.",
     "requests.messageFailed": "Съобщението не може да бъде изпратено.",
+
+    "requests.resubmit": "Поправи и изпрати отново",
+    "requests.resubmitReason": "Офисът отказа тази заявка: „{text}“",
+    "requests.resubmitDeadline":
+      "Може да я промените и изпратите отново до {time}.",
+    "requests.resubmitExpired":
+      "Тази заявка вече не може да се променя — двата часа изтекоха.",
+    "requests.resubmitOffline":
+      "Няма връзка — нищо не е изпратено. Заявката е непроменена; опитайте отново, когато връзката се върне.",
+    "requests.resubmitFailed": "Заявката не може да бъде изпратена отново.",
+    "requests.stale": "Изтекла",
+    "requests.staleSection": "Изтекли",
+    "requests.staleHint":
+      "Никой не е писал два часа, затова тези заявки вече не могат да се променят. Напишете съобщение, за да върнете някоя — офисът ги изчиства веднъж дневно.",
+    "requests.delete": "Изтрий заявката",
+    "requests.deleteTitle": "Да се изтрие ли заявката?",
+    "requests.deleteConfirm":
+      "Да се изтрие ли „{name}“? Тя изчезва от вашия списък и от таблото на офиса.",
+    "requests.deleted": "Заявката е изтрита.",
+    "requests.deleteFailed": "Заявката не може да бъде изтрита.",
 
     "requests.fields.title": "Данни за полицата",
     "requests.fields.hint": "Попълнете каквото знаете — останалото го допълва офисът.",
@@ -266,15 +345,21 @@ const I18N = {
       "или щракнете, за да изберете — поне {n}, до {max}, по {size} MB",
     "requests.form.filesNote":
       "Офисът се нуждае от документа, за да издаде полицата.",
-    "requests.form.message": "Съобщение",
-    "requests.form.messageOptional": "по избор",
-    "requests.form.messagePlaceholder": "Друго, което офисът трябва да знае…",
     "requests.form.removeFile": "Премахни",
     "requests.form.fileTooBig": "„{name}“ е по-голям от {size} MB.",
     "requests.form.tooManyFiles": "Може да прикачите най-много {n} файла.",
     "requests.form.send": "Изпрати заявката",
     "requests.form.sending": "Изпращане…",
     "requests.form.sent": "Заявката е изпратена.",
+    "requests.form.resend": "Изпрати отново",
+    "requests.form.resending": "Изпращане отново…",
+    "requests.form.sentAgain": "Заявката е изпратена отново към офиса.",
+    "requests.form.keepFiles": "Вече прикачен",
+    "requests.form.removeAttachment": "Премахни файла",
+    "requests.form.leaveTitle": "Да се напусне ли формуляра?",
+    "requests.form.leaveConfirm":
+      "Написаното не е изпратено и ще бъде изгубено, ако излезете.",
+    "requests.form.leave": "Излез без изпращане",
     "requests.form.queued":
       "Няма връзка — заявката е запазена тук и ще бъде изпратена автоматично.",
     "requests.form.queueFailed":
@@ -292,6 +377,30 @@ const I18N = {
     "requests.autoPrint": "Автоматичен печат на одобрените файлове",
     "requests.autoPrintHint":
       "Новите документи се печатат веднага щом заявката бъде одобрена.",
+
+    // Банер за автоматична актуализация (виж renderUpdateBanner по-долу).
+    "update.downloading": "Изтегля се актуализация {version}… {percent}%",
+    "update.downloadingUnknown": "Изтегля се актуализация {version}…",
+    "update.unknownVersion": "нова версия",
+    "update.ready": "Актуализация {version} е готова за инсталиране",
+    "update.readyHint":
+      "Рестартирайте, за да я приложите сега, или тя ще се инсталира при затваряне на програмата.",
+    "update.restartNow": "Рестартирай сега",
+    "update.later": "По-късно",
+    "update.restarting": "Рестартиране…",
+    "update.restartFailed":
+      "Рестартирането не успя — затворете и отворете програмата ръчно, за да се приложи актуализацията.",
+
+    // Диалог за потвърждение (appConfirm по-долу) и въпросът за рестартиране.
+    confirmTitle: "Потвърждение",
+    confirmOk: "Потвърди",
+    confirmCancel: "Отмени",
+    "update.restartTitle": "Рестартиране за инсталиране на актуализацията",
+    "update.restartConfirm":
+      "Програмата се затваря и се отваря отново с версия {version}. Всичко незапазено се губи.",
+    "update.restartConfirmDraft":
+      "Заявката, която пишете, още не е изпратена. Рестартирането сега ще я загуби — изпратете я първо или откажете и рестартирайте по-късно.",
+    "update.restartAnyway": "Рестартирай и загуби",
   },
 
 
@@ -351,6 +460,11 @@ const I18N = {
     "requests.empty": "Henüz talep göndermediniz.",
     "requests.pendingSection": "Onay bekleyen",
     "requests.decidedSection": "Yanıtlanan",
+    "requests.conversation": "Konuşma",
+    "requests.gone": "Bu talep artık yok.",
+    "requests.pageUnavailable":
+      "Bu bilgisayar talebin sayfasını açamıyor. Programı kapatıp yeniden açın.",
+    "requests.withdrawn": "Talep geri çekildi.",
     "requests.status.pending": "Onay bekliyor",
     "requests.status.approved": "Onaylandı",
     "requests.status.rejected": "Reddedildi",
@@ -367,6 +481,26 @@ const I18N = {
     "requests.sendMessage": "Gönder",
     "requests.messageSent": "Mesaj gönderildi.",
     "requests.messageFailed": "Mesaj gönderilemedi.",
+
+    "requests.resubmit": "Düzelt ve tekrar gönder",
+    "requests.resubmitReason": "Ofis bu talebi reddetti: „{text}“",
+    "requests.resubmitDeadline":
+      "Bu talebi {time} saatine kadar değiştirip tekrar gönderebilirsiniz.",
+    "requests.resubmitExpired":
+      "Bu talep artık değiştirilemez — iki saat doldu.",
+    "requests.resubmitOffline":
+      "Bağlantı yok — hiçbir şey gönderilmedi. Talep değişmedi; bağlantı geri geldiğinde tekrar deneyin.",
+    "requests.resubmitFailed": "Talep tekrar gönderilemedi.",
+    "requests.stale": "Süresi doldu",
+    "requests.staleSection": "Süresi dolanlar",
+    "requests.staleHint":
+      "İki saattir kimse yazmadı, bu yüzden bunlar artık değiştirilemez. Birini geri getirmek için mesaj yazın — ofis bunları günde bir kez temizler.",
+    "requests.delete": "Talebi sil",
+    "requests.deleteTitle": "Talep silinsin mi?",
+    "requests.deleteConfirm":
+      "„{name}“ silinsin mi? Listenizden ve ofisin panosundan kaybolur.",
+    "requests.deleted": "Talep silindi.",
+    "requests.deleteFailed": "Talep silinemedi.",
 
     "requests.fields.title": "Poliçe bilgileri",
     "requests.fields.hint": "Bildiklerinizi girin — gerisini ofis tamamlar.",
@@ -398,15 +532,21 @@ const I18N = {
       "veya seçmek için tıklayın — en az {n}, en fazla {max}, her biri {size} MB",
     "requests.form.filesNote":
       "Ofisin poliçeyi düzenleyebilmesi için belgeye ihtiyacı var.",
-    "requests.form.message": "Mesaj",
-    "requests.form.messageOptional": "isteğe bağlı",
-    "requests.form.messagePlaceholder": "Ofisin bilmesi gereken başka bir şey…",
     "requests.form.removeFile": "Kaldır",
     "requests.form.fileTooBig": "„{name}“ {size} MB'dan büyük.",
     "requests.form.tooManyFiles": "En fazla {n} dosya ekleyebilirsiniz.",
     "requests.form.send": "Talebi gönder",
     "requests.form.sending": "Gönderiliyor…",
     "requests.form.sent": "Talep gönderildi.",
+    "requests.form.resend": "Tekrar gönder",
+    "requests.form.resending": "Tekrar gönderiliyor…",
+    "requests.form.sentAgain": "Talep ofise tekrar gönderildi.",
+    "requests.form.keepFiles": "Zaten ekli",
+    "requests.form.removeAttachment": "Dosyayı kaldır",
+    "requests.form.leaveTitle": "Formdan çıkılsın mı?",
+    "requests.form.leaveConfirm":
+      "Yazdıklarınız gönderilmedi; çıkarsanız kaybolur.",
+    "requests.form.leave": "Göndermeden çık",
     "requests.form.queued":
       "Bağlantı yok — talep burada kaydedildi ve otomatik olarak gönderilecek.",
     "requests.form.queueFailed":
@@ -424,6 +564,30 @@ const I18N = {
     "requests.autoPrint": "Onaylanan dosyaları otomatik yazdır",
     "requests.autoPrintHint":
       "Talep onaylanır onaylanmaz yeni belgeler yazdırılır.",
+
+    // Auto-update banner (renderUpdateBanner below).
+    "update.downloading": "Güncelleme {version} indiriliyor… {percent}%",
+    "update.downloadingUnknown": "Güncelleme {version} indiriliyor…",
+    "update.unknownVersion": "yeni bir sürüm",
+    "update.ready": "{version} güncellemesi kurulmaya hazır",
+    "update.readyHint":
+      "Şimdi uygulamak için yeniden başlatın; aksi halde program kapatılırken kurulacaktır.",
+    "update.restartNow": "Şimdi yeniden başlat",
+    "update.later": "Daha sonra",
+    "update.restarting": "Yeniden başlatılıyor…",
+    "update.restartFailed":
+      "Yeniden başlatılamadı — güncellemeyi uygulamak için programı elle kapatıp açın.",
+
+    // Confirmation dialog (appConfirm below) and its restart question.
+    confirmTitle: "Onaylayın",
+    confirmOk: "Onayla",
+    confirmCancel: "İptal",
+    "update.restartTitle": "Güncellemeyi kurmak için yeniden başlat",
+    "update.restartConfirm":
+      "Program kapanıp {version} sürümüyle yeniden açılacak. Kaydedilmemiş her şey kaybolur.",
+    "update.restartConfirmDraft":
+      "Yazdığınız talep henüz gönderilmedi. Şimdi yeniden başlatmak onu kaybeder — önce talebi gönderin ya da iptal edip daha sonra yeniden başlatın.",
+    "update.restartAnyway": "Yeniden başlat ve kaybet",
   },
 };
 
@@ -449,6 +613,7 @@ function setLang(lang) {
   }
   translatePage();
   if (typeof refreshShiftReminder === "function") refreshShiftReminder();
+  if (typeof refreshUpdateBanner === "function") refreshUpdateBanner();
   return currentLang;
 }
 
@@ -785,6 +950,363 @@ function formatBytes(size) {
   const kb = bytes / 1024;
   if (kb < 1024) return `${Math.round(kb)} KB`;
   return `${(kb / 1024).toFixed(1).replace(".", ",")} MB`;
+}
+
+// ---------------------------------------------------------------------------
+// Auto-update banner
+//
+// While electron-updater downloads a release (main process), a strip across the
+// top of the window shows the live percentage with a progress line along its
+// bottom edge. When the download has finished the strip turns green and carries
+// the "Restart now" / "Later" buttons.
+//
+// The state is owned by the main process (SetupAutoUpdater in main.js) because a
+// page change destroys this renderer: every page asks for the current state on
+// load and then follows the broadcasts, so the banner is already on screen when
+// the next page appears. The styles live in app.css (.update-banner).
+// ---------------------------------------------------------------------------
+let updateBannerNode = null;
+let updateBannerState = null;
+let updateBannerPhase = null;
+
+function updateBannerAvailable() {
+  return (
+    typeof window !== "undefined" &&
+    !!(window.bridge && typeof window.bridge.UpdateGetState === "function")
+  );
+}
+
+// Whole percent downloaded so far, or null while the total size is unknown.
+function updateBannerPercent(state) {
+  const raw = state ? state.percent : null;
+  if (raw === null || raw === undefined) return null;
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return null;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+// The release name from the main process, with a readable stand-in so a missing
+// version never leaves a literal "{version}" in the banner.
+function updateBannerVersion(state) {
+  const version = state && state.version ? String(state.version).trim() : "";
+  return version || t("update.unknownVersion");
+}
+
+// Build the banner once. Later updates only rewrite its text and classes, so the
+// entrance animation does not restart on every progress tick.
+function ensureUpdateBanner() {
+  if (updateBannerNode || !document.body) return;
+  const box = el("div", null, {
+    id: "UpdateBanner",
+    class: "update-banner hidden",
+    role: "status",
+    "aria-live": "polite",
+    "aria-atomic": "true",
+  });
+  box.appendChild(
+    el("span", "↓", { class: "update-banner-icon", "aria-hidden": "true" })
+  );
+  box.appendChild(el("span", "", { class: "update-banner-text" }));
+  box.appendChild(el("div", null, { class: "update-banner-actions" }));
+  const track = el("div", null, {
+    class: "update-banner-track",
+    "aria-hidden": "true",
+  });
+  track.appendChild(el("div", "", { class: "update-banner-fill" }));
+  box.appendChild(track);
+  document.body.appendChild(box);
+  updateBannerNode = box;
+}
+
+// "Restart now" / "Later" - only in the finished state. Rebuilt when the phase
+// changes (and on a language switch), not on every progress update.
+function renderUpdateBannerActions(box, ready) {
+  const actions = box.querySelector(".update-banner-actions");
+  if (!actions) return;
+  actions.replaceChildren();
+  if (!ready) return;
+  if (!window.bridge || typeof window.bridge.UpdateInstall !== "function") return;
+
+  const restart = el("button", t("update.restartNow"), {
+    type: "button",
+    class: "update-btn-primary",
+  });
+  const later = el("button", t("update.later"), {
+    type: "button",
+    class: "update-btn-later",
+  });
+
+  restart.addEventListener("click", async () => {
+    // A broker may be in the middle of writing a request: nothing restarts
+    // until they have said so, and a draft makes the question explicit.
+    const draft = hasUnsavedWork();
+    const agreed = await appConfirm(
+      fmt(draft ? t("update.restartConfirmDraft") : t("update.restartConfirm"), {
+        version: updateBannerVersion(updateBannerState),
+      }),
+      {
+        title: t("update.restartTitle"),
+        confirmLabel: draft ? t("update.restartAnyway") : t("update.restartNow"),
+        danger: draft,
+      }
+    );
+    if (!agreed) return;
+
+    restart.disabled = true;
+    later.disabled = true;
+    restart.textContent = t("update.restarting");
+    try {
+      const result = await window.bridge.UpdateInstall();
+      if (result && result.ok === false) {
+        throw new Error(result.error || "Restart refused");
+      }
+      // The main process quits and installs the update; nothing else to do here.
+    } catch (err) {
+      console.error("Could not restart for the update:", err);
+      restart.disabled = false;
+      later.disabled = false;
+      restart.textContent = t("update.restartNow");
+      toast(t("update.restartFailed"), "error");
+    }
+  });
+
+  later.addEventListener("click", () => {
+    // The banner goes away for this version and the update installs the next
+    // time the app closes (autoInstallOnAppQuit in main.js). A newer release
+    // asks again.
+    Promise.resolve(window.bridge.UpdateDismiss()).catch((err) =>
+      console.error("Could not dismiss the update banner:", err)
+    );
+  });
+
+  actions.appendChild(restart);
+  actions.appendChild(later);
+}
+
+function renderUpdateBanner() {
+  const state = updateBannerState;
+  const phase =
+    state && state.phase === "ready"
+      ? "ready"
+      : state && state.phase === "downloading"
+        ? "downloading"
+        : "idle";
+  const visible = phase !== "idle";
+
+  ensureUpdateBanner();
+  // The banner covers the top of the window, so the page header (and toasts) are
+  // pushed below it while it is on screen - see app.css.
+  if (document.documentElement && document.documentElement.classList) {
+    document.documentElement.classList.toggle("update-banner-open", visible);
+  }
+
+  const box = updateBannerNode;
+  if (!box) return;
+  box.classList.toggle("hidden", !visible);
+  if (!visible) {
+    updateBannerPhase = null;
+    return;
+  }
+
+  const phaseChanged = updateBannerPhase !== phase;
+  updateBannerPhase = phase;
+  const ready = phase === "ready";
+  box.classList.toggle("ready", ready);
+  box.classList.toggle("downloading", !ready);
+
+  const percent = ready ? 100 : updateBannerPercent(state);
+  const version = updateBannerVersion(state);
+
+  const icon = box.querySelector(".update-banner-icon");
+  if (icon) icon.textContent = ready ? "✔" : "↓";
+  const text = box.querySelector(".update-banner-text");
+  if (text) {
+    text.textContent = ready
+      ? fmt(t("update.ready"), { version })
+      : percent === null
+        ? fmt(t("update.downloadingUnknown"), { version })
+        : fmt(t("update.downloading"), { version, percent });
+  }
+  box.title = ready ? t("update.readyHint") : "";
+
+  // The progress line. A download whose total size is unknown sweeps instead of
+  // standing at a percentage nobody measured.
+  box.classList.toggle("indeterminate", !ready && percent === null);
+  const fill = box.querySelector(".update-banner-fill");
+  if (fill) fill.style.width = ready || percent === null ? "" : `${percent}%`;
+
+  if (phaseChanged) renderUpdateBannerActions(box, ready);
+}
+
+function applyUpdateBannerState(state) {
+  updateBannerState = state || null;
+  renderUpdateBanner();
+}
+
+// Re-render after a language switch: the text and the button labels are
+// translated (the progress itself does not change).
+function refreshUpdateBanner() {
+  if (!updateBannerNode) return;
+  updateBannerPhase = null; // rebuild the buttons with the new labels
+  renderUpdateBanner();
+}
+
+// The banner lives on every page, so this runs wherever common.js is loaded. A
+// plain browser (no preload bridge) simply never shows it.
+function initUpdateBanner() {
+  if (!updateBannerAvailable()) return;
+  window.bridge.OnUpdateState(applyUpdateBannerState);
+  window.bridge
+    .UpdateGetState()
+    .then((state) => {
+      // A broadcast may already have described a newer moment; it wins.
+      if (!updateBannerState) applyUpdateBannerState(state);
+    })
+    .catch((err) => console.error("Failed to read the update state:", err));
+}
+
+// Auto-update banner (hidden unless a release is being downloaded / is ready).
+initUpdateBanner();
+
+// ---------------------------------------------------------------------------
+// Themed confirmation dialog
+//
+// Replaces window.confirm() where the look matters - the update banner asks
+// through it before it restarts the app. The buttons are real <button>s, so
+// Enter/Space activate whichever has focus; Cancel is focused first, so a stray
+// Enter can never install an update or throw work away.
+// ---------------------------------------------------------------------------
+let confirmDialogNode = null;
+let confirmDialogResolve = null;
+let confirmDialogKeydown = null;
+let confirmDialogPreviousFocus = null;
+
+function closeConfirmDialog(result) {
+  if (!confirmDialogResolve) return;
+  const resolve = confirmDialogResolve;
+  const node = confirmDialogNode;
+  const keydown = confirmDialogKeydown;
+  const previousFocus = confirmDialogPreviousFocus;
+  confirmDialogNode = null;
+  confirmDialogResolve = null;
+  confirmDialogKeydown = null;
+  confirmDialogPreviousFocus = null;
+  document.removeEventListener("keydown", keydown, true);
+  if (node && node.parentNode) node.parentNode.removeChild(node);
+  if (previousFocus && typeof previousFocus.focus === "function") {
+    try {
+      previousFocus.focus();
+    } catch (err) {
+      // The control may have been re-rendered away in the meantime.
+    }
+  }
+  resolve(result);
+}
+
+function appConfirm(message, options) {
+  const opts = options || {};
+  // One question at a time: a newer one replaces the open one, and the older
+  // promise resolves false, so the action it guarded never runs.
+  if (confirmDialogResolve) closeConfirmDialog(false);
+  // Without a DOM (unit tests, a plain-browser preview) there is nothing to
+  // click, so the answer is "no" - never run a destructive action by default.
+  if (typeof document === "undefined" || !document.body) {
+    return Promise.resolve(false);
+  }
+
+  return new Promise((resolve) => {
+    const backdrop = el("div", null, { class: "confirm-backdrop" });
+    const dialog = el("div", null, {
+      class: "confirm-dialog",
+      role: "alertdialog",
+      "aria-modal": "true",
+      "aria-labelledby": "ConfirmDialogTitle",
+      "aria-describedby": "ConfirmDialogMessage",
+    });
+
+    const header = el("div", null, { class: "confirm-header" });
+    header.appendChild(
+      el("span", opts.danger ? "⚠" : "?", {
+        class: opts.danger ? "confirm-icon danger" : "confirm-icon",
+        "aria-hidden": "true",
+      })
+    );
+    header.appendChild(
+      el("h2", opts.title || t("confirmTitle"), {
+        class: "confirm-title",
+        id: "ConfirmDialogTitle",
+      })
+    );
+    dialog.appendChild(header);
+    dialog.appendChild(
+      el("p", message, {
+        class: "confirm-message",
+        id: "ConfirmDialogMessage",
+      })
+    );
+
+    const actions = el("div", null, { class: "confirm-actions" });
+    const cancelButton = el("button", opts.cancelLabel || t("confirmCancel"), {
+      class: "secondary",
+      type: "button",
+    });
+    const confirmButton = el("button", opts.confirmLabel || t("confirmOk"), {
+      class: opts.danger ? "danger" : "",
+      type: "button",
+    });
+    cancelButton.addEventListener("click", () => closeConfirmDialog(false));
+    confirmButton.addEventListener("click", () => closeConfirmDialog(true));
+    actions.appendChild(cancelButton);
+    actions.appendChild(confirmButton);
+    dialog.appendChild(actions);
+    backdrop.appendChild(dialog);
+
+    // Capture phase: an open dashboard modal closes on Escape in its own
+    // document-level listener, which must not also fire behind the question.
+    const keydown = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeConfirmDialog(false);
+    };
+    document.addEventListener("keydown", keydown, true);
+    backdrop.addEventListener("click", (event) => {
+      if (event.target === backdrop) closeConfirmDialog(false);
+    });
+
+    confirmDialogNode = backdrop;
+    confirmDialogResolve = resolve;
+    confirmDialogKeydown = keydown;
+    confirmDialogPreviousFocus = document.activeElement || null;
+    document.body.appendChild(backdrop);
+    cancelButton.focus();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Unsaved work
+//
+// A page that can hold work the broker has not saved yet (the request form)
+// registers a check here. The update banner asks before it restarts the app, so
+// a broker halfway through a request can never lose it to an update.
+// ---------------------------------------------------------------------------
+const unsavedWorkChecks = new Set();
+
+// Registers one check and returns the function that removes it again.
+function registerUnsavedWork(check) {
+  unsavedWorkChecks.add(check);
+  return () => unsavedWorkChecks.delete(check);
+}
+
+function hasUnsavedWork() {
+  for (const check of unsavedWorkChecks) {
+    try {
+      if (check()) return true;
+    } catch (err) {
+      console.error("Could not check for unsaved work:", err);
+    }
+  }
+  return false;
 }
 
 // BG / EN / TR switch. `onChange` runs after the language changed, so a page

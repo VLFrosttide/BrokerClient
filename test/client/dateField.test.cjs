@@ -575,7 +575,9 @@ function read(rel) {
 }
 
 check("the pages load dateField.js before their own script", () => {
-  const pages = [["renderer/RequestsPage/RequestsPage.html", "RequestsPage.js"]];
+  const pages = [
+    ["renderer/RequestPage/RequestPage.html", "RequestPage.js"],
+  ];
   for (const [page, script] of pages) {
     const html = read(page);
     const field = html.indexOf('src="../dateField.js"');
@@ -586,7 +588,7 @@ check("the pages load dateField.js before their own script", () => {
 });
 
 check("the start date of a request is the dd/mm/yyyy field", () => {
-  const source = read("renderer/RequestsPage/RequestsPage.js");
+  const source = read("renderer/RequestPage/RequestPage.js");
   ok(
     source.includes("createDateField({"),
     "the form builds the field through createDateField()"
