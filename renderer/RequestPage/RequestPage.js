@@ -26,10 +26,19 @@ if (!requireLogin()) {
 const username = getUsername();
 
 const state = {
-  // "new" (nothing exists yet), "edit" (a rejection being corrected) or "view"
-  // (a request with nothing left to do on it).
+  // "new" (nothing exists yet), "edit" (the form: a rejection being corrected,
+  // or a pending request nobody has started on) or "view" (read-only).
   mode: "new",
+  // What saving sends: "pending" (PUT - the new details) or "resubmit" (the
+  // rejection sent again); "" for a brand-new request.
+  submitMode: "",
   request: null,
+  // The office holds the request (or took it while this page was open): what the
+  // page is read-only for.
+  claimLost: false,
+  // Who holds it when it is not this page: "office" or "broker" (another
+  // computer of the same broker).
+  claimHeldBy: "",
   loading: false,
   error: "",
 };
@@ -59,6 +68,9 @@ function loadPage(target) {
  * @param {{key: string, type?: string}} [flash]
  */
 function goBack(flash) {
+  // Leaving the page gives its lease back: the office (and the board) may treat
+  // the request as work again at once, instead of waiting for it to run out.
+  releaseClaim();
   if (flash && flash.key) storeFlashToast(flash.key, flash.type || "");
   loadPage(REQUESTS_PAGE);
 }
@@ -93,6 +105,113 @@ function renderHeader() {
 }
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// The lease: who may change this request right now
+// ---------------------------------------------------------------------------
+// A PENDING request can still be corrected, but only while the office has not
+// started on it. Opening the card takes a short lease on it (see the server's
+// db/brokerRequests.js), which is renewed while the page is open and given back
+// when it closes:
+//
+//   * the office's dashboard then shows the card as "the broker is editing this",
+//     so nobody starts on details that are about to change;
+//   * an employee who is already working on it holds the lease, and the request
+//     opens read-only with the reason instead of a form that would fight them.
+const CLAIM_RENEW_MS = 60000;
+let claimTimer = null;
+
+/** Take (or renew) the lease. False when somebody else has it or it is decided. */
+async function takeClaim() {
+  if (!state.request) return false;
+  try {
+    const data = await api(`/client/requests/${state.request.id}/claim`, {
+      method: "POST",
+    });
+    if (data && data.request) state.request = data.request;
+    return true;
+  } catch (err) {
+    if (err && err.status === 409) {
+      // Who is on it decides what the page says: an employee filling in the
+      // policy, or this broker's own other computer.
+      state.claimHeldBy = err.code === "claimed_by_office" ? "office" : "broker";
+      return false;
+    }
+    // An older server has no such endpoint (404), and a dropped connection is
+    // not a refusal: the form opens, and the server refuses the save if somebody
+    // else holds the lease by then.
+    console.warn("Could not take the request's lease:", err);
+    return true;
+  }
+}
+
+function stopClaimRenewal() {
+  if (claimTimer) {
+    clearInterval(claimTimer);
+    claimTimer = null;
+  }
+}
+
+/** Keep the lease alive while this page is open. */
+function startClaimRenewal() {
+  stopClaimRenewal();
+  claimTimer = setInterval(() => void renewClaim(), CLAIM_RENEW_MS);
+}
+
+async function renewClaim() {
+  if (!state.request || state.mode !== "edit") return;
+  try {
+    await api(`/client/requests/${state.request.id}/claim`, { method: "POST" });
+  } catch (err) {
+    if (!err || err.status !== 409) return;
+    // The office started on it (this page's lease had run out). The form is
+    // stale from now on: say so, hand the lease back and show the request as it
+    // is.
+    stopClaimRenewal();
+    toast(t("requests.editLost"), "error");
+    await reloadRequest();
+  }
+}
+
+/** Give the lease back: the page is closing, or the work is saved. */
+function releaseClaim() {
+  stopClaimRenewal();
+  if (!state.request) return;
+  api(`/client/requests/${state.request.id}/claim`, { method: "DELETE" }).catch(
+    () => {}
+  );
+}
+
+/**
+ * Decide what this page can DO with the request, and take its lease when the
+ * answer is "change it":
+ *
+ *   rejected and still correctable   → the correction form (send it again)
+ *   pending and nobody started on it → the edit form (save the new details)
+ *   anything else                    → read-only, with the reason
+ */
+async function enterMode() {
+  const request = state.request;
+  if (!request) return;
+  state.claimLost = false;
+  state.claimHeldBy = "";
+  if (canResubmitRequest(request)) {
+    // A rejection is nobody's work but the broker's, so no lease is taken.
+    state.mode = "edit";
+    state.submitMode = "resubmit";
+    return;
+  }
+  if (normalizeRequestStatus(request.status) === "pending") {
+    if (await takeClaim()) {
+      state.mode = "edit";
+      state.submitMode = "pending";
+      startClaimRenewal();
+      return;
+    }
+    state.claimLost = true;
+  }
+  state.mode = "view";
+}
+
 // Loading
 // ---------------------------------------------------------------------------
 
@@ -104,11 +223,11 @@ async function loadRequest(id) {
     const data = await api(`/client/requests/${id}`);
     state.request = data.request || null;
     if (!state.request) throw new Error(t("requests.gone"));
-    state.mode = canResubmitRequest(state.request) ? "edit" : "view";
     // Looking at it is reading it: the office's unread marker is cleared.
     if (state.request.unreadForBroker) {
       api(`/client/requests/${id}/seen`, { method: "POST" }).catch(() => {});
     }
+    await enterMode();
   } catch (err) {
     console.error("Failed to load the request:", err);
     const gone = err && err.status === 404;
@@ -131,7 +250,7 @@ async function reloadRequest() {
       return;
     }
     state.request = data.request;
-    state.mode = canResubmitRequest(state.request) ? "edit" : "view";
+    await enterMode();
   } catch (err) {
     if (err && err.status === 404) {
       goBack({ key: "requests.gone" });
@@ -186,21 +305,37 @@ function render() {
     return;
   }
 
-  // --- The rejection banner ------------------------------------------------
+  // --- The banner: why the form is here, or why it is not -------------------
   if (request && state.mode === "edit") {
-    body.appendChild(resubmitBanner(request));
+    body.appendChild(
+      state.submitMode === "pending" ? pendingEditNote() : resubmitBanner(request)
+    );
+  } else if (request && state.claimLost) {
+    // Read-only because the office is filling in the policy that answers it.
+    body.appendChild(officeWorkingNote());
   } else if (request && isStaleRequest(request)) {
     body.appendChild(el("p", t("requests.staleHint"), { class: "request-stale-note" }));
   }
 
   // --- The form, or what the broker sent read-only -------------------------
   if (state.mode === "new" || state.mode === "edit") {
+    const editingPending = state.mode === "edit" && state.submitMode === "pending";
     const form = buildRequestForm({
       request: state.mode === "edit" ? request : null,
-      submit: state.mode === "edit" ? resubmitRequest : createRequest,
+      // The form hands over the payload; a correction (or a pending edit) needs
+      // the request it belongs to as well, so both are bound to it here.
+      submit:
+        state.mode !== "edit"
+          ? createRequest
+          : editingPending
+            ? (payload) => updateRequest(request, payload)
+            : (payload) => resubmitRequest(request, payload),
       done: handleFormDone,
       // A re-render keeps what was typed, so it is still unsaved work.
       dirty: Boolean(preserved),
+      // A pending request is SAVED, not sent again: nothing is re-opened.
+      submitKey: editingPending ? "requests.form.save" : "",
+      savingKey: editingPending ? "requests.form.saving" : "",
     });
     mountedForm = form;
     body.appendChild(form.node);
@@ -224,7 +359,13 @@ function render() {
 
   // --- Reply, and what can be done with the request ------------------------
   if (request) {
-    if (request.status !== "cancelled") body.appendChild(replyRow(request));
+    // While the form is open it owns the only Send button: saving it submits
+    // the request and returns to the board. A second "Send" in the conversation
+    // would only write a message and leave the broker on the page, which is the
+    // wrong thing to expect from the button in front of them.
+    if (request.status !== "cancelled" && state.mode !== "edit") {
+      body.appendChild(replyRow(request));
+    }
     body.appendChild(pageActions(request));
   }
 }
@@ -306,6 +447,25 @@ function resubmitBanner(request) {
 }
 
 
+/** Why the form of a NOT-yet-decided request is here, and what saving does. */
+function pendingEditNote() {
+  return el("p", t("requests.editPending"), { class: "request-edit-note" });
+}
+
+/** Why a pending request opens read-only: somebody else is changing it. */
+function officeWorkingNote() {
+  return el(
+    "p",
+    t(
+      state.claimHeldBy === "broker"
+        ? "requests.editingElsewhere"
+        : "requests.officeWorkingHint"
+    ),
+    { class: "request-edit-note is-busy" }
+  );
+}
+
+
 /** The conversation, oldest first. */
 function conversationList(request) {
   const messages = Array.isArray(request.messages)
@@ -314,14 +474,23 @@ function conversationList(request) {
       ? [request.lastMessage]
       : [];
   const items = [];
-  for (const message of messages) {
-    // The broker's opening message carries the client info block, which is shown
-    // on its own: only its own words belong in the conversation.
+  // The broker's OPENING message is the request itself: its body is the client
+  // and vehicle block (already shown above as details) plus, when the broker
+  // typed nothing of its own, the composed subject - which the title and the
+  // facts above already say. It is left out rather than repeated as a message
+  // nobody wrote; a real note under that block is still listed.
+  const openingIndex = messages.findIndex(
+    (message) => message && message.direction !== "employee"
+  );
+  const subject = String(request.subject || "").trim();
+  for (let index = 0; index < messages.length; index++) {
+    const message = messages[index];
     const text =
       message.direction === "client"
         ? requestMessageText(message.text)
         : message.text || "";
     if (!text) continue;
+    if (index === openingIndex && text === subject) continue;
     const item = el("li", null, {
       class: message.direction === "employee" ? "is-employee" : "",
     });
@@ -410,7 +579,7 @@ function pageActions(request) {
   const actions = el("div", null, { class: "details-actions" });
   actions.appendChild(el("span"));
 
-  if (request.status === "pending") {
+  if (request.status === "pending" && !requestClaimedByOffice(request)) {
     const cancelButton = el("button", t("requests.cancelRequest"), {
       class: "secondary",
       type: "button",
@@ -461,7 +630,21 @@ async function deleteRequest(request, button) {
   } catch (err) {
     console.error("Failed to delete a request:", err);
     if (button) button.disabled = false;
-    toast((err && err.message) || t("requests.deleteFailed"), "error");
+    // The office is filling in the policy that answers it: nothing was removed.
+    // A plain refusal ("not_removed") means the server answered but kept the
+    // request, so the page stays and says the deletion failed instead of going
+    // back to a board that would still show the card.
+    const busy = err && err.code === "office_busy";
+    const refused = err && err.code === "not_removed";
+    toast(
+      busy
+        ? t("requests.deleteOfficeBusy")
+        : refused
+        ? t("requests.deleteFailed")
+        : (err && err.message) || t("requests.deleteFailed"),
+      "error"
+    );
+    if (busy || refused) await reloadRequest();
   }
 }
 
@@ -536,11 +719,52 @@ async function resubmitRequest(request, payload) {
   }
 }
 
+/**
+ * Save the new details of a PENDING request nobody has started on.
+ *
+ * Not queued, for the same reason a correction is not: the request is still
+ * there and unchanged, so refusing (the office began while this page was open)
+ * loses nothing - the broker is told and can try again later.
+ */
+async function updateRequest(request, payload) {
+  try {
+    await api(`/client/requests/${request.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    return { ok: true };
+  } catch (err) {
+    if (isNetworkError(err)) {
+      return { ok: false, error: t("requests.resubmitOffline") };
+    }
+    // 409: the office started working on it, or it was decided meanwhile.
+    const refused = err && err.status === 409;
+    console.error("The request could not be saved:", err);
+    const lost = err && err.code === "claimed_by_office";
+    return {
+      ok: false,
+      stale: refused,
+      error: refused
+        ? t(lost ? "requests.editLost" : "requests.editExpired")
+        : (err && err.message) || t("requests.resubmitFailed"),
+    };
+  }
+}
+
 /** The form was answered by the server: leave, with a toast for the board. */
 function handleFormDone(result) {
   if (result && result.ok) {
+    // The lease is over either way: the request was saved, or the form is done.
+    releaseClaim();
     if (state.mode === "edit") {
-      goBack({ key: "requests.form.sentAgain", type: "success" });
+      goBack({
+        key:
+          state.submitMode === "pending"
+            ? "requests.editSaved"
+            : "requests.form.sentAgain",
+        type: "success",
+      });
       return;
     }
     goBack({
@@ -550,7 +774,8 @@ function handleFormDone(result) {
     return;
   }
   if (result && result.stale) {
-    // The two hours ran out while the form was open: the page shows it expired.
+    // It stopped being editable while the form was open: the page shows what it
+    // is now (read-only, or expired).
     void reloadRequest();
   }
 }
@@ -578,12 +803,17 @@ function handleFormDone(result) {
 function buildRequestForm(config) {
   const cfg = config || {};
   const editing = cfg.request && cfg.request.id ? cfg.request : null;
+  // What the button says: "Send request" for a new one, "Send again" for a
+  // corrected rejection, "Save changes" for a pending request being edited.
+  const submitKey =
+    cfg.submitKey || (editing ? "requests.form.resend" : "requests.form.send");
+  const savingKey =
+    cfg.savingKey || (editing ? "requests.form.resending" : "requests.form.sending");
   const editingFields = (editing && editing.fields) || {};
   const editingInfo = editing ? parseBrokerInfo(editing.body) : {};
-  // The broker's own words, as they were sent. The form has no message box of
-  // its own any more - writing to the office happens in the conversation - but a
-  // correction still carries the same body, so the opening message is not lost
-  // by sending the request again.
+  // The broker's own words, as they were sent. They go back into the message box,
+  // so sending a correction again does not quietly drop the note the office has
+  // already read.
   const editingMessage = editing ? requestMessageText(editing.body || "") : "";
 
   // The request's OWN files. The office's answer is not the broker's upload, so
@@ -607,6 +837,9 @@ function buildRequestForm(config) {
   let dropArea = null;
   let fileCounter = null;
   let fileList = null;
+  // The message box, once its section is built: it is the only control that can
+  // also be filled from the request itself (the words it was sent with).
+  let messageControl = null;
 
   function readValues() {
     const values = {};
@@ -614,9 +847,6 @@ function buildRequestForm(config) {
       const control = controls[definition.key];
       values[definition.key] = control ? String(control.value || "").trim() : "";
     }
-    // There is no message box to read: a new request says nothing here, and a
-    // correction keeps the words it was sent with.
-    values.message = editingMessage;
     return values;
   }
 
@@ -629,16 +859,17 @@ function buildRequestForm(config) {
         control.value = value;
       }
     }
+    // The message box is filled even when it is now empty: the broker may have
+    // cleared it before switching language, and the old note coming back would
+    // be undoing their edit.
+    if (
+      messageControl &&
+      values.message !== undefined &&
+      values.message !== null
+    ) {
+      messageControl.value = values.message;
+    }
     refreshSubject();
-  }
-
-  function formSection(title, hint) {
-    const section = el("div", null, { class: "form-section" });
-    const head = el("div", null, { class: "form-section-head" });
-    head.appendChild(el("h3", title));
-    section.appendChild(head);
-    if (hint) section.appendChild(el("p", hint, { class: "form-hint" }));
-    return section;
   }
 
   function addField(definition, grid) {
@@ -665,6 +896,20 @@ function buildRequestForm(config) {
       // The employee client's own calendar (renderer/dateField.js): dd/mm/yyyy
       // on screen, an ISO day through `.value`.
       control = createDateField({ mode: "date", id });
+    } else if (definition.type === "textarea") {
+      // The one place the broker writes freely: a note to the office, so it gets
+      // rows and keeps its line breaks (the payload sends them on untouched).
+      control = el("textarea", null, {
+        id,
+        rows: String(definition.rows || 4),
+        autocomplete: definition.autocomplete || "off",
+      });
+      if (definition.maxLength) {
+        control.setAttribute("maxlength", String(definition.maxLength));
+      }
+      if (definition.placeholderKey) {
+        control.setAttribute("placeholder", t(definition.placeholderKey));
+      }
     } else {
       const attrs = { id, autocomplete: definition.autocomplete || "off" };
       if (definition.type === "number") {
@@ -709,30 +954,29 @@ function buildRequestForm(config) {
   }
 
 
-  // --- Client and vehicle -------------------------------------------------
-  const infoSection = formSection(t("requests.fields.infoTitle"));
-  const infoGrid = el("div", null, { class: "form-grid" });
-  for (const definition of REQUEST_INFO_FIELDS) addField(definition, infoGrid);
-  infoSection.appendChild(infoGrid);
-  form.appendChild(infoSection);
-
-  // --- Policy details -----------------------------------------------------
-  // The same values the office form offers, so nothing has to be mapped there.
-  const policySection = formSection(t("requests.fields.title"), t("requests.fields.hint"));
-  policySection.appendChild(
-    el("p", t("requests.form.requiredHint"), { class: "form-hint required-hint" })
+  // --- The fields ----------------------------------------------------------
+  // The employee client's add-insurance form, in the same order and the same
+  // shape: one grid of fields, the attachment drop area under it, and the words
+  // that go with them at the bottom. A broker and the employee answering them
+  // then look at the same request the same way.
+  form.appendChild(
+    el("p", t("requests.form.requiredHint"), {
+      class: "form-hint required-hint",
+    })
   );
-  const policyGrid = el("div", null, { class: "form-grid" });
-  for (const definition of REQUEST_POLICY_FIELDS) addField(definition, policyGrid);
-  policySection.appendChild(policyGrid);
+  const fieldsGrid = el("div", null, { class: "form-grid" });
+  // Client and vehicle first, then the policy details: the same values the
+  // office form offers, so nothing has to be mapped there.
+  for (const definition of REQUEST_INFO_FIELDS) addField(definition, fieldsGrid);
+  for (const definition of REQUEST_POLICY_FIELDS) addField(definition, fieldsGrid);
+  form.appendChild(fieldsGrid);
 
   // The subject is composed, never typed: show exactly what the office will see.
   const subjectPreview = el("p", null, {
     class: "subject-preview",
     "aria-live": "polite",
   });
-  policySection.appendChild(subjectPreview);
-  form.appendChild(policySection);
+  form.appendChild(subjectPreview);
 
   function refreshSubject() {
     const values = readValues();
@@ -748,17 +992,6 @@ function buildRequestForm(config) {
     subjectPreview.classList.toggle("is-empty", !complete);
   }
 
-  // What the request already says, so correcting a rejection is an edit instead
-  // of typing everything again. The page may overwrite it afterwards (a language
-  // change re-renders the form with what was on screen).
-  if (editing) {
-    for (const definition of REQUEST_FIELDS) {
-      const control = controls[definition.key];
-      const value = controlValue(definition);
-      if (control && value) control.value = value;
-    }
-  }
-
   form.addEventListener("input", () => {
     markDirty();
     refreshSubject();
@@ -770,19 +1003,27 @@ function buildRequestForm(config) {
 
 
   // --- Files ---------------------------------------------------------------
-  const filesSection = formSection(
-    t("requests.form.files"),
-    t("requests.form.filesNote")
+  // The same dashed drop area as the employee client's form, with the count of
+  // what the request will carry.
+  const filesBlock = el("div", null, { class: "form-files-block" });
+  const filesHead = el("div", null, { class: "files-head" });
+  filesHead.appendChild(
+    el("span", t("requests.form.files"), { class: "files-title" })
   );
-  filesSection.classList.add("form-section-files");
   fileCounter = el("span", null, { class: "files-counter" });
-  const filesHead = filesSection.querySelector(".form-section-head");
-  if (filesHead) filesHead.appendChild(fileCounter);
+  filesHead.appendChild(fileCounter);
+  filesBlock.appendChild(filesHead);
+  filesBlock.appendChild(
+    el("p", t("requests.form.filesNote"), { class: "form-hint" })
+  );
 
   const fileInput = el("input", null, {
     id: "NewFiles",
     type: "file",
     multiple: "multiple",
+    // The picker offers PDFs and pictures only. A drag & drop never sees this,
+    // so the same rule runs again in addFiles (isAcceptedRequestFile).
+    accept: REQUEST_FILE_ACCEPT,
     hidden: "hidden",
   });
 
@@ -884,28 +1125,42 @@ function buildRequestForm(config) {
 
   async function addFiles(files) {
     errorLine.textContent = "";
+    const problems = [];
+    const refused = [];
     // Captured before the first await, so clearing the input cannot empty it.
     for (const file of Array.from(files || [])) {
+      // The picker's `accept` is only a hint and a dropped file never sees it:
+      // the rule is checked here, so both ways in behave the same.
+      if (!isAcceptedRequestFile({ filename: file.name, mimeType: file.type })) {
+        refused.push(file.name);
+        continue;
+      }
       if (keptFiles.length + pickedFiles.length >= MAX_REQUEST_FILES) {
-        errorLine.textContent = fmt(t("requests.form.tooManyFiles"), {
-          n: MAX_REQUEST_FILES,
-        });
+        problems.push(fmt(t("requests.form.tooManyFiles"), { n: MAX_REQUEST_FILES }));
         break;
       }
       if (file.size > MAX_REQUEST_FILE_BYTES) {
-        errorLine.textContent = fmt(t("requests.form.fileTooBig"), {
-          name: file.name,
-          size: Math.round(MAX_REQUEST_FILE_BYTES / (1024 * 1024)),
-        });
+        problems.push(
+          fmt(t("requests.form.fileTooBig"), {
+            name: file.name,
+            size: Math.round(MAX_REQUEST_FILE_BYTES / (1024 * 1024)),
+          })
+        );
         continue;
       }
       try {
         pickedFiles.push(await readFileAsBase64(file));
         markDirty();
       } catch (err) {
-        errorLine.textContent = (err && err.message) || String(err);
+        problems.push((err && err.message) || String(err));
       }
     }
+    if (refused.length > 0) {
+      problems.unshift(
+        fmt(t("requests.form.fileUnsupported"), { files: refused.join(", ") })
+      );
+    }
+    errorLine.textContent = problems.join(" ");
     renderFiles();
   }
 
@@ -940,23 +1195,48 @@ function buildRequestForm(config) {
     fileInput.value = "";
   });
 
-  filesSection.appendChild(dropArea);
-  filesSection.appendChild(fileInput);
+  filesBlock.appendChild(dropArea);
+  filesBlock.appendChild(fileInput);
+  form.appendChild(filesBlock);
 
-  // Attachments are the only bulky part of the form left, so they take the row:
-  // writing to the office is done in the conversation below, not here.
-  form.appendChild(filesSection);
+  // --- The broker's own words ---------------------------------------------
+  // The LAST box on the form, under the files: the request is read top to
+  // bottom - what is asked for, then the document, then the note that goes with
+  // them - which is where the employee client puts its own reply. Optional, so a
+  // broker with nothing to add is not held up by it; what is typed travels in
+  // the body, under the info block, so the office reads it as the request's
+  // opening message.
+  const messageBlock = el("div", null, { class: "form-message" });
+  // Straight into the block, not a grid: the box takes the whole row, the way
+  // the employee client's own reply box does.
+  addField(REQUEST_MESSAGE_FIELD, messageBlock);
+  messageBlock.appendChild(
+    el("p", t("requests.form.messageHint"), { class: "form-hint" })
+  );
+  form.appendChild(messageBlock);
+  messageControl = controls[REQUEST_MESSAGE_FIELD.key] || null;
+
+  // What the request already says, so correcting a rejection is an edit instead
+  // of typing everything again. It runs HERE, once every control exists (the
+  // message box is the last one built); the page may overwrite it afterwards, as
+  // a language change re-renders the form with what was on screen.
+  if (editing) {
+    for (const definition of REQUEST_FIELDS) {
+      const control = controls[definition.key];
+      const value = controlValue(definition);
+      if (control && value) control.value = value;
+    }
+    // The words the request was sent with are not one of the stored values: they
+    // are read back out of the body, which is where the office reads them.
+    if (messageControl && editingMessage) messageControl.value = editingMessage;
+  }
 
   // --- Actions ------------------------------------------------------------
   form.appendChild(errorLine);
   const actions = el("div", null, { class: "form-actions" });
   const cancelButton = el("button", t("cancel"), { class: "secondary", type: "button" });
   cancelButton.addEventListener("click", () => void handleBack());
-  const sendButton = el(
-    "button",
-    t(editing ? "requests.form.resend" : "requests.form.send"),
-    { type: "submit" }
-  );
+  const sendButton = el("button", t(submitKey), { type: "submit" });
   actions.appendChild(cancelButton);
   actions.appendChild(sendButton);
   form.appendChild(actions);
@@ -1000,9 +1280,7 @@ function buildRequestForm(config) {
     }
 
     sendButton.disabled = true;
-    sendButton.textContent = editing
-      ? t("requests.form.resending")
-      : t("requests.form.sending");
+    sendButton.textContent = t(savingKey);
     const result = await cfg.submit(payload);
     if (result && result.ok) {
       // Leaving the page is done()'s business: it knows where to go and what to
@@ -1011,9 +1289,7 @@ function buildRequestForm(config) {
       return;
     }
     sendButton.disabled = false;
-    sendButton.textContent = editing
-      ? t("requests.form.resend")
-      : t("requests.form.send");
+    sendButton.textContent = t(submitKey);
     errorLine.textContent = (result && result.error) || t("serverError");
     if (typeof cfg.done === "function") cfg.done(result);
   });
@@ -1078,6 +1354,9 @@ function init() {
   // a request must not lose it. Registered ONCE, reading whatever form is on
   // screen - a re-render must not pile up checks.
   registerUnsavedWork(() => Boolean(mountedForm && mountedForm.isDirty()));
+  // A page that is closed without a word gives its lease back too; one the
+  // browser drops anyway is harmless - the lease simply runs out.
+  window.addEventListener("pagehide", () => releaseClaim());
   // Which request this page is for. No target (or an unreadable one) means the
   // broker pressed "New request".
   const target = takeRequestPageTarget();

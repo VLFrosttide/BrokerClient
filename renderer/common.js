@@ -77,6 +77,99 @@ const I18N = {
     "login.notBroker": "This account is not a broker account.",
     "login.brokerUnlinked":
       "This account is not linked to a broker yet. Ask the office to link it.",
+    "login.register": "No account yet? Register",
+    "err.pendingApproval":
+      "This account is waiting for approval. You can sign in once the office has approved it.",
+    "err.usernameTaken":
+      "This username is already taken. If you registered it a moment ago, wait for the approval and sign in.",
+    "err.registrationRateLimit":
+      "Too many registrations from this computer. Try again later.",
+    "err.deletedAccount": "This account has been deleted.",
+    "err.usernameShape": "The username must be one word of at most 45 characters.",
+    "err.brokerNameTooLong": "The broker name is too long.",
+
+    "register.title": "Broker registration",
+    "register.confirm": "Password again",
+    "register.email": "Email",
+    "register.emailHint": "The office uses this address to reach you about the account.",
+    "register.broker": "Broker you work for",
+    "register.brokerHint":
+      "Type the name exactly as the office has it. The office confirms it when approving the account — a name that does not match delays the approval.",
+    "register.showPrices": "Show prices",
+    "register.showPricesHint":
+      "Ticked, you see the tariff prices — in history, in the price list and in the bills. Unticked, you see no prices at all, and no bills or balance either.",
+    "register.subBroker": "I work as a sub-broker",
+    "register.subBrokerHint":
+      "Tick only if you work under another broker. The office links the account to your main broker and sets the price list you work with.",
+    "register.submit": "Send for approval",
+    "register.sending": "Sending…",
+    "register.waiting": "Waiting for the server… {seconds} s",
+    "register.successTitle": "Registration submitted",
+    "register.success":
+      "The account becomes usable once the office approves it. You sign in with the same username and password.",
+    "register.backToLogin": "Back to login",
+    "register.failed": "The registration could not be sent.",
+    "register.networkFailed":
+      "The server could not be reached. Check the connection and send it again.",
+    "register.usernameRequired": "Enter a username.",
+    "register.usernameInvalid":
+      "The username must be one word of at most {max} characters.",
+    "register.passwordRequired": "Enter a password.",
+    "register.passwordTooShort": "The password must be at least {n} characters.",
+    "register.passwordMismatch": "The two passwords are not the same.",
+    "register.emailRequired": "Enter an email address.",
+    "register.emailInvalid": "Enter a valid email address.",
+    "register.brokerRequired": "Enter the broker you work for.",
+    "register.brokerTooLong": "The broker name must be {max} characters or fewer.",
+
+    // The tabs (renderer/appShell.js).
+    "nav.requests": "Requests",
+    "nav.history": "History",
+
+    // The History tab (renderer/HistoryPage).
+    "history.title": "History",
+    "history.singleDay": "Day",
+    "history.dateFrom": "From",
+    "history.dateTo": "To",
+    "history.policyNumber": "Policy number",
+    "history.blancNumber": "Blanc number",
+    "history.carNumber": "Car number",
+    "history.kind": "Kind",
+    "history.payment": "Payment",
+    "history.any": "Any",
+    "history.annulledOnly": "Annulled only",
+    "history.search": "Search",
+    "history.clear": "Clear",
+    "history.invalidDate": "Enter a date as YYYY-MM-DD.",
+    "history.rangeReversed": "“From” must not be later than “To”.",
+    "history.pricesHidden":
+      "Prices are hidden for this account, so the list has no price column.",
+    "history.columns.date": "Date",
+    "history.columns.policy": "Policy",
+    "history.columns.blanc": "Blanc",
+    "history.columns.car": "Car",
+    "history.columns.kind": "Kind",
+    "history.columns.price": "Price",
+    "history.columns.payment": "Payment",
+    "history.columns.status": "Status",
+    "history.kind.border": "Border",
+    "history.kind.medical": "Medical",
+    "history.kind.civil": "Civil liability",
+    "history.kind.other": "Other",
+    "history.payment.Cash": "Cash",
+    "history.payment.Card": "Card",
+    "history.payment.Broker": "Broker",
+    "history.payment.other": "Other",
+    "history.statusAnnulled": "Annulled",
+    "history.statusLive": "Active",
+    "history.totalsCount": "Policies:",
+    "history.totalsSum": "Total:",
+    "history.totalsOtherCurrency":
+      "{n} in another currency are not included in the total.",
+    "history.limitReached":
+      "Showing the newest {n} — narrow the dates to see the rest.",
+    "history.empty": "No policies match this search.",
+    "history.emptyHint": "Widen the dates or clear a filter.",
 
     "requests.title": "Requests",
     "requests.new": "New request",
@@ -125,7 +218,20 @@ const I18N = {
     "requests.deleteConfirm":
       "Delete “{name}”? It disappears from your list and from the office dashboard.",
     "requests.deleted": "Request deleted.",
+    "requests.deleteOfficeBusy":
+      "The office is working on this request. It can be deleted as soon as they finish.",
     "requests.deleteFailed": "The request could not be deleted.",
+    "requests.officeWorking": "The office is working on it",
+    "requests.officeWorkingHint":
+      "An employee is filling in this request right now. It can be changed once they finish.",
+    "requests.editPending":
+      "The office has not started on this request, so it can still be changed. Saving sends the new details back to them.",
+    "requests.editSaved": "Request saved.",
+    "requests.editingElsewhere":
+      "This request is being changed on another computer right now.",
+    "requests.editLost":
+      "The office started working on this request, so it can no longer be changed.",
+    "requests.editExpired": "This request has already been handled.",
 
     "requests.fields.title": "Policy details",
     "requests.fields.hint": "Fill in what you know — the office completes the rest.",
@@ -135,6 +241,7 @@ const I18N = {
     "requests.fields.chassisNumber": "Chassis number",
     "requests.fields.carBrand": "Car brand",
     "requests.fields.color": "Color",
+    "requests.fields.message": "Message",
     "requests.fields.carNumber": "Car number",
     "requests.fields.policyNumber": "Policy number",
     "requests.fields.blancNumber": "Blanc number",
@@ -147,6 +254,9 @@ const I18N = {
       "Duration: {duration}, Starting Date: {startDate}, Blanc Number: {blancNumber}",
 
     "requests.form.subjectPreview": "Subject: {subject}",
+    "requests.form.messageHint":
+      "Optional — the office reads this with the request.",
+    "requests.form.messagePlaceholder": "Write a message for the office…",
     "requests.form.required": "Fill in “{field}”.",
     "requests.form.requiredHint": "Fields marked * are required.",
     "requests.form.blancInvalid":
@@ -155,9 +265,13 @@ const I18N = {
     "requests.form.files": "Files",
     "requests.form.dropTitle": "Drop files here",
     "requests.form.dropHint":
-      "or click to choose — at least {n}, up to {max}, {size} MB each",
+      "or click to choose — PDF or pictures, at least {n}, up to {max}, {size} MB each",
     "requests.form.filesNote":
-      "The office needs the document in order to issue the policy.",
+      "The office needs the document in order to issue the policy. Only PDF files and pictures are accepted.",
+    "requests.form.fileUnsupported":
+      "Only PDF files and pictures can be attached: {files}",
+    "requests.form.save": "Save changes",
+    "requests.form.saving": "Saving…",
     "requests.form.removeFile": "Remove",
     "requests.form.fileTooBig": "“{name}” is larger than {size} MB.",
     "requests.form.tooManyFiles": "You can attach at most {n} files.",
@@ -263,6 +377,100 @@ const I18N = {
     "login.notBroker": "Този профил не е брокерски.",
     "login.brokerUnlinked":
       "Този профил все още не е свързан с брокер. Помолете офиса да го свърже.",
+    "login.register": "Нямате профил? Регистрирайте се",
+    "err.pendingApproval":
+      "Профилът чака одобрение. Ще можете да влезете, след като офисът го одобри.",
+    "err.usernameTaken":
+      "Това потребителско име е заето. Ако току-що се регистрирахте с него, изчакайте одобрението и влезте.",
+    "err.registrationRateLimit":
+      "Твърде много регистрации от този компютър. Опитайте отново по-късно.",
+    "err.deletedAccount": "Този профил е изтрит.",
+    "err.usernameShape": "Потребителското име трябва да е една дума с до 45 знака.",
+    "err.brokerNameTooLong": "Името на брокера е твърде дълго.",
+
+    "register.title": "Регистрация на брокер",
+    "register.confirm": "Паролата отново",
+    "register.email": "Имейл",
+    "register.emailHint":
+      "Офисът използва този имейл, за да се свърже с вас за профила.",
+    "register.broker": "Брокер, за когото работите",
+    "register.brokerHint":
+      "Напишете името така, както е записано в офиса. Офисът го потвърждава при одобрението — ако името не съвпада, одобрението се забавя.",
+    "register.showPrices": "Показвай цените",
+    "register.showPricesHint":
+      "Отметнато: виждате цените по тарифа — в историята, в списъка с цени и в сметките. Без отметка не виждате никакви цени, нито сметки и налично салдо.",
+    "register.subBroker": "Работя като подизпълнител",
+    "register.subBrokerHint":
+      "Отметнете само ако работите под друг брокер. Офисът ще свърже профила с основния брокер и ще зададе ценовата листа, по която работите.",
+    "register.submit": "Изпрати за одобрение",
+    "register.sending": "Изпращане…",
+    "register.waiting": "Изчакване на сървъра… {seconds} сек",
+    "register.successTitle": "Регистрацията е изпратена",
+    "register.success":
+      "Профилът ще заработи, след като офисът го одобри. Влизате със същите потребителско име и парола.",
+    "register.backToLogin": "Назад към входа",
+    "register.failed": "Регистрацията не може да бъде изпратена.",
+    "register.networkFailed":
+      "Сървърът не може да бъде достигнат. Проверете връзката и я изпратете отново.",
+    "register.usernameRequired": "Въведете потребителско име.",
+    "register.usernameInvalid":
+      "Потребителското име трябва да е една дума с до {max} знака.",
+    "register.passwordRequired": "Въведете парола.",
+    "register.passwordTooShort": "Паролата трябва да е поне {n} знака.",
+    "register.passwordMismatch": "Двете пароли не съвпадат.",
+    "register.emailRequired": "Въведете имейл адрес.",
+    "register.emailInvalid": "Въведете валиден имейл адрес.",
+    "register.brokerRequired": "Въведете брокера, за когото работите.",
+    "register.brokerTooLong": "Името на брокера трябва да е до {max} знака.",
+
+    // Разделите (renderer/appShell.js).
+    "nav.requests": "Заявки",
+    "nav.history": "История",
+
+    // Раздел „История“ (renderer/HistoryPage).
+    "history.title": "История",
+    "history.singleDay": "Ден",
+    "history.dateFrom": "От",
+    "history.dateTo": "До",
+    "history.policyNumber": "Полица номер",
+    "history.blancNumber": "Бланка номер",
+    "history.carNumber": "Номер автомобил",
+    "history.kind": "Вид",
+    "history.payment": "Плащане",
+    "history.any": "Всички",
+    "history.annulledOnly": "Само анулирани",
+    "history.search": "Търси",
+    "history.clear": "Изчисти",
+    "history.invalidDate": "Въведете дата във формат ГГГГ-ММ-ДД.",
+    "history.rangeReversed": "„От“ не може да е по-късно от „До“.",
+    "history.pricesHidden":
+      "За този профил цените са скрити, затова списъкът е без колона за цена.",
+    "history.columns.date": "Дата",
+    "history.columns.policy": "Полица",
+    "history.columns.blanc": "Бланка",
+    "history.columns.car": "Автомобил",
+    "history.columns.kind": "Вид",
+    "history.columns.price": "Цена",
+    "history.columns.payment": "Плащане",
+    "history.columns.status": "Състояние",
+    "history.kind.border": "Гранична",
+    "history.kind.medical": "Медицинска",
+    "history.kind.civil": "Гражданска отговорност",
+    "history.kind.other": "Друга",
+    "history.payment.Cash": "В брой",
+    "history.payment.Card": "С карта",
+    "history.payment.Broker": "Брокер",
+    "history.payment.other": "Друго",
+    "history.statusAnnulled": "Анулирана",
+    "history.statusLive": "Активна",
+    "history.totalsCount": "Полици:",
+    "history.totalsSum": "Общо:",
+    "history.totalsOtherCurrency":
+      "{n} в друга валута не влизат в общата сума.",
+    "history.limitReached":
+      "Показани са най-новите {n} — стеснете датите, за да видите останалите.",
+    "history.empty": "Няма полици по това търсене.",
+    "history.emptyHint": "Разширете датите или изчистете филтър.",
 
     "requests.title": "Заявки",
     "requests.new": "Нова заявка",
@@ -312,7 +520,20 @@ const I18N = {
     "requests.deleteConfirm":
       "Да се изтрие ли „{name}“? Тя изчезва от вашия списък и от таблото на офиса.",
     "requests.deleted": "Заявката е изтрита.",
+    "requests.deleteOfficeBusy":
+      "Офисът работи по тази заявка. Може да я изтриете, щом приключат.",
     "requests.deleteFailed": "Заявката не може да бъде изтрита.",
+    "requests.officeWorking": "Офисът работи по нея",
+    "requests.officeWorkingHint":
+      "Служител попълва тази заявка в момента. Може да я промените, щом приключат.",
+    "requests.editPending":
+      "Офисът още не е започнал тази заявка, така че може да я промените. Със запазването новите данни се изпращат обратно.",
+    "requests.editSaved": "Заявката е запазена.",
+    "requests.editingElsewhere":
+      "Тази заявка се променя на друг компютър в момента.",
+    "requests.editLost":
+      "Офисът започна работа по тази заявка, така че тя вече не може да се променя.",
+    "requests.editExpired": "Тази заявка вече е обработена.",
 
     "requests.fields.title": "Данни за полицата",
     "requests.fields.hint": "Попълнете каквото знаете — останалото го допълва офисът.",
@@ -322,6 +543,7 @@ const I18N = {
     "requests.fields.chassisNumber": "Номер на рама",
     "requests.fields.carBrand": "Марка автомобил",
     "requests.fields.color": "Цвят",
+    "requests.fields.message": "Съобщение",
     "requests.fields.carNumber": "Номер автомобил",
     "requests.fields.policyNumber": "Полица номер",
     "requests.fields.blancNumber": "Бланка номер",
@@ -334,6 +556,9 @@ const I18N = {
       "Срок: {duration}, Начална дата: {startDate}, Бланка номер: {blancNumber}",
 
     "requests.form.subjectPreview": "Тема: {subject}",
+    "requests.form.messageHint":
+      "По избор — офисът го чете заедно със заявката.",
+    "requests.form.messagePlaceholder": "Напишете съобщение до офиса…",
     "requests.form.required": "Попълнете „{field}“.",
     "requests.form.requiredHint": "Полетата с * са задължителни.",
     "requests.form.blancInvalid":
@@ -342,9 +567,13 @@ const I18N = {
     "requests.form.files": "Файлове",
     "requests.form.dropTitle": "Пуснете файлове тук",
     "requests.form.dropHint":
-      "или щракнете, за да изберете — поне {n}, до {max}, по {size} MB",
+      "или щракнете, за да изберете — PDF или снимки, поне {n}, до {max}, по {size} MB",
     "requests.form.filesNote":
-      "Офисът се нуждае от документа, за да издаде полицата.",
+      "Офисът се нуждае от документа, за да издаде полицата. Приемат се само PDF файлове и снимки.",
+    "requests.form.fileUnsupported":
+      "Могат да се прикачват само PDF файлове и снимки: {files}",
+    "requests.form.save": "Запази промените",
+    "requests.form.saving": "Запазване…",
     "requests.form.removeFile": "Премахни",
     "requests.form.fileTooBig": "„{name}“ е по-голям от {size} MB.",
     "requests.form.tooManyFiles": "Може да прикачите най-много {n} файла.",
@@ -451,6 +680,100 @@ const I18N = {
     "login.notBroker": "Bu hesap bir broker hesabı değil.",
     "login.brokerUnlinked":
       "Bu hesap henüz bir brokera bağlı değil. Ofisten bağlamasını isteyin.",
+    "login.register": "Hesabınız yok mu? Kayıt olun",
+    "err.pendingApproval":
+      "Bu hesap onay bekliyor. Ofis onayladıktan sonra giriş yapabilirsiniz.",
+    "err.usernameTaken":
+      "Bu kullanıcı adı zaten alınmış. Az önce kaydettiyseniz onayı bekleyip giriş yapın.",
+    "err.registrationRateLimit":
+      "Bu bilgisayardan çok fazla kayıt yapıldı. Daha sonra tekrar deneyin.",
+    "err.deletedAccount": "Bu hesap silinmiş.",
+    "err.usernameShape":
+      "Kullanıcı adı en fazla 45 karakterlik tek bir kelime olmalıdır.",
+    "err.brokerNameTooLong": "Broker adı çok uzun.",
+
+    "register.title": "Broker kaydı",
+    "register.confirm": "Şifre (tekrar)",
+    "register.email": "E-posta",
+    "register.emailHint": "Ofis, hesapla ilgili size bu adresten ulaşır.",
+    "register.broker": "Çalıştığınız broker",
+    "register.brokerHint":
+      "Adı ofisteki kayıtla aynı şekilde yazın. Ofis hesabı onaylarken bu adı doğrular — eşleşmeyen bir ad onayı geciktirir.",
+    "register.showPrices": "Fiyatları göster",
+    "register.showPricesHint":
+      "İşaretli: tarife fiyatlarını görürsünüz — geçmişte, fiyat listesinde ve faturalarda. İşaretsiz: hiçbir fiyat, ayrıca fatura ve bakiye de görmezsiniz.",
+    "register.subBroker": "Alt broker olarak çalışıyorum",
+    "register.subBrokerHint":
+      "Yalnızca başka bir broker altında çalışıyorsanız işaretleyin. Ofis hesabı ana brokerinize bağlar ve çalışacağınız fiyat listesini tanımlar.",
+    "register.submit": "Onaya gönder",
+    "register.sending": "Gönderiliyor…",
+    "register.waiting": "Sunucu bekleniyor… {seconds} sn",
+    "register.successTitle": "Kayıt gönderildi",
+    "register.success":
+      "Hesap, ofis onayladıktan sonra kullanılabilir olur. Aynı kullanıcı adı ve şifreyle giriş yaparsınız.",
+    "register.backToLogin": "Girişe dön",
+    "register.failed": "Kayıt gönderilemedi.",
+    "register.networkFailed":
+      "Sunucuya ulaşılamadı. Bağlantıyı kontrol edip tekrar gönderin.",
+    "register.usernameRequired": "Bir kullanıcı adı girin.",
+    "register.usernameInvalid":
+      "Kullanıcı adı en fazla {max} karakterlik tek bir kelime olmalıdır.",
+    "register.passwordRequired": "Bir şifre girin.",
+    "register.passwordTooShort": "Şifre en az {n} karakter olmalıdır.",
+    "register.passwordMismatch": "İki şifre aynı değil.",
+    "register.emailRequired": "Bir e-posta adresi girin.",
+    "register.emailInvalid": "Geçerli bir e-posta adresi girin.",
+    "register.brokerRequired": "Çalıştığınız brokeri girin.",
+    "register.brokerTooLong": "Broker adı en fazla {max} karakter olabilir.",
+
+    // Sekmeler (renderer/appShell.js).
+    "nav.requests": "Talepler",
+    "nav.history": "Geçmiş",
+
+    // Geçmiş sekmesi (renderer/HistoryPage).
+    "history.title": "Geçmiş",
+    "history.singleDay": "Gün",
+    "history.dateFrom": "Başlangıç",
+    "history.dateTo": "Bitiş",
+    "history.policyNumber": "Poliçe numarası",
+    "history.blancNumber": "Blank numarası",
+    "history.carNumber": "Araç numarası",
+    "history.kind": "Tür",
+    "history.payment": "Ödeme",
+    "history.any": "Tümü",
+    "history.annulledOnly": "Yalnızca iptal edilenler",
+    "history.search": "Ara",
+    "history.clear": "Temizle",
+    "history.invalidDate": "Tarihi YYYY-AA-GG biçiminde girin.",
+    "history.rangeReversed": "“Başlangıç”, “Bitiş”ten sonra olamaz.",
+    "history.pricesHidden":
+      "Bu hesapta fiyatlar gizli, bu yüzden listede fiyat sütunu yok.",
+    "history.columns.date": "Tarih",
+    "history.columns.policy": "Poliçe",
+    "history.columns.blanc": "Blank",
+    "history.columns.car": "Araç",
+    "history.columns.kind": "Tür",
+    "history.columns.price": "Fiyat",
+    "history.columns.payment": "Ödeme",
+    "history.columns.status": "Durum",
+    "history.kind.border": "Sınır",
+    "history.kind.medical": "Sağlık",
+    "history.kind.civil": "Trafik/mali sorumluluk",
+    "history.kind.other": "Diğer",
+    "history.payment.Cash": "Nakit",
+    "history.payment.Card": "Kart",
+    "history.payment.Broker": "Broker",
+    "history.payment.other": "Diğer",
+    "history.statusAnnulled": "İptal edildi",
+    "history.statusLive": "Geçerli",
+    "history.totalsCount": "Poliçe:",
+    "history.totalsSum": "Toplam:",
+    "history.totalsOtherCurrency":
+      "Başka para birimindeki {n} kayıt toplama dahil değil.",
+    "history.limitReached":
+      "En yeni {n} kayıt gösteriliyor — kalanını görmek için tarihleri daraltın.",
+    "history.empty": "Bu aramaya uyan poliçe yok.",
+    "history.emptyHint": "Tarihleri genişletin veya bir filtreyi temizleyin.",
 
     "requests.title": "Talepler",
     "requests.new": "Yeni talep",
@@ -500,7 +823,20 @@ const I18N = {
     "requests.deleteConfirm":
       "„{name}“ silinsin mi? Listenizden ve ofisin panosundan kaybolur.",
     "requests.deleted": "Talep silindi.",
+    "requests.deleteOfficeBusy":
+      "Ofis bu talep üzerinde çalışıyor. Bitirdiklerinde silinebilir.",
     "requests.deleteFailed": "Talep silinemedi.",
+    "requests.officeWorking": "Ofis üzerinde çalışıyor",
+    "requests.officeWorkingHint":
+      "Bir çalışan şu anda bu talebi dolduruyor. Bitirdiklerinde değiştirilebilir.",
+    "requests.editPending":
+      "Ofis bu talebe başlamadı, bu yüzden hâlâ değiştirilebilir. Kaydetmek yeni bilgileri onlara geri gönderir.",
+    "requests.editSaved": "Talep kaydedildi.",
+    "requests.editingElsewhere":
+      "Bu talep şu anda başka bir bilgisayarda değiştiriliyor.",
+    "requests.editLost":
+      "Ofis bu talep üzerinde çalışmaya başladı, artık değiştirilemez.",
+    "requests.editExpired": "Bu talep zaten işlendi.",
 
     "requests.fields.title": "Poliçe bilgileri",
     "requests.fields.hint": "Bildiklerinizi girin — gerisini ofis tamamlar.",
@@ -510,6 +846,7 @@ const I18N = {
     "requests.fields.chassisNumber": "Şasi numarası",
     "requests.fields.carBrand": "Araç markası",
     "requests.fields.color": "Renk",
+    "requests.fields.message": "Mesaj",
     "requests.fields.carNumber": "Araç numarası",
     "requests.fields.policyNumber": "Poliçe numarası",
     "requests.fields.blancNumber": "Blank numarası",
@@ -522,6 +859,9 @@ const I18N = {
       "Süre: {duration}, Başlangıç tarihi: {startDate}, Blank numarası: {blancNumber}",
 
     "requests.form.subjectPreview": "Konu: {subject}",
+    "requests.form.messageHint":
+      "İsteğe bağlı — ofis bunu taleple birlikte okur.",
+    "requests.form.messagePlaceholder": "Ofise bir mesaj yazın…",
     "requests.form.required": "„{field}“ alanını doldurun.",
     "requests.form.requiredHint": "* işaretli alanlar zorunludur.",
     "requests.form.blancInvalid": "Blank numarası pozitif bir tam sayı olmalıdır.",
@@ -529,9 +869,13 @@ const I18N = {
     "requests.form.files": "Dosyalar",
     "requests.form.dropTitle": "Dosyaları buraya bırakın",
     "requests.form.dropHint":
-      "veya seçmek için tıklayın — en az {n}, en fazla {max}, her biri {size} MB",
+      "veya seçmek için tıklayın — PDF veya resim, en az {n}, en fazla {max}, her biri {size} MB",
     "requests.form.filesNote":
-      "Ofisin poliçeyi düzenleyebilmesi için belgeye ihtiyacı var.",
+      "Ofisin poliçeyi düzenleyebilmesi için belgeye ihtiyacı var. Yalnızca PDF dosyaları ve resimler kabul edilir.",
+    "requests.form.fileUnsupported":
+      "Yalnızca PDF dosyaları ve resimler eklenebilir: {files}",
+    "requests.form.save": "Değişiklikleri kaydet",
+    "requests.form.saving": "Kaydediliyor…",
     "requests.form.removeFile": "Kaldır",
     "requests.form.fileTooBig": "„{name}“ {size} MB'dan büyük.",
     "requests.form.tooManyFiles": "En fazla {n} dosya ekleyebilirsiniz.",
@@ -737,6 +1081,15 @@ const SERVER_ERROR_TRANSLATIONS = {
   "Invalid username or password": "err.invalidCredentials",
   "Username and Password are required": "err.credentialsRequired",
   "Account suspended": "err.accountSuspended",
+  "Account deleted": "err.deletedAccount",
+  "Account is pending admin approval": "err.pendingApproval",
+  "Username already exists": "err.usernameTaken",
+  "Too many registrations from this computer. Try again later.":
+    "err.registrationRateLimit",
+  "Email is not valid": "register.emailInvalid",
+  "Username must be at least 2 characters": "err.usernameShape",
+  "Username must be one word of at most 45 characters": "err.usernameShape",
+  "The broker name must be 100 characters or fewer": "err.brokerNameTooLong",
   "Access Denied: unknown role": "err.notBrokerRole",
   "Unauthorized: invalid or expired token": "sessionExpired",
   "Unauthorized: missing token": "sessionExpired",

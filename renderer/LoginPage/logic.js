@@ -28,6 +28,7 @@ const LoginProgress = document.getElementById("LoginProgress");
 const LoginProgressText = document.getElementById("LoginProgressText");
 const LangSwitchHost = document.getElementById("LangSwitch");
 const RememberInput = document.getElementById("RememberInput");
+const RegisterButton = document.getElementById("RegisterButton");
 
 // Handle of the reachability monitor started at the bottom of this file. It is
 // read while a login is in flight, so the phase line can say "no connection"
@@ -368,7 +369,7 @@ function setPhase(key, suffix, keepSince) {
 }
 
 function setFormEnabled(enabled) {
-  [UserName, Pass, SubmitButton, RememberInput].forEach((node) => {
+  [UserName, Pass, SubmitButton, RememberInput, RegisterButton].forEach((node) => {
     if (node) node.disabled = !enabled;
   });
   if (LoginForm) {
@@ -594,6 +595,20 @@ LoginForm.addEventListener("submit", (e) => {
   e.preventDefault();
   doLogin();
 });
+
+// "No account yet? Register" - the registration form lives on its own page (the
+// window loads one page at a time; the main process holds the allow-list). The
+// page only SUBMITS a request: nothing is usable until the office approves it.
+if (RegisterButton) {
+  RegisterButton.addEventListener("click", () => {
+    const page = "renderer/RegisterPage/RegisterPage.html";
+    if (window.bridge && typeof window.bridge.LoadNewPage === "function") {
+      window.bridge.LoadNewPage(page);
+    } else {
+      window.location.href = page;
+    }
+  });
+}
 
 // A forced logout (expired token, or a token replaced by a newer login) leaves
 // a one-shot notice behind: without it the broker is dropped on this form with

@@ -24,6 +24,7 @@ const EXPORTED = [
   "MIN_REQUEST_FILES",
   "MAX_REQUEST_FILES",
   "REQUEST_INFO_MARKER",
+  "REQUEST_FILE_ACCEPT",
 ];
 vm.runInContext(
   SOURCE +
@@ -39,6 +40,7 @@ const {
   MIN_REQUEST_FILES,
   MAX_REQUEST_FILES,
   REQUEST_INFO_MARKER,
+  REQUEST_FILE_ACCEPT,
   buildRequestSubject,
   buildRequestInfoBlock,
   buildRequestBody,
@@ -47,6 +49,8 @@ const {
   requestMessageText,
   requestDayDisplay,
   validateRequestValues,
+  isAcceptedRequestFile,
+  requestFileExtension,
 } = CTX;
 
 let passed = 0;
@@ -118,6 +122,14 @@ check("the removed fields are gone from the form model", () => {
 check("one file is the minimum", () => {
   eq(MIN_REQUEST_FILES, 1);
   eq(MAX_REQUEST_FILES, 5);
+});
+
+check("the message box is a field of its own, and optional", () => {
+  const message = REQUEST_FIELDS.find((field) => field.key === "message");
+  ok(message, "the form model has a message field");
+  eq(message.type, "textarea", "it is multi-line");
+  eq(message.labelKey, "requests.fields.message");
+  ok(!message.required, "a request does not have to say anything");
 });
 
 // ---------------------------------------------------------------------------
@@ -206,6 +218,15 @@ check("the message is what is left after the block", () => {
   eq(requestMessageText(buildRequestBody(VALUES, "Моля")), "Моля");
   eq(requestMessageText("Моля"), "Моля");
   eq(requestMessageText(buildRequestBody(VALUES, "")), "");
+});
+
+check("the message keeps its line breaks", () => {
+  const payload = buildRequestPayload(
+    { ...VALUES, message: "Първи ред\n\nВтори ред" },
+    FILES
+  );
+  ok(payload.body.endsWith("Първи ред\n\nВтори ред"), "both lines travel");
+  eq(requestMessageText(payload.body), "Първи ред\n\nВтори ред");
 });
 
 
@@ -317,6 +338,20 @@ check("the payload carries the files without their local size", () => {
   eq(payload.documents, [
     { filename: "id.pdf", mimeType: "application/pdf", base64: "AA==" },
   ]);
+});
+
+check("only PDFs and pictures may be attached", () => {
+  eq(isAcceptedRequestFile({ filename: "scan.pdf", mimeType: "application/pdf" }), true, "a PDF");
+  eq(isAcceptedRequestFile({ name: "photo.jpg", type: "image/jpeg" }), true, "a picture");
+  eq(isAcceptedRequestFile({ name: "photo", type: "image/png" }), true, "by its mime type");
+  eq(isAcceptedRequestFile({ filename: "SCAN.PDF" }), true, "an upper-case name");
+  eq(isAcceptedRequestFile({ filename: "scan.pdf", mimeType: "application/octet-stream" }), true, "an unhelpful mime type");
+  for (const name of ["notes.docx", "sheet.xlsx", "archive.zip", "clip.mp4", "no-extension"]) {
+    eq(isAcceptedRequestFile({ filename: name, mimeType: "" }), false, name);
+  }
+  eq(isAcceptedRequestFile({ name: "file.exe", type: "application/x-msdownload" }), false, "an executable");
+  eq(isAcceptedRequestFile(null), false, "nothing");
+  eq(REQUEST_FILE_ACCEPT, ".pdf,image/*", "the picker's own filter matches the rule");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

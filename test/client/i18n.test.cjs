@@ -56,6 +56,18 @@ function jsFiles(dir) {
   return out;
 }
 
+// Every page, found rather than listed: a page added later is covered without
+// anybody remembering to add it here.
+function htmlFiles(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...htmlFiles(full));
+    else if (entry.name.endsWith(".html")) out.push(full);
+  }
+  return out;
+}
+
 // Every key the code can ask for.
 const keys = new Set();
 for (const file of jsFiles(path.join(ROOT, "renderer"))) {
@@ -66,11 +78,7 @@ for (const file of jsFiles(path.join(ROOT, "renderer"))) {
     keys.add(match[1]);
   }
 }
-for (const page of [
-  path.join(ROOT, "renderer", "LoginPage", "index.html"),
-  path.join(ROOT, "renderer", "RequestsPage", "RequestsPage.html"),
-  path.join(ROOT, "renderer", "RequestPage", "RequestPage.html"),
-]) {
+for (const page of htmlFiles(path.join(ROOT, "renderer"))) {
   const html = fs.readFileSync(page, "utf8");
   for (const match of html.matchAll(/data-i18n(?:-placeholder|-title)?="([^"]+)"/g)) {
     keys.add(match[1]);
@@ -91,9 +99,13 @@ for (const key of [
   "duration",
   "vehicleType",
   "startDate",
+  "message",
 ]) {
   keys.add(`requests.fields.${key}`);
 }
+// Carried as data by the form model: the message box's placeholder. Its label
+// comes in as labelKey and its hint as a literal t("...") above.
+keys.add("requests.form.messagePlaceholder");
 
 check("the dictionaries cover the same languages", () => {
   const expected = ["bg", "en", "tr"];

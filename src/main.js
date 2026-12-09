@@ -222,14 +222,16 @@ ipcMain.handle("PrintDocument", async (event, file) => {
 
 ipcMain.handle("ServerDiagnose", async () => diagnoseServer());
 
-// The remembered login details of the login form.
-ipcMain.handle("LoadRememberedLogin", () =>
+// The remembered login details of the login form. The store is asynchronous
+// (safeStorage's synchronous calls are deprecated and gone in Electron 46), so
+// the handler hands its promise back and the reply is sent when it settles.
+ipcMain.handle("LoadRememberedLogin", async () =>
   readRememberedLogin(LoginFile(), safeStorage)
 );
 
-ipcMain.handle("SaveRememberedLogin", (event, credentials) => {
+ipcMain.handle("SaveRememberedLogin", async (event, credentials) => {
   const data = credentials || {};
-  const result = writeRememberedLogin(
+  const result = await writeRememberedLogin(
     LoginFile(),
     safeStorage,
     data.username,

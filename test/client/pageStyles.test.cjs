@@ -20,7 +20,9 @@ const APP_CSS = path.join(RENDERER, "app.css");
 
 const PAGES = [
   path.join(RENDERER, "LoginPage", "index.html"),
+  path.join(RENDERER, "RegisterPage", "RegisterPage.html"),
   path.join(RENDERER, "RequestsPage", "RequestsPage.html"),
+  path.join(RENDERER, "HistoryPage", "HistoryPage.html"),
   path.join(RENDERER, "RequestPage", "RequestPage.html"),
 ];
 
@@ -74,6 +76,16 @@ check("the shared stylesheet lays out the header", () => {
   }
 });
 
+check("the shared stylesheet styles the tab pills", () => {
+  // The tabs are drawn by renderer/appShell.js on every page, so their look can
+  // no more live in one page's stylesheet than the header's can.
+  for (const selector of [".nav-pills", ".nav-btn", ".nav-btn.active"]) {
+    if (!ruleBody(appCss, selector)) {
+      throw new Error(`app.css has no ${selector} rule`);
+    }
+  }
+});
+
 for (const page of PAGES) {
   const relative = path.relative(ROOT, page).replace(/\\/g, "/");
   const html = fs.readFileSync(page, "utf8");
@@ -98,7 +110,13 @@ check("RequestsPage.css keeps no private copy of the header", () => {
     path.join(RENDERER, "RequestsPage", "RequestsPage.css"),
     "utf8"
   );
-  for (const selector of ["#PageHeader", ".header-bar", ".brand-mark svg"]) {
+  for (const selector of [
+    "#PageHeader",
+    ".header-bar",
+    ".brand-mark svg",
+    ".nav-pills",
+    ".nav-btn",
+  ]) {
     if (ruleBody(css, selector)) {
       throw new Error(`${selector} is defined twice - keep it in app.css only`);
     }

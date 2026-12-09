@@ -56,15 +56,89 @@ check("the page opens what the board handed over, or nothing", () => {
   ok(body.includes('state.mode = "new"'), "without one, a new request");
 });
 
-check("the form appears only while the rejection can still be fixed", () => {
+check("the form appears only while the request can still be changed", () => {
   const render = functionBody("render");
   ok(render.includes("buildRequestForm("), "the form is built");
   ok(
     /state\.mode === "new" \|\| state\.mode === "edit"/.test(render),
-    "for a new request or a live rejection"
+    "for a new request or one that can still be changed"
   );
   const load = functionBody("loadRequest");
-  ok(load.includes("canResubmitRequest(state.request)"), "the two hours decide");
+  ok(load.includes("enterMode()"), "loading the request decides what may be done");
+  const mode = functionBody("enterMode");
+  ok(mode.includes("canResubmitRequest(request)"), "a live rejection opens the form");
+  ok(
+    mode.includes('normalizeRequestStatus(request.status) === "pending"'),
+    "so does a pending request nobody started on"
+  );
+  ok(mode.includes("takeClaim()"), "which takes its lease first");
+  ok(mode.includes("state.claimLost = true"), "an employee's lease makes it read-only");
+});
+
+check("a pending request is saved, not sent again", () => {
+  const form = functionBody("buildRequestForm");
+  ok(form.includes("cfg.submitKey"), "the button's words come from the page");
+  const render = functionBody("render");
+  ok(
+    render.includes('submitKey: editingPending ? "requests.form.save" : ""'),
+    "which says save, not send"
+  );
+  ok(render.includes("updateRequest"), "and the page updates the same request");
+  ok(
+    render.includes("(payload) => resubmitRequest(request, payload)"),
+    "the correction form hands the request it belongs to to the sender"
+  );
+  const put = functionBody("updateRequest");
+  ok(put.includes('method: "PUT"'), "with a PUT");
+  ok(put.includes('"requests.editLost"'), "naming a lost lease when it is refused");
+  const done = functionBody("handleFormDone");
+  ok(done.includes("releaseClaim()"), "saving gives the lease back");
+  ok(done.includes('"requests.editSaved"'), "and says so on the board");
+});
+
+check("a submitted request returns to the board", () => {
+  const done = functionBody("handleFormDone");
+  ok(/if \(result && result\.ok\)/.test(done), "only a successful submit leaves the page");
+  ok(done.includes("goBack("), "which goes back");
+  const back = functionBody("goBack");
+  ok(back.includes("loadPage(REQUESTS_PAGE)"), "to the requests board");
+  const render = functionBody("render");
+  ok(
+    /state\.mode !== "edit"[\s\S]{0,80}replyRow\(request\)/.test(render),
+    "while the form is open it owns the only Send button"
+  );
+});
+
+check("the lease is taken, renewed and given back", () => {
+  const claim = functionBody("takeClaim");
+  ok(claim.includes("/claim`"), "it comes from the claim endpoint");
+  ok(claim.includes("err.status === 409"), "a refusal is not a failure to open");
+  ok(
+    functionBody("enterMode").includes("startClaimRenewal()"),
+    "the page renews it while it is open"
+  );
+  ok(functionBody("startClaimRenewal").includes("setInterval"), "on a timer");
+  const renew = functionBody("renewClaim");
+  ok(renew.includes('"requests.editLost"'), "a lease lost meanwhile is reported");
+  ok(functionBody("goBack").includes("releaseClaim()"), "leaving gives it back");
+  ok(functionBody("releaseClaim").includes('method: "DELETE"'), "as a DELETE");
+  ok(functionBody("init").includes("releaseClaim()"), "so does closing the window");
+});
+
+check("the picker takes PDFs and pictures only", () => {
+  const body = functionBody("buildRequestForm");
+  ok(body.includes("accept: REQUEST_FILE_ACCEPT"), "the picker is filtered");
+  ok(body.includes("isAcceptedRequestFile("), "and a dropped file is checked too");
+  ok(body.includes("requests.form.fileUnsupported"), "with a message naming it");
+});
+
+check("the conversation does not repeat the request's own title", () => {
+  const body = functionBody("conversationList");
+  ok(body.includes("openingIndex"), "the opening message is recognised");
+  ok(
+    body.includes("index === openingIndex && text === subject"),
+    "and left out when it only says the composed subject"
+  );
 });
 
 check("an expired request is read-only, with the reply box as the way back", () => {
@@ -89,13 +163,39 @@ check("the correction form is filled in from the request", () => {
   );
 });
 
-check("the form has no message box of its own", () => {
+check("the message box sits at the bottom of the form", () => {
   const body = functionBody("buildRequestForm");
-  ok(!body.includes('el("textarea"'), "there is no textarea in the form");
-  ok(!body.includes("requests.form.message"), "and no message label or placeholder");
+  const files = body.indexOf("form.appendChild(filesBlock)");
+  const message = body.indexOf("form.appendChild(messageBlock)");
+  const actions = body.indexOf("form.appendChild(actions)");
+  ok(files >= 0, "the files block is part of the form");
+  ok(message > files, "the message comes after the fields and the files");
+  ok(actions > message, "and just before the buttons");
   ok(
-    body.includes("values.message = editingMessage"),
-    "the resent body still carries the broker's words"
+    body.indexOf("messageControl = controls[REQUEST_MESSAGE_FIELD.key]") > message,
+    "its control is found once the block exists"
+  );
+});
+
+check("the form lets the broker write a message with the request", () => {
+  const body = functionBody("buildRequestForm");
+  ok(body.includes("REQUEST_MESSAGE_FIELD"), "the box comes from the form model");
+  ok(body.includes('definition.type === "textarea"'), "it is a textarea");
+  ok(
+    body.includes("messageControl = controls[REQUEST_MESSAGE_FIELD.key]"),
+    "kept as its own control"
+  );
+  ok(
+    !body.includes("values.message = editingMessage"),
+    "what is typed is read, not only the old words"
+  );
+  ok(
+    body.includes("messageControl.value = editingMessage"),
+    "a correction gets back the words it was sent with"
+  );
+  ok(
+    body.includes("messageControl.value = values.message"),
+    "and a re-render keeps what is in the box, even when it was cleared"
   );
 });
 

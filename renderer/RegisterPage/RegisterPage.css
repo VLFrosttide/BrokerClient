@@ -1,0 +1,109 @@
+/* The registration card.
+   The login form's card (LoginPage/style.css) is reused whole - this file only
+   adds what registration has and the login form does not: the broker field's
+   hints, the two options with their explanations, the back link and the
+   confirmation panel. */
+
+#AuthCard {
+  /* Wider than the login card: the options carry a line of explanation each. */
+  width: 440px;
+  max-width: calc(100vw - 32px);
+  /* A short window must still reach the button: the card scrolls, not the page. */
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+#AuthCard h1 {
+  margin-bottom: 14px;
+}
+
+#RegisterForm input[type="text"],
+#RegisterForm input[type="email"],
+#RegisterForm input[type="password"] {
+  width: 100%;
+}
+
+/* A hint under a field: quiet, never a second label. */
+.field-hint,
+.option-hint {
+  margin-top: 4px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+/* The two options, set apart from the fields above them. */
+.reg-options {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--panel-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.reg-option {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+.option-hint {
+  margin-top: 6px;
+  margin-bottom: 2px;
+  padding-left: 2px;
+}
+
+/* The field that stopped the form: outlined, and its hint stays readable. */
+#RegisterForm input.is-invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px rgba(229, 83, 75, 0.18);
+}
+
+/* "Back to the login form" - a quiet action, not a second submit. */
+.reg-back {
+  margin-top: 12px;
+  padding: 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  width: 100%;
+}
+
+/* The confirmation, shown instead of the form after a successful submit. */
+.reg-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 6px 4px 2px;
+}
+.reg-success-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 22px;
+  color: var(--success);
+  background: rgba(63, 185, 80, 0.12);
+  border: 1px solid rgba(63, 185, 80, 0.4);
+}
+.reg-success h2 {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+}
+.reg-success p {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.reg-success button {
+  margin-top: 6px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  font-size: 13px;
+  background: var(--accent);
+}
+.reg-success button:hover {
+  background: var(--accent-hover);
+}

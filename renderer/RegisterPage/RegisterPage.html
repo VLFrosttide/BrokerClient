@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="bg">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Content-Security-Policy, enforced here because a file:// page gets no
+         headers from the main process. The API origin must match API_DOMAIN in
+         src/config.js; test/client/csp.test.cjs fails if the two drift apart. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://bulsig.online wss://bulsig.online http://127.0.0.1:5501 ws://127.0.0.1:5501; manifest-src 'self'"
+    />
+    <title>Broker - Registration</title>
+    <link rel="stylesheet" href="../app.css" />
+    <!-- The card, form and message look is the login form's, not a copy of it. -->
+    <link rel="stylesheet" href="../LoginPage/style.css" />
+    <link rel="stylesheet" href="RegisterPage.css" />
+  </head>
+  <body>
+    <div id="AuthCard">
+      <h1 data-i18n="register.title">Регистрация на брокер</h1>
+
+      <!-- Registration asks for the broker by hand: the brokers we work with are
+           a business secret, so the form never offers a list of them. -->
+      <form id="RegisterForm" class="auth-form">
+        <label for="RegUsernameInput" data-i18n="username">Потребител</label>
+        <input
+          id="RegUsernameInput"
+          type="text"
+          autocomplete="username"
+          spellcheck="false"
+        />
+
+        <label for="RegPassInput" data-i18n="password">Парола</label>
+        <div class="row password-row">
+          <input id="RegPassInput" type="password" autocomplete="new-password" />
+          <!-- Eye button, the same control as on the login form (common.js). -->
+          <button
+            id="RegPassVis"
+            class="pw-toggle"
+            type="button"
+            aria-controls="RegPassInput"
+            aria-pressed="false"
+            aria-label="Show password"
+            title="Show password"
+          ></button>
+        </div>
+
+        <label for="RegConfirmInput" data-i18n="register.confirm">
+          Паролата отново
+        </label>
+        <input id="RegConfirmInput" type="password" autocomplete="new-password" />
+
+        <label for="RegEmailInput" data-i18n="register.email">Имейл</label>
+        <input id="RegEmailInput" type="email" autocomplete="email" />
+        <p class="field-hint" data-i18n="register.emailHint">
+          Офисът използва този имейл, за да се свърже с вас за профила.
+        </p>
+
+        <label for="RegBrokerInput" data-i18n="register.broker">
+          Брокер, за когото работите
+        </label>
+        <input
+          id="RegBrokerInput"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <p class="field-hint" data-i18n="register.brokerHint">
+          Напишете името така, както е записано в офиса. Офисът го потвърждава при
+          одобрението — ако името не съвпада, одобрението се забавя.
+        </p>
+        <!-- The two options decide what the account can do afterwards, so each
+             one says so in plain words instead of a bare label. -->
+        <div class="reg-options">
+          <label class="checkbox-toggle reg-option" for="RegShowPricesInput">
+            <input id="RegShowPricesInput" type="checkbox" checked />
+            <span data-i18n="register.showPrices">Показвай цените</span>
+          </label>
+          <p class="option-hint" data-i18n="register.showPricesHint">
+            Отметнато: виждате цените по тарифа — в историята, в списъка с цени и
+            в сметките. Без отметка не виждате никакви цени, нито сметки и налично
+            салдо.
+          </p>
+
+          <label class="checkbox-toggle reg-option" for="RegSubBrokerInput">
+            <input id="RegSubBrokerInput" type="checkbox" />
+            <span data-i18n="register.subBroker">Работя като подизпълнител</span>
+          </label>
+          <p class="option-hint" data-i18n="register.subBrokerHint">
+            Отметнете само ако работите под друг брокер. Офисът ще свърже профила с
+            основния брокер и ще зададе ценовата листа, по която работите.
+          </p>
+        </div>
+
+        <button id="RegSubmitButton" type="submit">
+          <span id="RegSpinner" class="login-spinner" aria-hidden="true"></span>
+          <span id="RegSubmitLabel" data-i18n="register.submit">
+            Изпрати за одобрение
+          </span>
+        </button>
+
+        <!-- Back to the login form without registering anything. -->
+        <button
+          id="BackToLogin"
+          class="ghost reg-back"
+          type="button"
+          data-i18n="register.backToLogin"
+        >
+          Назад към входа
+        </button>
+      </form>
+
+      <!-- "Sending…", then either the confirmation or the reason it failed. -->
+      <div id="RegProgress" class="login-progress" role="status" aria-live="polite">
+        <span id="RegProgressText"></span>
+      </div>
+      <div id="RegMsg" class="msg" role="alert"></div>
+
+      <!-- The confirmation, shown instead of the form once the office has the
+           request. Approval is a separate step, so this says so. -->
+      <div id="RegSuccess" class="reg-success hidden">
+        <span class="reg-success-icon" aria-hidden="true">✔</span>
+        <h2 data-i18n="register.successTitle">Регистрацията е изпратена</h2>
+        <p data-i18n="register.success">
+          Профилът ще заработи, след като офисът го одобри. Влизате със същите
+          потребителско име и парола.
+        </p>
+        <button id="SuccessLoginButton" type="button" data-i18n="register.backToLogin">
+          Назад към входа
+        </button>
+      </div>
+
+      <div class="row lang-row">
+        <div class="spacer"></div>
+        <div id="LangSwitch"></div>
+      </div>
+
+      <div id="NetStatus" class="net-status checking"></div>
+    </div>
+
+    <script src="../common.js" defer></script>
+    <script src="../netMonitor.js" defer></script>
+    <script src="../registration.js" defer></script>
+    <script src="RegisterPage.js" defer></script>
+  </body>
+</html>
+

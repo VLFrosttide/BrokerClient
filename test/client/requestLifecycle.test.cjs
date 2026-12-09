@@ -114,6 +114,25 @@ check("the request is deleted through the client endpoint", () => {
   ok(body.includes("loadRequests({ silent: true })"), "the counts are read again");
 });
 
+check("a delete the server did not make is not announced as one", () => {
+  const body = functionBody("deleteRequest");
+  const sent = body.indexOf('method: "DELETE"');
+  const reload = body.indexOf("await loadRequests({ silent: true })");
+  const verify = body.indexOf("requestIsListed(request.id)");
+  ok(sent >= 0, "the delete is sent");
+  ok(reload > sent, "the list is read again right after it");
+  ok(verify > reload, "and the list decides what the broker is told");
+  ok(
+    body.indexOf('toast(t("requests.deleted"), "success")') > verify,
+    "the success toast only comes once the list agrees"
+  );
+  const helper = functionBody("requestIsListed");
+  ok(
+    helper.includes("state.requests.some"),
+    "the board's own list is the source of truth"
+  );
+});
+
 check("a deletion we hear about removes the card too", () => {
   const body = functionBody("setupRealtime");
   ok(body.includes('message.type === "request_deleted"'), "the socket type is handled");

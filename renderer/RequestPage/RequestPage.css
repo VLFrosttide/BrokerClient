@@ -2,40 +2,12 @@
    One request, on its own page: the form, the conversation and the files.
    --------------------------------------------------------------------------- */
 
-/* --- Sections of the form ------------------------------------------------ */
+/* --- The fields ---------------------------------------------------------- */
+/* One grid of fields, the way the employee client's add-insurance form lays them
+   out: two columns, the client and vehicle facts first, then the policy details.
+   There are no section cards - the form is read top to bottom like the office's
+   own. */
 
-.form-section {
-  margin-top: 16px;
-  padding: 16px 18px;
-  border-radius: 16px;
-  border: 1px solid rgba(60, 78, 116, 0.45);
-  background: rgba(8, 12, 22, 0.34);
-}
-.form-section:first-child {
-  margin-top: 0;
-}
-.form-section-head {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin-bottom: 10px;
-}
-.form-section-head::before {
-  content: "";
-  width: 3px;
-  height: 15px;
-  border-radius: 2px;
-  background: var(--accent);
-  flex: 0 0 auto;
-}
-.form-section h3 {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.7px;
-  text-transform: uppercase;
-  color: #b9c6e4;
-}
 .form-hint {
   margin: 0 0 12px;
   font-size: 12px;
@@ -46,8 +18,8 @@
 }
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 14px 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 18px;
 }
 .field {
   display: flex;
@@ -71,6 +43,7 @@
 /* A field the last submit refused: red edge and a soft ring, never a jump. */
 .field.is-invalid input,
 .field.is-invalid select,
+.field.is-invalid textarea,
 .field.is-invalid .date-field > input {
   border-color: var(--danger);
   box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.16);
@@ -97,10 +70,46 @@
 }
 
 
-/* --- The file drop area -------------------------------------------------- */
+/* --- The broker's own words ---------------------------------------------- */
+/* The LAST box on the form, under the files, where the employee client puts its
+   own reply: the rule above it separates the note to the office from the fields
+   that make up the request. */
 
-.form-section-files .form-section-head {
-  margin-bottom: 4px;
+.form-message {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(60, 78, 116, 0.4);
+}
+.form-message .form-hint {
+  margin: 8px 0 0;
+}
+.field textarea {
+  min-height: 92px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+
+/* --- The files ----------------------------------------------------------- */
+
+.form-files-block {
+  margin-top: 18px;
+}
+.files-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 6px;
+}
+.files-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  color: #b9c6e4;
+}
+.form-files-block .form-hint {
+  margin: 0 0 8px;
 }
 .files-counter {
   margin-left: auto;
@@ -114,7 +123,7 @@
 }
 .drop-area {
   position: relative;
-  margin-top: 10px;
+  margin-top: 0;
   padding: 22px 18px;
   border: 1.5px dashed rgba(109, 141, 255, 0.42);
   border-radius: 16px;
@@ -286,20 +295,9 @@
 
 /* ---------------------------------------------------------------------------
    Compact form: fits a normal window without scrolling.
-   Tighter sections, and five columns where there is room.
+   Tighter rows, and the fields in two columns like the employee client.
    --------------------------------------------------------------------------- */
 
-.request-form .form-section {
-  margin-top: 10px;
-  padding: 12px 14px;
-  border-radius: 14px;
-}
-.request-form .form-section-head {
-  margin-bottom: 8px;
-}
-.request-form .form-section h3 {
-  font-size: 11.5px;
-}
 .request-form .form-hint {
   margin: 0 0 8px;
   font-size: 11.5px;
@@ -308,8 +306,20 @@
   margin-top: -2px;
 }
 .request-form .form-grid {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 12px;
+}
+.request-form .form-files-block,
+.request-form .form-message {
+  margin-top: 12px;
+}
+.request-form .form-message {
+  padding-top: 12px;
+}
+/* The caption under the box, never pushed away from it (the compact .form-hint
+   rule above would otherwise win on the message block too). */
+.request-form .form-message .form-hint {
+  margin: 6px 0 0;
 }
 .request-form .field {
   gap: 4px;
@@ -318,10 +328,14 @@
   font-size: 11.5px;
 }
 .request-form input,
-.request-form select {
+.request-form select,
+.request-form textarea {
   padding: 7px 9px;
   border-radius: 9px;
   font-size: 12.5px;
+}
+.request-form .field textarea {
+  min-height: 76px;
 }
 .request-form .date-field > button.date-field-toggle,
 .request-form .date-field > button.date-field-clear {
@@ -394,6 +408,15 @@
   padding: 9px 16px;
 }
 
+/* A window too narrow for two columns (the app starts far wider, but a form
+   squeezed into halves would only lose labels): one field per row. */
+@media (max-width: 780px) {
+  .form-grid,
+  .request-form .form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Why a request was rejected, and how long is left to correct it: above the
    fields of the form that re-sends it. */
 .request-resubmit {
@@ -416,6 +439,27 @@
   margin-top: 5px !important;
   color: var(--muted);
   font-size: 11.5px !important;
+}
+
+/* Why the form of an UNDECIDED request is here, and why it is not: above the
+   fields, in the page's own quiet voice. */
+.request-edit-note {
+  margin: 0 0 14px;
+  padding: 10px 13px;
+  border-radius: 12px;
+  background: rgba(109, 141, 255, 0.12);
+  border: 1px solid rgba(109, 141, 255, 0.42);
+  border-left: 3px solid var(--accent);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+/* The office is on it: the same note in the warning colour, because nothing on
+   the page can be done until they finish. */
+.request-edit-note.is-busy {
+  background: rgba(240, 180, 41, 0.1);
+  border-color: rgba(240, 180, 41, 0.42);
+  border-left-color: var(--warning);
+  color: #ffe3a8;
 }
 
 

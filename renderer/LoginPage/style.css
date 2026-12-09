@@ -76,6 +76,15 @@ body {
   background: var(--accent-hover);
   filter: none;
 }
+/* "No account yet? Register" - a quiet way to the registration form, right under
+   the submit button. It never competes with the login button. */
+.auth-form .register-link {
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 12px;
+  font-size: 12.5px;
+}
 /* "Remember login details" pill. The form is a column flex container, so the
    pill must not stretch across the card; the rest of its look (round tick,
    accent when on) comes from .checkbox-toggle in app.css. */

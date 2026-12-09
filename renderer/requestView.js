@@ -53,10 +53,17 @@ function officeMessageText(request) {
  * no longer be corrected, and the office's answer next to them - never instead
  * of the status, because an approved request that has been answered is both.
  *
+ * The BOARD asks for the status only (`{ office: false }`): a card is small, and
+ * the office's words are already on it as the note underneath, so a pill that
+ * repeats them would only eat a line. The request's own page keeps both.
+ *
  * @param {Object} request
+ * @param {{office?: boolean}} [options]
  * @returns {HTMLElement}
  */
-function requestStatusBadges(request) {
+function requestStatusBadges(request, options) {
+  const opts = options || {};
+  const withOffice = opts.office !== false;
   const status = normalizeRequestStatus(request.status);
   const host = el("span", null, { class: "request-badges" });
 
@@ -74,7 +81,7 @@ function requestStatusBadges(request) {
     host.appendChild(staleBadge);
   }
 
-  if (officeMessageText(request)) {
+  if (withOffice && officeMessageText(request)) {
     const officeBadge = el("span", null, { class: "request-badge is-office" });
     officeBadge.appendChild(el("span", null, { class: "request-badge-dot" }));
     officeBadge.appendChild(

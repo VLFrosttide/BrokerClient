@@ -66,11 +66,9 @@ function renderHeader() {
 }
 
 function renderNav() {
-  const button = el("button", t("requests.title"), {
-    class: "nav-btn active",
-    type: "button",
-  });
-  Nav.replaceChildren(button);
+  // The tabs (Requests / History) come from appShell.js, so every page shows the
+  // same row and a new tab appears on all of them at once.
+  renderBrokerNav(Nav, "requests");
 }
 
 LogoutButton.addEventListener("click", () => logout());
@@ -112,7 +110,15 @@ async function loadRequests(options = {}) {
     state.error = (err && err.message) || t("serverError");
   } finally {
     state.loading = false;
-    render();
+    // A background refresh only rebuilds the cards: re-rendering the whole page
+    // would reset the search field and make the board flicker. The first load
+    // (and a retry after an error) still paints the page from scratch.
+    if (options.silent) {
+      refreshCards();
+      updateCountChip();
+    } else {
+      render();
+    }
     // Newly approved documents are printed here, after the list is on screen.
     void autoPrintPendingDocuments();
   }
@@ -172,13 +178,13 @@ function render() {
   const heading = el("div", null, { class: "page-heading" });
   heading.appendChild(el("h2", t("requests.title")));
   const countPending = Number(state.counts.pending) || 0;
-  if (countPending > 0) {
-    heading.appendChild(
-      el("span", `${countPending} ${t("requests.status.pending").toLowerCase()}`, {
-        class: "count-chip",
-      })
-    );
-  }
+  const countChip = el(
+    "span",
+    `${countPending} ${t("requests.status.pending").toLowerCase()}`,
+    { id: "RequestCountChip", class: "count-chip" }
+  );
+  countChip.style.display = countPending > 0 ? "" : "none";
+  heading.appendChild(countChip);
   toolbar.appendChild(heading);
   toolbar.appendChild(el("div", null, { class: "spacer" }));
 
@@ -201,6 +207,15 @@ function render() {
   AutoPrintInput.checked = autoPrintEnabled();
   const label = AutoPrintInput.closest(".auto-print");
   if (label) label.classList.toggle("on", AutoPrintInput.checked);
+}
+
+/** Keep the heading's awaiting count in step without repainting the page. */
+function updateCountChip() {
+  const chip = document.getElementById("RequestCountChip");
+  if (!chip) return;
+  const pending = Number(state.counts.pending) || 0;
+  chip.textContent = `${pending} ${t("requests.status.pending").toLowerCase()}`;
+  chip.style.display = pending > 0 ? "" : "none";
 }
 
 // The office client's search bar: the query lives in state (so a re-render
@@ -288,8 +303,31 @@ function emptyState(message, kind) {
 }
 
 
+/**
+ * The card blocks.
+ *
+ * A rebuild redraws the cards that are already on the board without replaying
+ * their entrance (see requestCard's `shownIds`), so a change on the server (an
+ * answer, a claim, a status) does not make the whole board blink. A request that
+ * is new to the board still animates in once.
+ *
+ * @returns {HTMLElement}
+ */
 function cardsContainer() {
   const host = el("div", null, { id: "RequestCardsHost" });
+
+  // The cards currently on the board. A rebuild keeps those in place (their
+  // entrance is not replayed - that is what made the board blink on every
+  // answer), while a card that is new gets its entrance animation exactly once.
+  const shownIds = new Set();
+  const currentHost = document.getElementById("RequestCardsHost");
+  if (currentHost && typeof currentHost.querySelectorAll === "function") {
+    for (const node of currentHost.querySelectorAll(
+      ".request-card[data-request-id]"
+    )) {
+      shownIds.add(Number(node.dataset.requestId));
+    }
+  }
 
   if (state.loading) {
     host.appendChild(skeletonCards());
@@ -331,7 +369,7 @@ function cardsContainer() {
   // Answered requests first: they carry what the broker came for.
   if (groups.decided.length > 0) {
     const grid = el("div", null, { class: "request-cards" });
-    for (const request of groups.decided) grid.appendChild(requestCard(request));
+    for (const request of groups.decided) grid.appendChild(requestCard(request, shownIds));
     host.appendChild(grid);
   }
 
@@ -342,7 +380,7 @@ function cardsContainer() {
       el("h3", t("requests.pendingSection"), { class: "request-block-heading" })
     );
     const grid = el("div", null, { class: "request-cards" });
-    for (const request of groups.pending) grid.appendChild(requestCard(request));
+    for (const request of groups.pending) grid.appendChild(requestCard(request, shownIds));
     block.appendChild(grid);
     host.appendChild(block);
   }
@@ -356,7 +394,7 @@ function cardsContainer() {
     );
     block.appendChild(el("p", t("requests.staleHint"), { class: "request-block-hint" }));
     const grid = el("div", null, { class: "request-cards" });
-    for (const request of stale) grid.appendChild(requestCard(request));
+    for (const request of stale) grid.appendChild(requestCard(request, shownIds));
     block.appendChild(grid);
     host.appendChild(block);
   }
@@ -369,14 +407,41 @@ function cardsContainer() {
 // One card - it only opens the request's page
 // ---------------------------------------------------------------------------
 
-function requestCard(request) {
+/**
+ * One card - it only opens the request's page.
+ *
+ * Every card carries its request id, which is how a card is found again after
+ * the board has been rebuilt. `shownIds` are the cards that were already on the
+ * board: they keep their place without replaying the entrance animation, so a
+ * live update does not make the whole board blink. A card that is new to the
+ * board is not in that set and animates in once.
+ *
+ * @param {Object} request
+ * @param {Set<number>} [shownIds]
+ * @returns {HTMLElement}
+ */
+function requestCard(request, shownIds) {
   const status = normalizeRequestStatus(request.status);
   const stale = isStaleRequest(request);
   const card = el("div", null, {
     class: `request-card is-${status}${stale ? " is-stale" : ""}`,
   });
+  card.dataset.requestId = String(request.id);
+  if (shownIds instanceof Set && shownIds.has(Number(request.id))) {
+    // Already on screen: a redraw must not replay its entrance.
+    card.style.animation = "none";
+  }
 
   const open = el("button", null, { class: "request-card-open", type: "button" });
+
+  // An employee is filling in the policy that answers this request right now, so
+  // the broker cannot change or delete it (the server refuses). The card says so
+  // instead of letting a click fail later.
+  const officeWorking = requestClaimedByOffice(request);
+  if (officeWorking) {
+    card.classList.add("is-office-working");
+    open.title = t("requests.officeWorkingHint");
+  }
 
   // The office's answer is the reason the broker opens this page: the card is
   // lifted out of the dimmed "awaiting approval" look and gets its own badge and
@@ -390,7 +455,16 @@ function requestCard(request) {
   }
 
   const top = el("div", null, { class: "request-card-top" });
-  top.appendChild(requestStatusBadges(request));
+  // The status only: the office's words are the note below, and a card that
+  // carries both would repeat itself and take a line more than it has to.
+  top.appendChild(requestStatusBadges(request, { office: false }));
+  // A claimed request is marked where the broker looks first. The card stays in
+  // the awaiting block, but the pill says an employee has picked it up.
+  if (officeWorking) {
+    top.appendChild(
+      el("span", t("requests.officeWorking"), { class: "request-card-claim" })
+    );
+  }
   top.appendChild(el("span", null, { class: "spacer" }));
 
   const time = el("span", null, { class: "request-card-time" });
@@ -473,6 +547,12 @@ function requestDeleteButton(request) {
 // reversible: the dialog asks first, in the app's own colours (appConfirm), and
 // only then is the request removed - from this list AND from the office
 // dashboard, which is told by the server.
+//
+// The board does not take the server's word for it. The card leaves at once (the
+// broker has just confirmed it), but the list is read again straight away and it
+// is the LIST that decides what the broker is told: a server that answered but
+// removed nothing must not leave the card back on the board under a "deleted"
+// toast.
 async function deleteRequest(request, button) {
   const confirmed = await appConfirm(
     fmt(t("requests.deleteConfirm"), { name: requestTitle(request) }),
@@ -489,14 +569,37 @@ async function deleteRequest(request, button) {
     // The card goes now instead of after the round trip below: the broker has
     // just confirmed it.
     removeRequest(request.id);
-    toast(t("requests.deleted"), "success");
     // The counts in the heading come from the server.
     await loadRequests({ silent: true });
+    // The list is the truth, not the answer: a request the server still lists
+    // is still there, and its card has just been drawn again.
+    if (requestIsListed(request.id)) toast(t("requests.deleteFailed"), "error");
+    else toast(t("requests.deleted"), "success");
   } catch (err) {
     console.error("Failed to delete a request:", err);
     if (button) button.disabled = false;
-    toast((err && err.message) || t("requests.deleteFailed"), "error");
+    // The office is filling in the policy that answers it: nothing was removed,
+    // and the card can be deleted as soon as the employee finishes. A plain
+    // refusal ("not_removed") is the same story with no name to it.
+    const busy = err && err.code === "office_busy";
+    const refused = err && err.code === "not_removed";
+    toast(
+      busy
+        ? t("requests.deleteOfficeBusy")
+        : refused
+        ? t("requests.deleteFailed")
+        : (err && err.message) || t("requests.deleteFailed"),
+      "error"
+    );
+    if (busy || refused) await loadRequests({ silent: true });
   }
+}
+
+/** Whether the board still lists this request - as the server last sent it. */
+function requestIsListed(id) {
+  const key = Number(id);
+  if (!Number.isInteger(key)) return false;
+  return state.requests.some((entry) => Number(entry.id) === key);
 }
 
 /** Drop one request from the page (deleted here, or by the broker's other PC). */
@@ -585,17 +688,33 @@ async function flushQueuedRequests() {
 // Live updates
 // ---------------------------------------------------------------------------
 
-// Rebuild only the cards, so a message does not steal the caret from the search
-// field the broker is typing in.
+/**
+ * Rebuild only the cards, so a message does not steal the caret from the search
+ * field the broker is typing in.
+ *
+ * The cards already on the board keep their place (their entrance is not
+ * replayed), so a live update does not blink the grid. A card that is new to the
+ * board still animates in, and the new state of an existing card (an unread ring,
+ * a claim badge, a status) is simply there.
+ */
 function refreshCards() {
   const host = document.getElementById("RequestCardsHost");
-  if (host) host.replaceWith(cardsContainer());
-  else render();
+  if (!host) {
+    render();
+    return;
+  }
+  host.replaceWith(cardsContainer());
 }
 
+/**
+ * A request changed: a new one arrived, the office answered, it was claimed or
+ * decided. The card is rebuilt from the server's payload and shows the new state
+ * in place - the board never replays an entrance animation on a change.
+ */
 function upsertRequest(request) {
   if (!request || !request.id) return;
-  const index = state.requests.findIndex((entry) => entry.id === request.id);
+  const id = Number(request.id);
+  const index = state.requests.findIndex((entry) => Number(entry.id) === id);
   if (index >= 0) state.requests[index] = request;
   else state.requests.unshift(request);
   refreshCards();

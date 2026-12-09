@@ -1775,6 +1775,35 @@ button.link-button:hover {
   justify-content: flex-end;
 }
 
+/* The tab pills of the header (Requests / History / ...). They live here, not in
+   one page's stylesheet: every page of the client draws the same row (see
+   renderer/appShell.js), so the look cannot belong to a single page. */
+.nav-pills {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.nav-btn {
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(109, 141, 255, 0.35);
+  background: rgba(109, 141, 255, 0.12);
+  color: #dbe4ff;
+  font-weight: 600;
+  box-shadow: none;
+}
+.nav-btn:hover {
+  background: rgba(109, 141, 255, 0.22);
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+.nav-btn.active {
+  background: var(--accent);
+  border-color: transparent;
+  color: #fff;
+}
+
 #Content {
   flex: 1 1 auto;
   width: 100%;

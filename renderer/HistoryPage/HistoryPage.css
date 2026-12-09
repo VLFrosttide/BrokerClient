@@ -1,0 +1,183 @@
+/* The History tab: the broker's own policies, filtered the way the office's
+   "Insurances by date" screen filters them.
+   The page reuses the shared shell (app.css: header, #Content, .page-head) and
+   the shared table look (app.css styles `table`, `th`, `td`, `tbody tr:hover`).
+   Only what is new is here. */
+
+/* The filter bar: a wrapping grid of small fields - a filter is a two-second
+   thing, so nothing takes a whole row. */
+.history-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+}
+
+.history-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.history-field > span {
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+.history-field input[type="text"],
+.history-field input[type="date"],
+.history-field select {
+  min-width: 132px;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+.history-field.is-invalid input,
+.history-field.is-invalid select {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 2px rgba(229, 83, 75, 0.18);
+}
+
+/* The annulled filter is a pill, like every other checkbox in the app. */
+.history-filters .checkbox-toggle {
+  align-self: center;
+  margin-top: 16px;
+}
+
+.history-filters .history-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.history-filters .history-actions button {
+  padding: 8px 14px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+
+/* What the account may see: a hidden-prices account gets one quiet line instead
+   of a price column and a total. */
+.history-note {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* The results table. It scrolls on its own so a long day never pushes the
+   filters off the screen. */
+.history-table-wrap {
+  overflow: auto;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--panel);
+  max-height: calc(100vh - 300px);
+}
+.history-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.history-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+}
+.history-table th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+.history-table th.sortable:hover {
+  color: var(--text);
+}
+.history-table td {
+  white-space: nowrap;
+}
+.history-table .is-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* An annulled policy stays in the list - it was sold, then cancelled - and is
+   tinted the way the office tints it, so it is never mistaken for a live one. */
+.history-row-annulled td {
+  background: rgba(229, 83, 75, 0.12);
+  color: #ffb4af;
+}
+.history-status {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  border: 1px solid var(--panel-border);
+}
+.history-status.is-annulled {
+  border-color: rgba(229, 83, 75, 0.6);
+  color: #ffb4af;
+}
+.history-status.is-live {
+  border-color: rgba(63, 185, 80, 0.5);
+  color: #9fe0a7;
+}
+
+/* "N policies · €X" under the table, plus what the search left out. */
+.history-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.history-totals strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Empty, loading and error states - the board's quiet centred box, sized for a
+   table. */
+.history-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 34px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  border: 1px dashed var(--panel-border);
+  border-radius: 10px;
+}
+.history-empty.error {
+  color: #ffb4af;
+  border-color: rgba(229, 83, 75, 0.5);
+}
+.history-skeleton {
+  height: 13px;
+  margin: 10px 14px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--bg-soft) 25%,
+    var(--panel-border) 45%,
+    var(--bg-soft) 65%
+  );
+  background-size: 240% 100%;
+  animation: history-sweep 1.2s ease-in-out infinite;
+}
+@keyframes history-sweep {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -40% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .history-skeleton {
+    animation: none;
+  }
+}

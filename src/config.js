@@ -47,7 +47,9 @@ export const RENDERER_ARGS = [`--api-base=${API_BASE}`, `--ws-url=${WS_URL}`];
 // anywhere else - least of all into a page of the office client.
 export const ALLOWED_PAGES = [
   "renderer/LoginPage/index.html",
+  "renderer/RegisterPage/RegisterPage.html",
   "renderer/RequestsPage/RequestsPage.html",
+  "renderer/HistoryPage/HistoryPage.html",
   "renderer/RequestPage/RequestPage.html",
 ];
 

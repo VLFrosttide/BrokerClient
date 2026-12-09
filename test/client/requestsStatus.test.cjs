@@ -33,6 +33,8 @@ const {
   isStaleRequest,
   canResubmitRequest,
   splitStaleRequests,
+  requestClaimedByOffice,
+  requestIsEditable,
 } = CTX;
 
 let passed = 0;
@@ -248,6 +250,41 @@ check("splitting does not reorder the caller's array", () => {
   ];
   splitStaleRequests(list, { now: NOW });
   eq(list.map((r) => r.id), [1, 2]);
+});
+
+// ---------------------------------------------------------------------------
+// The office's lease: the broker may not change a request an employee is on
+// ---------------------------------------------------------------------------
+
+check("a live lease of the office is recognised", () => {
+  const claimed = { status: "pending", claimedBy: "office", claimExpiresAt: iso(-2) };
+  eq(requestClaimedByOffice(claimed, { now: NOW }), true);
+  eq(requestIsEditable(claimed, { now: NOW }), false, "so it cannot be edited");
+  // A lease means nothing once it has run out: the request is work again.
+  const lapsed = { status: "pending", claimedBy: "office", claimExpiresAt: iso(5) };
+  eq(requestClaimedByOffice(lapsed, { now: NOW }), false);
+  eq(requestIsEditable(lapsed, { now: NOW }), true);
+});
+
+check("only a pending request can be edited", () => {
+  for (const status of ["approved", "rejected", "cancelled"]) {
+    eq(
+      requestIsEditable({ status, claimedBy: null }, { now: NOW }),
+      false,
+      status
+    );
+  }
+  eq(requestIsEditable(null, { now: NOW }), false, "nothing");
+});
+
+check("a payload without a usable lease is nobody's", () => {
+  eq(requestClaimedByOffice({ claimedBy: "office" }, { now: NOW }), false, "no stamp");
+  eq(
+    requestClaimedByOffice({ claimedBy: "office", claimExpiresAt: "not a date" }, { now: NOW }),
+    false,
+    "garbage"
+  );
+  eq(requestClaimedByOffice({ claimedBy: "broker", claimExpiresAt: iso(-2) }, { now: NOW }), false, "another side");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

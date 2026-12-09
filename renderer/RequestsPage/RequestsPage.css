@@ -3,36 +3,10 @@
    app.css, so the whole client changes together. */
 
 /* ---------------------------------------------------------------------------
-   The window frame and the header (#App, #PageHeader, the brand, the header
-   actions) are shared by every broker page, so they live in app.css. What is
-   left here is what only this page has: the nav and the print switch.
+   The window frame and the header (#App, #PageHeader, the brand, the tab pills,
+   the header actions) are shared by every broker page, so they live in app.css.
+   What is left here is what only this page has: the print switch and the cards.
    --------------------------------------------------------------------------- */
-
-.nav-pills {
-  display: flex;
-  gap: 6px;
-  min-width: 0;
-}
-.nav-btn {
-  padding: 7px 15px;
-  border-radius: 999px;
-  border: 1px solid rgba(109, 141, 255, 0.35);
-  background: rgba(109, 141, 255, 0.12);
-  color: #dbe4ff;
-  font-weight: 600;
-  box-shadow: none;
-}
-.nav-btn:hover {
-  background: rgba(109, 141, 255, 0.22);
-  transform: none;
-  filter: none;
-  box-shadow: none;
-}
-.nav-btn.active {
-  background: var(--accent);
-  border-color: transparent;
-  color: #fff;
-}
 
 /* Header switch (.header-actions itself is in app.css, shared by the pages) */
 .auto-print {
@@ -171,8 +145,8 @@
 
 .request-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
 }
 .request-block-heading {
   display: flex;
@@ -206,8 +180,8 @@
   width: 100%;
 }
 .requests-pending .request-card {
-  flex: 0 1 300px;
-  min-width: 250px;
+  flex: 0 1 250px;
+  min-width: 215px;
 }
 
 /* Expired rejections: parked at the very bottom, dimmed, with one explanation
@@ -271,7 +245,10 @@
   border-color: rgba(109, 141, 255, 0.6);
   box-shadow: 0 22px 44px rgba(3, 6, 14, 0.6), 0 0 0 1px rgba(109, 141, 255, 0.18);
 }
-/* Answered cards arrive one after another instead of all at once. */
+/* A card enters the page when it first appears, one after another instead of all
+   at once. A rebuild only redraws the cards that are already on screen; those are
+   stopped on the node itself (see requestCard), so a live update never replays
+   this on the whole board. */
 .request-cards .request-card:nth-child(1) { animation-delay: 0ms; }
 .request-cards .request-card:nth-child(2) { animation-delay: 40ms; }
 .request-cards .request-card:nth-child(3) { animation-delay: 80ms; }
@@ -281,11 +258,14 @@
 .request-cards .request-card:nth-child(n + 7) { animation-delay: 240ms; }
 
 /* The whole upper part of the card is one button. It must not inherit the
-   filled look of a normal button. */
+   filled look of a normal button. The paddings are deliberately tight: the board
+   is a list of work, and a card only has to carry the status, the title, the
+   few facts the broker sent and the office's newest words - every extra line is
+   one card less on the screen. */
 .request-card-open {
   display: block;
   width: 100%;
-  padding: 15px 17px 14px 19px;
+  padding: 10px 12px 10px 14px;
   background: transparent;
   border: none;
   border-radius: inherit;
@@ -344,22 +324,22 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
+  gap: 6px;
+  margin-bottom: 6px;
   /* Room for the X in the corner, so the time never sits under it. */
-  padding-right: 24px;
+  padding-right: 22px;
 }
 .request-card-title {
   display: block;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 650;
   letter-spacing: -0.1px;
   line-height: 1.3;
 }
 .request-card-subject {
   display: block;
-  margin-top: 3px;
-  font-size: 12px;
+  margin-top: 2px;
+  font-size: 11.5px;
   color: var(--muted);
 }
 /* The office's answer on the card. It is deliberately loud - the broker opened
@@ -367,16 +347,16 @@
 .request-card-note {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  margin-top: 12px;
-  padding: 9px 12px 10px;
-  border-radius: 10px;
+  gap: 3px;
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: 9px;
   background: rgba(109, 141, 255, 0.16);
   border: 1px solid rgba(109, 141, 255, 0.5);
   border-left: 3px solid var(--accent);
   color: #dbe3fb;
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: 11.5px;
+  line-height: 1.4;
 }
 .request-card-note-label {
   display: inline-flex;
@@ -405,6 +385,27 @@
 .request-card-note-text {
   color: #dbe3fb;
 }
+/* Why the card cannot be changed right now: an employee is writing the policy
+   that answers it. Quiet, so it never competes with the office's words. */
+.request-card-claim {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(240, 180, 41, 0.14);
+  border: 1px solid rgba(240, 180, 41, 0.45);
+  color: #ffd27d;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* A card the office is working on reports a state; it is not an invitation. */
+.request-card.is-office-working {
+  border-left-style: dashed;
+}
+.request-card.is-office-working:hover {
+  transform: none;
+}
 /* A message the broker has not opened yet: brighter still, so it stands apart
    from older answers. */
 .request-card-note.is-unread {
@@ -416,12 +417,6 @@
    request itself is still awaiting approval. */
 .request-card.has-office-message {
   border-color: rgba(109, 141, 255, 0.5);
-}
-/* Not read yet: the whole card is outlined, so it is found before its text is
-   read at all. */
-.request-card.has-unread-office-message {
-  border-color: rgba(109, 141, 255, 0.8);
-  box-shadow: 0 0 0 1px rgba(109, 141, 255, 0.45), var(--shadow-1);
 }
 .request-card-time {
   display: flex;
@@ -479,6 +474,22 @@
   opacity: 1;
 }
 
+/* An UNREAD answer changes the card itself, not only its note: a blue-tinted
+   background, the accent edge and a ring around it, so the card that is waiting
+   to be read is found before its text is. Deliberately placed after the status
+   rules: an approved request whose answer is still unread must keep the unread
+   look - the status is carried by the badge and the edge colour. */
+.request-card.has-unread-office-message {
+  background: linear-gradient(105deg, rgba(109, 141, 255, 0.18), #141d2f 62%);
+  border-color: rgba(109, 141, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(109, 141, 255, 0.5), 0 18px 36px rgba(3, 6, 14, 0.5);
+}
+.request-card.has-unread-office-message::before {
+  width: 4px;
+  background: var(--accent);
+  opacity: 1;
+}
+
 
 
 /* ---------------------------------------------------------------------------
@@ -488,18 +499,18 @@
 .request-facts {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin: 12px 0 0;
+  gap: 4px;
+  margin: 8px 0 0;
 }
 .request-fact {
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  padding: 4px 9px;
+  gap: 5px;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(8, 12, 22, 0.55);
   border: 1px solid rgba(60, 78, 116, 0.5);
-  font-size: 11.5px;
+  font-size: 10.5px;
   max-width: 100%;
 }
 .request-fact dt {
@@ -652,6 +663,8 @@
     transform: translateX(-3px);
   }
 }
+/* An answer changes the card's state, never its motion: the unread ring and the
+   office's note say what arrived, and the board redraws the card in place. */
 
 @media (prefers-reduced-motion: reduce) {
   .request-card,

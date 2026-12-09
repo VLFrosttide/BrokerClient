@@ -60,6 +60,48 @@ function requestOfficeBadgeKey(request) {
 }
 
 /**
+ * Whether the OFFICE is working on the request right now.
+ *
+ * A pending request is leased to whoever is changing it (see the server's
+ * db/brokerRequests.js): the office takes the lease when an employee opens the
+ * request in the add-insurance form. Until that lease runs out the broker cannot
+ * correct, withdraw or delete it - the employee's policy is being written from
+ * exactly these details.
+ *
+ * @param {Object} request  A request as the server returns it.
+ * @param {{now?: number}} [options]
+ * @returns {boolean}
+ */
+function requestClaimedByOffice(request, options) {
+  const opts = options || {};
+  const side = String((request && request.claimedBy) || "")
+    .trim()
+    .toLowerCase();
+  if (side !== "office") return false;
+  const expiry = requestTimeOf(request && request.claimExpiresAt);
+  // No usable lease stamp: nobody. Blocking a request for ever over a broken
+  // payload would be worse than an occasional refusal from the server.
+  if (!expiry) return false;
+  const now = Number.isFinite(opts.now) ? opts.now : Date.now();
+  return expiry > now;
+}
+
+/**
+ * Whether the broker may open this request in the form and change it: it is
+ * still awaiting approval and no employee has started on it.
+ *
+ * @param {Object} request
+ * @param {{now?: number}} [options]
+ * @returns {boolean}
+ */
+function requestIsEditable(request, options) {
+  if (!request) return false;
+  if (normalizeRequestStatus(request.status) !== "pending") return false;
+  return !requestClaimedByOffice(request, options);
+}
+
+
+/**
  * Order one section:
  *   awaiting - the request that has waited longest comes first;
  *   decided  - the newest answer first.

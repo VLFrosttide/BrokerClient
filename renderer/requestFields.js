@@ -27,11 +27,12 @@
 //
 //        <the broker's own words, when there are any>
 //
-//      Writing to the office is done in the request's conversation, not on the
-//      form, so a new request has no words of its own; a correction carries the
-//      words the request was sent with, so nothing is lost by sending it again.
-//      The office renders the block as translated rows (parseBrokerInfo) and
-//      those words on its own, so nothing is read twice.
+//      The words come from the form's optional message box (REQUEST_MESSAGE_FIELD)
+//      and are written under the block, so the office reads them as the request's
+//      opening message. A correction carries them back into the box, so nothing is
+//      lost by sending the request again. The office renders the block as
+//      translated rows (parseBrokerInfo) and those words on their own, so nothing
+//      is read twice.
 
 // The required values are the ones an employee cannot safely invent: the policy
 // numbers and dates come from the blanc. Everything else only helps.
@@ -109,13 +110,82 @@ const REQUEST_POLICY_FIELDS = [
   },
 ];
 
-const REQUEST_FIELDS = REQUEST_INFO_FIELDS.concat(REQUEST_POLICY_FIELDS);
+// The broker's own words to the office, typed under the facts. Optional: plenty
+// of requests say everything their fields say, and a box that had to be filled
+// would only make the broker write something the office does not need. It is the
+// one multi-line field, and its line breaks are kept in the body.
+const REQUEST_MESSAGE_FIELD = {
+  key: "message",
+  labelKey: "requests.fields.message",
+  placeholderKey: "requests.form.messagePlaceholder",
+  type: "textarea",
+  rows: 4,
+  maxLength: 2000,
+  autocomplete: "off",
+};
+
+const REQUEST_FIELDS = REQUEST_INFO_FIELDS.concat(
+  REQUEST_POLICY_FIELDS,
+  [REQUEST_MESSAGE_FIELD]
+);
 
 // A request without at least one attached file cannot be acted on: the office
 // needs the document it is asked to issue.
 const MIN_REQUEST_FILES = 1;
 const MAX_REQUEST_FILES = 5;
 const MAX_REQUEST_FILE_BYTES = 10 * 1024 * 1024;
+
+// The files a request may carry: what the office can actually use - the scanned
+// document or a photo of it. The picker offers only these, and the form refuses
+// anything else, INCLUDING a file dragged onto the drop area (a picker filter is
+// a hint, not a rule: a drop never sees it).
+const REQUEST_FILE_ACCEPT = ".pdf,image/*";
+const REQUEST_IMAGE_FILE_EXTENSIONS = [
+  "png",
+  "jpg",
+  "jpeg",
+  "gif",
+  "webp",
+  "bmp",
+  "heic",
+  "heif",
+  "tif",
+  "tiff",
+];
+
+/** The lower-case extension of a file name, or "". */
+function requestFileExtension(filename) {
+  const name = String(filename === undefined || filename === null ? "" : filename)
+    .trim()
+    .toLowerCase();
+  const dot = name.lastIndexOf(".");
+  if (dot < 0 || dot === name.length - 1) return "";
+  return name.slice(dot + 1);
+}
+
+/**
+ * Whether a file may be attached to a request: a PDF or a picture.
+ *
+ * Both shapes are accepted - a picker's `File` (`name`, `type`) and a request's
+ * stored document (`filename`, `mimeType`) - because the same rule checks what
+ * is being added and what a request already carries.
+ *
+ * @param {{name?: string, type?: string, filename?: string, mimeType?: string}} file
+ * @returns {boolean}
+ */
+function isAcceptedRequestFile(file) {
+  if (!file || typeof file !== "object") return false;
+  const mime = String(file.mimeType || file.type || "")
+    .trim()
+    .toLowerCase();
+  if (mime === "application/pdf") return true;
+  if (mime.startsWith("image/")) return true;
+  // Browsers report application/octet-stream for some uploads, so the name is
+  // the fallback the rule has to trust.
+  const extension = requestFileExtension(file.filename || file.name);
+  if (extension === "pdf") return true;
+  return REQUEST_IMAGE_FILE_EXTENSIONS.indexOf(extension) !== -1;
+}
 
 // Fixed on purpose: the office client matches these exact words.
 const REQUEST_INFO_MARKER = "[Broker info]";
@@ -205,6 +275,18 @@ function buildRequestBody(values, message) {
     .replace(/\r\n?/g, "\n")
     .trim();
   return [block, text].filter(Boolean).join("\n\n");
+}
+
+/**
+ * The broker's own words, with their line breaks kept.
+ *
+ * requestFieldValue() flattens every value to one line, which is right for a name
+ * or a number and wrong for a message: a broker writing two paragraphs means
+ * them. buildRequestBody() normalises the line endings itself.
+ */
+function requestMessageValue(values) {
+  if (!values || values.message === undefined || values.message === null) return "";
+  return String(values.message).replace(/\r\n?/g, "\n").trim();
 }
 
 function requestInfoLabelMap() {
@@ -331,12 +413,13 @@ function buildRequestPayload(values, documents) {
   const subject = buildRequestSubject(values);
   const payload = {
     subject,
-    // The broker's own words travel with the conversation now, so the body is
-    // often just the info block. When it would be empty - no client/vehicle
-    // facts, no earlier message carried over by a correction - the subject is
-    // sent instead, so the office never receives a request with nothing in it.
+    // The broker's own words travel in the body, under the info block, so the
+    // office reads them as the request's opening message. When the body would be
+    // empty - no client/vehicle facts and nothing typed in the message box - the
+    // subject is sent instead, so the office never receives a request with
+    // nothing in it.
     body:
-      buildRequestBody(values, requestFieldValue(values, "message")) || subject,
+      buildRequestBody(values, requestMessageValue(values)) || subject,
     carNumber: requestFieldValue(values, "carNumber"),
     blancNumber: Number(requestFieldValue(values, "blancNumber")),
     duration: requestFieldValue(values, "duration"),
