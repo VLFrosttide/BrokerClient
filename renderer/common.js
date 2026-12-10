@@ -1228,14 +1228,40 @@ function isLoggedIn() {
 function clearSession() {
   // The price-visibility cache is per ACCOUNT (see renderer/appShell.js): another
   // login must not inherit whether the Bills tab existed for this one.
+  let username = "";
   try {
-    localStorage.removeItem(`hidePrices:${localStorage.getItem("username") || ""}`);
+    username = localStorage.getItem("username") || "";
   } catch {
-    // storage blocked: the entry simply stays, and the next page re-learns it
+    // storage blocked: there is no account to name the entry after
   }
-  ["token", "username", "role", "brokerId"].forEach((key) =>
-    localStorage.removeItem(key)
-  );
+  // Everything the login itself owns, plus what the account left behind on THIS
+  // computer. None of it is a record (every row is read from the server with the
+  // session's broker), but on a shared PC the next login would otherwise open the
+  // History tab pre-filtered with the previous broker's account name and numbers,
+  // and the Requests tab with their already-printed cards: HISTORY_STORAGE_KEY
+  // (HistoryPage), PRINTED_KEY (requestPrint) and NOTIFICATION_BADGE_KEY
+  // (appShell). Preferences that are not about a broker (lang,
+  // autoPrintApproved, the one-shot loginNotice) are kept.
+  //
+  // Each key is removed on its own: a storage that refuses (full, or blocked by
+  // the OS) must never make logging out throw.
+  const keys = [
+    "token",
+    "username",
+    "role",
+    "brokerId",
+    `hidePrices:${username}`,
+    "historySearch",
+    "printedDocuments",
+    "notificationsUnread",
+  ];
+  for (const key of keys) {
+    try {
+      localStorage.removeItem(key);
+    } catch {
+      // storage blocked: the entry stays, and the pages re-read the server
+    }
+  }
 }
 
 // Anything that ends the session drops the broker on the login form with a

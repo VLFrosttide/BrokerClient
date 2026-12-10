@@ -566,6 +566,13 @@ async function doLogin() {
       await saveRememberedLogin(UserName.value, Pass.value);
     }
 
+    // This window may be the second broker to use this computer (the previous
+    // one's app was closed without logging out, so nothing called clearSession):
+    // drop that login's leftovers - its saved History search, its already-printed
+    // cards, its unread badge, its price-visibility cache - BEFORE the new
+    // session is written, so nothing of the previous broker is inherited.
+    clearSession();
+
     localStorage.setItem("token", data.token || "");
     localStorage.setItem("username", data.username || "");
     localStorage.setItem("role", role);
