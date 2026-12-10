@@ -144,6 +144,70 @@ async function markAllSeen() {
 }
 
 // ---------------------------------------------------------------------------
+// Deleting a card
+// ---------------------------------------------------------------------------
+
+/**
+ * Remove one card from this account's list.
+ *
+ * Deleting is the broker's own decision about their own inbox, and it cannot be
+ * undone: the dialog asks first, in the app's own colours (appConfirm), and only
+ * then is the notification removed - for THIS account only
+ * (DELETE /client/notifications/:id), so a colleague at the same broker still
+ * sees it and the office keeps its record of who received it.
+ *
+ * The card leaves the list at once (the broker has just confirmed it), and then
+ * the list is read again: the LIST decides what the broker is told, so a server
+ * that answered but removed nothing cannot leave the page claiming the card is
+ * gone.
+ */
+async function deleteNotification(notification, button) {
+  if (!notification || !notification.id) return;
+  const name = notification.title || t("notifications.noTitle");
+  const confirmed = await appConfirm(
+    fmt(t("notifications.deleteConfirm"), { name }),
+    {
+      title: t("notifications.deleteTitle"),
+      confirmLabel: t("notifications.delete"),
+      danger: true,
+    }
+  );
+  if (!confirmed) return;
+  if (button) button.disabled = true;
+  const wasUnread = !notification.seenAt;
+  try {
+    await api(`/client/notifications/${notification.id}`, { method: "DELETE" });
+    state.notifications = state.notifications.filter(
+      (entry) => Number(entry.id) !== Number(notification.id)
+    );
+    // A deleted card is not waiting to be read any more, so the pill and the
+    // heading's chip must not keep counting it.
+    if (wasUnread) state.unreadCount = Math.max(0, state.unreadCount - 1);
+    render();
+    await loadNotifications({ silent: true });
+    if (notificationIsListed(notification.id)) {
+      // The server still lists it: paint it back instead of pretending.
+      render();
+      toast(t("notifications.deleteFailed"), "error");
+      return;
+    }
+    toast(t("notifications.deleted"), "success");
+  } catch (err) {
+    console.error("Failed to delete the notification:", err);
+    if (button) button.disabled = false;
+    toast((err && err.message) || t("notifications.deleteFailed"), "error");
+    await loadNotifications();
+  }
+}
+
+/** Whether the list still carries this card - as the server last sent it. */
+function notificationIsListed(id) {
+  const key = Number(id);
+  if (!Number.isInteger(key)) return false;
+  return state.notifications.some((entry) => Number(entry.id) === key);
+}
+
+// ---------------------------------------------------------------------------
 // Rendering
 // ---------------------------------------------------------------------------
 
@@ -321,6 +385,23 @@ function cardNode(notification, index) {
       el("span", t("notifications.read"), { class: "notification-read-chip" })
     );
   }
+  // The X takes the card out of this account's list. It sits inside the foot, so
+  // it never overlaps the read button, and it stops the click: deleting a card
+  // must not also mark it read on the way out.
+  const remove = el("button", "✕", {
+    class: "ghost small notification-delete",
+    type: "button",
+    title: t("notifications.delete"),
+    "aria-label": `${t("notifications.delete")}: ${
+      notification.title || t("notifications.noTitle")
+    }`,
+  });
+  remove.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void deleteNotification(notification, remove);
+  });
+  foot.appendChild(remove);
   card.appendChild(foot);
 
   return card;

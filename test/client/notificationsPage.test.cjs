@@ -211,6 +211,68 @@ check("the page cannot outlive the session", () => {
 });
 
 // ---------------------------------------------------------------------------
+// Deleting a card
+// ---------------------------------------------------------------------------
+
+check("the broker can delete a card of their own list", () => {
+  const remove = functionBody(PAGE_JS, "deleteNotification");
+  ok(
+    remove.includes(
+      "api(`/client/notifications/${notification.id}`, { method: \"DELETE\" })"
+    ),
+    "DELETE /client/notifications/:id"
+  );
+  ok(!/username/.test(remove), "the account comes from the session, never from the page");
+  ok(/appConfirm\(/.test(remove), "it deletes without asking first");
+  ok(/notifications\.deleteConfirm/.test(remove), "the question does not name the card");
+});
+
+check("the card goes before the server answers, and comes back if it refuses", () => {
+  const remove = functionBody(PAGE_JS, "deleteNotification");
+  ok(
+    remove.indexOf("state.notifications = state.notifications.filter") <
+      remove.indexOf("loadNotifications"),
+    "the card must leave the list before the round trip"
+  );
+  ok(
+    /unreadCount = Math\.max\(0, state\.unreadCount - 1\)/.test(remove),
+    "the unread count does not follow a deleted unread card"
+  );
+  ok(/notificationIsListed/.test(remove), "the LIST must decide what the broker is told");
+  ok(
+    /catch[\s\S]*loadNotifications\(\)/.test(remove),
+    "a refused delete does not re-read the list"
+  );
+});
+
+check("only a card of this account can be deleted", () => {
+  // The page never names an account: the server scopes the delete by the
+  // session, exactly like the list and the "seen" call.
+  const source = PAGE_JS.slice(
+    PAGE_JS.indexOf("async function deleteNotification("),
+    PAGE_JS.indexOf("function notificationIsListed(")
+  );
+  ok(!/getUsername|brokerId|\busername\b/.test(source), "the page names an account");
+});
+
+check("every card carries the X, and it never reads the card on its way out", () => {
+  const card = functionBody(PAGE_JS, "cardNode");
+  ok(/class: "ghost small notification-delete"/.test(card), "the card has no X");
+  ok(/deleteNotification\(notification, remove\)/.test(card), "the X does nothing");
+  ok(
+    /event\.stopPropagation\(\);\s*\n\s*void deleteNotification/.test(card),
+    "the X must not also mark the card as read"
+  );
+  ok(card.includes('t("notifications.delete")'), "the X is not labelled");
+});
+
+check("the X is styled as the destructive action it is", () => {
+  const body = ruleBody(PAGE_CSS, ".notification-delete");
+  ok(/color:/.test(body), "it has no colour of its own");
+  ok(/\.notification-delete:hover/.test(PAGE_CSS), "it gives no hint on hover");
+});
+
+// ---------------------------------------------------------------------------
 // Look
 // ---------------------------------------------------------------------------
 

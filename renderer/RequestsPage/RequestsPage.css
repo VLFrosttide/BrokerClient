@@ -137,6 +137,71 @@
   margin-bottom: 18px;
 }
 
+/* The filter row above the cards: the search of the card text and the author of
+   the request, side by side, wrapping on a narrow window. */
+.requests-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+}
+.requests-filters .email-search {
+  margin-bottom: 0;
+}
+
+/* Which ACCOUNT of the broker created the cards. It is a filter, not a form
+   field: a caption, the field and a ✕ that drops the filter (show everybody's
+   cards). It is autofilled with the signed-in account - see RequestsPage.js. */
+.request-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.request-author-label {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.request-author-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.request-author-input {
+  width: 190px;
+  height: 42px;
+  padding: 0 32px 0 12px;
+  border-radius: 13px;
+  background: rgba(8, 12, 22, 0.62);
+}
+.request-author-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  box-shadow: none;
+  cursor: pointer;
+}
+.request-author-clear:hover {
+  background: rgba(109, 141, 255, 0.16);
+  color: var(--text);
+  transform: translateY(-50%);
+  filter: none;
+  box-shadow: none;
+}
+
 /* ---------------------------------------------------------------------------
    The two blocks
    Answered requests first (they are what the broker came for), the awaiting
@@ -432,6 +497,11 @@
   content: "·";
   margin-right: 6px;
   opacity: 0.6;
+}
+/* The account that sent the card, when it is not this one (see requestCard):
+   quiet, but distinguishable from the employee who handled it. */
+.request-card-time .request-card-author {
+  color: rgba(219, 228, 255, 0.82);
 }
 
 /* Approved: the documents are what matters, so the edge turns green. */

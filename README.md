@@ -197,6 +197,19 @@ add‑insurance form; "New request" opens the same page, empty.
 
 * The search bar behaves like the office client's email‑card search: every word
   must occur somewhere in the card, in any order; blank shows everything.
+* **The "Created by" field** beside the search filters the board by the account
+  that SENT the request (`createdBy`, which the server takes from the session of
+  the broker who sent it - the client can never name it). A broker's requests
+  belong to the broker, so the list carries the cards of every login of that
+  broker; this is how an owner or a colleague finds their own. It is autofilled
+  with the signed-in account, the ✕ beside it drops the filter to show the whole
+  broker's board, and it suggests the creators the list already carries while a
+  name is typed. A card that was created by another account says so next to its
+  time ("by ivan.p"); the cards of a single-account broker look exactly as they
+  did. A request with no recorded creator is never hidden by the filter - it
+  cannot be attributed to anybody, so dropping it would lose it. The rules are
+  `requestAuthor` / `requestMatchesAuthor` in `renderer/requestsSearch.js`
+  (pure, tested).
 * A card carries the status, the title, the facts the broker sent and the
   office's newest words — deliberately nothing else: the *new message from the
   office* pill is on the request's own page, not on the card, and the card's
@@ -256,6 +269,13 @@ the office has under "Insurances by date", with the broker already filled in:
   number, blanc number, car number, kind, payment type and "annulled only". Text
   matches are partial, so a fragment of a number is enough. The last search is
   remembered (`localStorage`), so coming back to the tab does not start over.
+* **The three date fields are the employee client's own** dd/mm/yyyy field with
+  its calendar (`renderer/dateField.js`, the one the new-request form uses) -
+  never a native date input, which Chromium paints in the operating system's
+  order (MM/DD/YYYY on a machine set up that way, while a broker reads the day
+  first on every other screen). Picking a day in the calendar starts the search
+  by itself; typing a day and pressing Enter does the same, and a day that is not
+  a real date puts the last good value back.
 * **The table** is sorted by clicking a column header (date, policy, blanc, car,
   kind, price, payment, status); an annulled policy stays in the list, tinted, so
   it is never mistaken for a live one. Under it: how many policies the search
@@ -285,7 +305,8 @@ must not be abandoned by a stray click on a tab).
 `renderer/NotificationsPage/` shows what the **office** sent to this account: a
 title, the message, when it arrived and whether it is important. It is the
 broker's side of the office's `Notifications` tab (`/office/notifications` on the
-server) and it is read-only - there is nothing to answer.
+server): there is nothing to answer, but a card the broker does not want to keep
+can be deleted.
 
 * **The list is the server's.** `GET /client/notifications` returns the
   notifications delivered to the signed-in ACCOUNT (never to a colleague at the
@@ -299,6 +320,16 @@ server) and it is read-only - there is nothing to answer.
   card is painted as read first and the request follows, so the click always
   feels immediate; a failure puts it back to unread. *Mark all as read* does the
   same for every unread card.
+* **The ✕ on a card deletes it** (`DELETE /client/notifications/:id`), after a
+  confirmation in the app's own colours. The delete is the ACCOUNT's: the server
+  stamps only this account's delivery row (`broker_notification_deliveries
+  .HiddenAt`), so a colleague at the same broker still sees the announcement and
+  the office keeps its record of who received it and what was mailed. A card the
+  broker deleted never comes back - not on the next refresh, not after a
+  restart - and it stops counting towards the unread badge. Like the read state,
+  the card leaves the list first and the list is read again afterwards: a server
+  that refused puts the card back and the broker is told, instead of the page
+  pretending it is gone.
 * **The pill carries the count**: `renderBrokerNav(host, key, { notifications })`
   draws the unread badge, and `appShell.js` remembers the last count in
   `localStorage` so the badge is also there on the other tabs of the window (the

@@ -35,6 +35,11 @@ const state = {
   requests: [],
   counts: { pending: 0, approved: 0, rejected: 0, cancelled: 0, total: 0 },
   query: "",
+  // Which ACCOUNT of the broker created the cards to show. Autofilled with the
+  // signed-in account, so the board opens on the broker's own requests; the ✕
+  // beside it shows everybody's (a broker may have several logins, and the
+  // server lists the requests of all of them).
+  author: getUsername() || "",
   loading: true,
   error: "",
 };
@@ -198,7 +203,7 @@ function render() {
   toolbar.appendChild(newButton);
 
   const layout = el("div", null, { class: "requests-layout" });
-  layout.appendChild(searchBar());
+  layout.appendChild(filtersRow());
   layout.appendChild(cardsContainer());
 
   Content.replaceChildren(toolbar, layout);
@@ -272,6 +277,96 @@ function searchBar() {
   field.appendChild(icon);
   wrapper.appendChild(field);
   return wrapper;
+}
+
+// The two filters above the cards: the search of the card text and the author of
+// the request. They share one row, so the board starts with what narrows it.
+function filtersRow() {
+  const row = el("div", null, { class: "requests-filters" });
+  row.appendChild(searchBar());
+  row.appendChild(authorBar());
+  return row;
+}
+
+/**
+ * The author filter: which ACCOUNT of the broker created the cards to show.
+ *
+ * A broker's requests belong to the BROKER, not to one login - the server lists
+ * the cards of every account of that broker - so the board can show a
+ * colleague's work as well. The field is autofilled with the signed-in account
+ * (the broker's own requests) and the ✕ beside it drops the filter, so the whole
+ * broker's board is one click away. It also suggests the creators the list
+ * already carries, so a name never has to be typed from memory.
+ */
+function authorBar() {
+  const wrapper = el("div", null, { class: "request-author" });
+  const label = el("label", t("requests.author"), {
+    class: "request-author-label",
+    for: "RequestAuthorInput",
+  });
+  const field = el("div", null, { class: "request-author-field" });
+
+  const input = el("input", null, {
+    type: "text",
+    id: "RequestAuthorInput",
+    class: "request-author-input",
+    list: "RequestAuthorOptions",
+    placeholder: t("requests.authorPlaceholder"),
+    "aria-label": t("requests.author"),
+    autocomplete: "off",
+    spellcheck: "false",
+    maxlength: "45",
+  });
+  input.value = state.author;
+
+  // The creators the board already knows: clicking one fills the field in.
+  const suggestions = el("datalist", null, { id: "RequestAuthorOptions" });
+  for (const name of requestAuthors(state.requests)) {
+    suggestions.appendChild(el("option", null, { value: name }));
+  }
+
+  const clearButton = el("button", "✕", {
+    class: "request-author-clear",
+    type: "button",
+    title: t("requests.authorClear"),
+    "aria-label": t("requests.authorClear"),
+  });
+  clearButton.style.display = state.author ? "" : "none";
+
+  input.addEventListener("input", () => applyAuthorFilter(input.value));
+  input.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || !state.author) return;
+    event.preventDefault();
+    applyAuthorFilter("");
+  });
+  clearButton.addEventListener("click", () => {
+    applyAuthorFilter("");
+    input.focus();
+  });
+
+  field.appendChild(input);
+  field.appendChild(clearButton);
+  wrapper.appendChild(label);
+  wrapper.appendChild(field);
+  wrapper.appendChild(suggestions);
+  return wrapper;
+}
+
+/**
+ * Apply the author filter. Only the cards are rebuilt (the same way the search
+ * works), so both filter fields keep their text and the caret stays where it is.
+ *
+ * @param {string} value
+ */
+function applyAuthorFilter(value) {
+  state.author = value;
+  const input = document.getElementById("RequestAuthorInput");
+  if (input) input.value = value;
+  const clearButton = document.querySelector(".request-author-clear");
+  if (clearButton) clearButton.style.display = value ? "" : "none";
+  const host = document.getElementById("RequestCardsHost");
+  if (host) host.replaceWith(cardsContainer());
+  else render();
 }
 
 function skeletonCards() {
@@ -353,6 +448,29 @@ function cardsContainer() {
     );
     return host;
   }
+
+  // The author filter is a filter of its own: it narrows what the search found
+  // to the cards the chosen account created. A card with no recorded creator is
+  // kept - it cannot be attributed to anybody, so hiding it would lose it.
+  const filteringAuthor = requestsSearchTokens(state.author).length > 0;
+  const shown = filteringAuthor
+    ? matches.filter((request) => requestMatchesAuthor(request, state.author))
+    : matches;
+
+  if (filteringAuthor && shown.length === 0 && matches.length > 0) {
+    const box = emptyState(
+      fmt(t("requests.authorNoResults"), { name: state.author.trim() }),
+      "search"
+    );
+    const showAll = el("button", t("requests.authorShowAll"), {
+      class: "secondary small",
+      type: "button",
+    });
+    showAll.addEventListener("click", () => applyAuthorFilter(""));
+    box.appendChild(showAll);
+    host.appendChild(box);
+    return host;
+  }
   if (state.requests.length === 0) {
     host.appendChild(emptyState(t("requests.empty"), "empty"));
     return host;
@@ -363,7 +481,7 @@ function cardsContainer() {
   // for its own block at the bottom - still visible, because a card that just
   // disappears would make the broker think the request was lost.
   const now = Date.now();
-  const { live, stale } = splitStaleRequests(matches, { now });
+  const { live, stale } = splitStaleRequests(shown, { now });
   const groups = groupRequestCards(live);
 
   // Answered requests first: they carry what the broker came for.
@@ -470,6 +588,17 @@ function requestCard(request, shownIds) {
   const time = el("span", null, { class: "request-card-time" });
   time.appendChild(el("span", formatDateTime(request.createdAt || request.updatedAt)));
   if (request.handledByName) time.appendChild(el("span", request.handledByName));
+  // Who of the broker's accounts sent it - only when it is not this one, so the
+  // card of a single-account broker never repeats the broker to itself. It is
+  // the same name the author filter above the board works with.
+  const creator = requestAuthorName(request);
+  if (creator && creator.toLowerCase() !== String(username || "").toLowerCase()) {
+    time.appendChild(
+      el("span", fmt(t("requests.byAuthor"), { name: creator }), {
+        class: "request-card-author",
+      })
+    );
+  }
   top.appendChild(time);
   open.appendChild(top);
 

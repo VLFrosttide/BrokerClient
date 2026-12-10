@@ -36,6 +36,20 @@
   padding: 7px 9px;
   font-size: 13px;
 }
+/* The date filters are the app's own dd/mm/yyyy field (renderer/dateField.js):
+   the text part is sized like the other filters, and the calendar button sits
+   beside it instead of stretching the row. */
+.history-field .date-field > input.date-field-text {
+  min-width: 104px;
+  padding: 7px 9px;
+  font-size: 13px;
+}
+.history-field .date-field > button.date-field-toggle,
+.history-field .date-field > button.date-field-clear {
+  width: 28px;
+  height: 33px;
+  border-radius: 9px;
+}
 .history-field.is-invalid input,
 .history-field.is-invalid select {
   border-color: var(--danger);

@@ -200,8 +200,17 @@ function filterBar() {
     return addField(key, labelKey, input);
   };
 
+  // The employee client's own dd/mm/yyyy field with its calendar
+  // (renderer/dateField.js) - never a native date input, which Chromium paints in
+  // the operating system's order (MM/DD/YYYY on this machine). `.value` is the
+  // ISO day the query needs, and the field fires "change" on its hidden value
+  // holder when a day is typed or picked, so the search runs by itself.
   const dateInput = (key, labelKey) => {
-    const input = el("input", null, { type: "date", value: state.filters[key] || "" });
+    const input = createDateField({
+      mode: "date",
+      value: state.filters[key] || "",
+      id: `History-${key}`,
+    });
     input.addEventListener("change", () => {
       state.filters[key] = input.value;
       rememberSearch();
@@ -308,6 +317,16 @@ function render() {
   toolbar.appendChild(el("div", null, { class: "spacer" }));
 
   const refresh = el("button", t("refresh"), { type: "button", class: "secondary" });
+  refresh.addEventListener("click", () => void loadHistory());
+  toolbar.appendChild(refresh);
+
+  const note = el("p", null, { class: "history-note", id: "HistoryNote" });
+  const results = el("div", null, { id: "HistoryResults" });
+
+  Content.replaceChildren(toolbar, note, filterBar(), results);
+  applyNote();
+  refreshResults();
+}
 
 // ---------------------------------------------------------------------------
 // The results
@@ -434,17 +453,6 @@ function historyTable() {
   table.appendChild(body);
   wrapper.appendChild(table);
   return wrapper;
-}
-
-  refresh.addEventListener("click", () => void loadHistory());
-  toolbar.appendChild(refresh);
-
-  const note = el("p", null, { class: "history-note", id: "HistoryNote" });
-  const results = el("div", null, { id: "HistoryResults" });
-
-  Content.replaceChildren(toolbar, note, filterBar(), results);
-  applyNote();
-  refreshResults();
 }
 
 /** The line under the heading: whose history this is, and what is hidden. */

@@ -142,6 +142,12 @@ const I18N = {
     "notifications.allRead": "You have read everything.",
     "notifications.newOne": "New notification from the office",
     "notifications.noTitle": "(no title)",
+    "notifications.delete": "Delete",
+    "notifications.deleteTitle": "Delete the notification",
+    "notifications.deleteConfirm":
+      "Delete “{name}”? It leaves your list and cannot be brought back.",
+    "notifications.deleted": "Notification deleted.",
+    "notifications.deleteFailed": "The notification could not be deleted.",
 
     // The History tab (renderer/HistoryPage).
     "history.title": "History",
@@ -193,6 +199,12 @@ const I18N = {
     "requests.searchPlaceholder": "Search requests…",
     "requests.searchClear": "Clear the search",
     "requests.searchNoResults": "Nothing matches “{q}”.",
+    "requests.author": "Created by",
+    "requests.authorPlaceholder": "Account that sent it…",
+    "requests.authorClear": "Show the requests of every account",
+    "requests.authorNoResults": "No requests were created by “{name}”.",
+    "requests.authorShowAll": "Show everyone's",
+    "requests.byAuthor": "by {name}",
     "requests.empty": "You have not sent any requests yet.",
     "requests.pendingSection": "Awaiting approval",
     "requests.decidedSection": "Answered",
@@ -460,6 +472,12 @@ const I18N = {
     "notifications.allRead": "Всичко е прочетено.",
     "notifications.newOne": "Ново известие от офиса",
     "notifications.noTitle": "(без заглавие)",
+    "notifications.delete": "Изтрий",
+    "notifications.deleteTitle": "Изтриване на известие",
+    "notifications.deleteConfirm":
+      "Да се изтрие ли „{name}“? Известието изчезва от списъка ви и не може да бъде върнато.",
+    "notifications.deleted": "Известието е изтрито.",
+    "notifications.deleteFailed": "Известието не можа да бъде изтрито.",
 
     // Раздел „История“ (renderer/HistoryPage).
     "history.title": "История",
@@ -511,6 +529,12 @@ const I18N = {
     "requests.searchPlaceholder": "Търсене в заявките…",
     "requests.searchClear": "Изчисти търсенето",
     "requests.searchNoResults": "Няма съвпадения за „{q}“.",
+    "requests.author": "Създадена от",
+    "requests.authorPlaceholder": "Акаунтът, който я е изпратил…",
+    "requests.authorClear": "Покажи заявките на всички акаунти",
+    "requests.authorNoResults": "Няма заявки, създадени от „{name}“.",
+    "requests.authorShowAll": "Покажи всички",
+    "requests.byAuthor": "от {name}",
     "requests.empty": "Все още не сте изпратили заявки.",
     "requests.pendingSection": "Чакащи одобрение",
     "requests.decidedSection": "Отговорени",
@@ -780,6 +804,12 @@ const I18N = {
     "notifications.allRead": "Tümünü okudunuz.",
     "notifications.newOne": "Ofisten yeni bildirim",
     "notifications.noTitle": "(başlıksız)",
+    "notifications.delete": "Sil",
+    "notifications.deleteTitle": "Bildirimi sil",
+    "notifications.deleteConfirm":
+      "“{name}” silinsin mi? Listenizden kalkar ve geri alınamaz.",
+    "notifications.deleted": "Bildirim silindi.",
+    "notifications.deleteFailed": "Bildirim silinemedi.",
 
     // Geçmiş sekmesi (renderer/HistoryPage).
     "history.title": "Geçmiş",
@@ -831,6 +861,12 @@ const I18N = {
     "requests.searchPlaceholder": "Taleplerde ara…",
     "requests.searchClear": "Aramayı temizle",
     "requests.searchNoResults": "„{q}“ için sonuç yok.",
+    "requests.author": "Oluşturan",
+    "requests.authorPlaceholder": "Gönderen hesap…",
+    "requests.authorClear": "Tüm hesapların taleplerini göster",
+    "requests.authorNoResults": "“{name}” tarafından oluşturulmuş talep yok.",
+    "requests.authorShowAll": "Tümünü göster",
+    "requests.byAuthor": "{name} tarafından",
     "requests.empty": "Henüz talep göndermediniz.",
     "requests.pendingSection": "Onay bekleyen",
     "requests.decidedSection": "Yanıtlanan",
