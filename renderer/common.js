@@ -125,6 +125,23 @@ const I18N = {
     // The tabs (renderer/appShell.js).
     "nav.requests": "Requests",
     "nav.history": "History",
+    "nav.notifications": "Notifications",
+    "notifications.title": "Office notifications",
+    "notifications.unread": "{n} unread",
+    "notifications.unreadHint": "{n} unread notifications",
+    "notifications.unreadOnly": "Unread only",
+    "notifications.markRead": "Mark as read",
+    "notifications.markAllRead": "Mark all as read",
+    "notifications.read": "Read",
+    "notifications.important": "Important",
+    "notifications.from": "from {name}",
+    "notifications.expires": "valid until {date}",
+    "notifications.emptyTitle": "No notifications",
+    "notifications.emptyHint":
+      "Messages the office sends to your account appear here.",
+    "notifications.allRead": "You have read everything.",
+    "notifications.newOne": "New notification from the office",
+    "notifications.noTitle": "(no title)",
 
     // The History tab (renderer/HistoryPage).
     "history.title": "History",
@@ -426,6 +443,23 @@ const I18N = {
     // Разделите (renderer/appShell.js).
     "nav.requests": "Заявки",
     "nav.history": "История",
+    "nav.notifications": "Известия",
+    "notifications.title": "Известия от офиса",
+    "notifications.unread": "{n} непрочетени",
+    "notifications.unreadHint": "{n} непрочетени известия",
+    "notifications.unreadOnly": "Само непрочетени",
+    "notifications.markRead": "Маркирай като прочетено",
+    "notifications.markAllRead": "Маркирай всички като прочетени",
+    "notifications.read": "Прочетено",
+    "notifications.important": "Важно",
+    "notifications.from": "от {name}",
+    "notifications.expires": "важи до {date}",
+    "notifications.emptyTitle": "Няма известия",
+    "notifications.emptyHint":
+      "Тук се показват съобщенията, които офисът изпраща до вашия акаунт.",
+    "notifications.allRead": "Всичко е прочетено.",
+    "notifications.newOne": "Ново известие от офиса",
+    "notifications.noTitle": "(без заглавие)",
 
     // Раздел „История“ (renderer/HistoryPage).
     "history.title": "История",
@@ -729,6 +763,23 @@ const I18N = {
     // Sekmeler (renderer/appShell.js).
     "nav.requests": "Talepler",
     "nav.history": "Geçmiş",
+    "nav.notifications": "Bildirimler",
+    "notifications.title": "Ofis bildirimleri",
+    "notifications.unread": "{n} okunmamış",
+    "notifications.unreadHint": "{n} okunmamış bildirim",
+    "notifications.unreadOnly": "Yalnızca okunmamış",
+    "notifications.markRead": "Okundu olarak işaretle",
+    "notifications.markAllRead": "Tümünü okundu işaretle",
+    "notifications.read": "Okundu",
+    "notifications.important": "Önemli",
+    "notifications.from": "{name} tarafından",
+    "notifications.expires": "{date} tarihine kadar geçerli",
+    "notifications.emptyTitle": "Bildirim yok",
+    "notifications.emptyHint":
+      "Ofisin hesabınıza gönderdiği mesajlar burada görünür.",
+    "notifications.allRead": "Tümünü okudunuz.",
+    "notifications.newOne": "Ofisten yeni bildirim",
+    "notifications.noTitle": "(başlıksız)",
 
     // Geçmiş sekmesi (renderer/HistoryPage).
     "history.title": "Geçmiş",

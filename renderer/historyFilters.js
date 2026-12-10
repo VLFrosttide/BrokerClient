@@ -38,9 +38,21 @@ function historyText(value) {
     .trim();
 }
 
+/**
+ * Whether a value is a Date, even one created in another realm.
+ *
+ * `instanceof Date` is false for a Date built by another script context (the
+ * tests load this file in a vm and pass their own Date), which used to make
+ * `defaultHistoryRange` ignore the day it was given and answer with the real
+ * today - so the range could not be tested at all on any other day.
+ */
+function isDateValue(value) {
+  return Object.prototype.toString.call(value) === "[object Date]";
+}
+
 /** "2026-12-08" of a date's local calendar day. */
 function historyDay(date) {
-  const d = date instanceof Date ? date : new Date(date);
+  const d = isDateValue(date) ? date : new Date(date);
   if (!Number.isFinite(d.getTime())) return "";
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -55,7 +67,7 @@ function historyDay(date) {
  * @returns {{dateFrom: string, dateTo: string}}
  */
 function defaultHistoryRange(now) {
-  const today = now instanceof Date ? now : new Date();
+  const today = isDateValue(now) ? now : new Date();
   const first = new Date(today.getFullYear(), today.getMonth(), 1);
   return { dateFrom: historyDay(first), dateTo: historyDay(today) };
 }

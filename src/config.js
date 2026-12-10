@@ -50,6 +50,9 @@ export const ALLOWED_PAGES = [
   "renderer/RegisterPage/RegisterPage.html",
   "renderer/RequestsPage/RequestsPage.html",
   "renderer/HistoryPage/HistoryPage.html",
+  // What the office sent to this broker account (Requests/Notifications.js on
+  // the server, renderer/NotificationsPage).
+  "renderer/NotificationsPage/NotificationsPage.html",
   "renderer/RequestPage/RequestPage.html",
 ];
 

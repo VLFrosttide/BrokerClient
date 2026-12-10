@@ -280,6 +280,30 @@ The tabs themselves come from `renderer/appShell.js`: the same pills on every
 page (the request page keeps its own Back button instead - a half-written request
 must not be abandoned by a stray click on a tab).
 
+## The Notifications tab
+
+`renderer/NotificationsPage/` shows what the **office** sent to this account: a
+title, the message, when it arrived and whether it is important. It is the
+broker's side of the office's `Notifications` tab (`/office/notifications` on the
+server) and it is read-only - there is nothing to answer.
+
+* **The list is the server's.** `GET /client/notifications` returns the
+  notifications delivered to the signed-in ACCOUNT (never to a colleague at the
+  same broker) plus an `unreadCount`. The page reads it on load, on every
+  reconnect of the socket, when the tab becomes visible and every minute, so a
+  notification sent while the client was closed is there the moment it opens.
+* **A push is only a shortcut.** `notification_new` arrives on the same socket
+  the requests board uses and paints the card immediately; if it is missed
+  nothing is lost, because the row is already in the database.
+* **Reading a card** marks it seen (`POST /client/notifications/:id/seen`). The
+  card is painted as read first and the request follows, so the click always
+  feels immediate; a failure puts it back to unread. *Mark all as read* does the
+  same for every unread card.
+* **The pill carries the count**: `renderBrokerNav(host, key, { notifications })`
+  draws the unread badge, and `appShell.js` remembers the last count in
+  `localStorage` so the badge is also there on the other tabs of the window (the
+  window loads one page at a time, so the count cannot live in memory).
+
 ## Languages
 
 Bulgarian (default), English and Turkish, in the header and on the login form.

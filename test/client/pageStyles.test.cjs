@@ -23,6 +23,7 @@ const PAGES = [
   path.join(RENDERER, "RegisterPage", "RegisterPage.html"),
   path.join(RENDERER, "RequestsPage", "RequestsPage.html"),
   path.join(RENDERER, "HistoryPage", "HistoryPage.html"),
+  path.join(RENDERER, "NotificationsPage", "NotificationsPage.html"),
   path.join(RENDERER, "RequestPage", "RequestPage.html"),
 ];
 

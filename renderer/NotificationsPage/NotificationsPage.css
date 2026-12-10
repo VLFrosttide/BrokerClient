@@ -1,0 +1,185 @@
+/* Broker notifications - the cards the office sends to this account.
+   Layout, glass surfaces and motion only: colours and controls come from
+   app.css, so the whole client changes together. */
+
+/* ---------------------------------------------------------------------------
+   Toolbar
+   --------------------------------------------------------------------------- */
+
+.notification-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.5);
+  font-size: 12px;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+.notification-filter:hover {
+  color: var(--text);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.notification-filter input {
+  width: auto;
+  margin: 0;
+}
+
+/* ---------------------------------------------------------------------------
+   The list
+   --------------------------------------------------------------------------- */
+
+.notification-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.notification-card {
+  position: relative;
+  padding: 18px 20px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--panel-border);
+  background: rgba(11, 16, 28, 0.72);
+  animation: notification-in 260ms ease both;
+}
+@keyframes notification-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notification-card {
+    animation: none;
+  }
+}
+
+/* Unread: an accent edge and a brighter surface, so an announcement that has
+   not been opened yet cannot be mistaken for one that has. */
+.notification-card.is-unread {
+  border-color: rgba(109, 141, 255, 0.55);
+  background: rgba(18, 26, 46, 0.85);
+  cursor: pointer;
+}
+.notification-card.is-unread:hover {
+  border-color: var(--accent);
+}
+/* Important: the office marked it, so it carries a warm edge as well. */
+.notification-card.is-important {
+  border-left: 3px solid #f0b429;
+}
+
+.notification-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.notification-card-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.notification-card-title h3 {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 650;
+  color: var(--text);
+}
+.notification-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(109, 141, 255, 0.18);
+  flex: 0 0 auto;
+}
+.notification-flag {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(240, 180, 41, 0.16);
+  border: 1px solid rgba(240, 180, 41, 0.42);
+  color: #ffd27d;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.notification-time {
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* The office's own text: line breaks are meaningful, so they are kept. */
+.notification-body {
+  margin: 0 0 12px;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notification-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+.notification-author,
+.notification-expiry {
+  white-space: nowrap;
+}
+.notification-read-chip {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border);
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+   Empty state
+   --------------------------------------------------------------------------- */
+
+.notification-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 46px 24px;
+  border-radius: 16px;
+  border: 1px dashed var(--panel-border);
+  background: rgba(11, 16, 28, 0.45);
+  text-align: center;
+}
+.notification-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: rgba(109, 141, 255, 0.14);
+  color: #dbe4ff;
+  font-size: 20px;
+}
+.notification-empty h3 {
+  margin: 0;
+  font-size: 15px;
+}
