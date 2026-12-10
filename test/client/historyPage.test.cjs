@@ -54,7 +54,7 @@ function functionBody(source, name) {
 
 /** Whether `name` is declared at the top level (column 0) of the script. */
 function isTopLevel(source, name) {
-  return new RegExp(`^function ${name}\\(`, "m").test(source);
+  return new RegExp(`^(?:async )?function ${name}\\(`, "m").test(source);
 }
 
 // ---------------------------------------------------------------------------
@@ -69,6 +69,8 @@ check("the table helpers are declared at the top level of the page", () => {
     "historyStatusCell",
     "historyHeaderCell",
     "historyTable",
+    "historyExportSheet",
+    "exportHistory",
   ]) {
     ok(isTopLevel(PAGE_JS, name), `${name}() is not a top-level function`);
   }
@@ -88,12 +90,22 @@ check("no helper is declared inside another function", () => {
 check("render() only assembles the page", () => {
   const render = functionBody(PAGE_JS, "render");
   ok(
-    /Content\.replaceChildren\(toolbar, note, filterBar\(\), results\)/.test(render),
-    "it does not paint the filters, the note and the results"
+    /Content\.replaceChildren\(filterBar\(\), results\)/.test(render),
+    "it does not paint the filters and the results"
   );
   ok(render.includes("refreshResults()"), "and does not fill the results");
   ok(!/const HISTORY_COLUMNS/.test(render), "the columns are declared in render()");
   ok(!/function historyTable\(/.test(render), "historyTable is declared in render()");
+});
+
+check("the page has no head of its own: no title, no broker line, no refresh", () => {
+  // The tab is the filters plus the table, both of which fill the window; a
+  // heading, a "who am I" line and a Refresh button took the room the table
+  // needs (and Refresh only repeated what the filters already do).
+  const render = functionBody(PAGE_JS, "render");
+  ok(!/page-head|history-note|HistoryNote/.test(render), "render() still draws a head");
+  ok(!/t\("refresh"\)/.test(PAGE_JS), "the Refresh button is still built");
+  ok(!/function applyNote\(/.test(PAGE_JS), "the broker line is still built");
 });
 
 check("the results block is filled by the helpers it names", () => {
@@ -120,8 +132,11 @@ check("the date filters are built with the shared date field", () => {
     /createDateField\(\{/.test(PAGE_JS),
     "HistoryPage.js does not build its dates with createDateField()"
   );
+  // A native input type="date" is what must not be created here - Chromium
+  // paints it in the operating system's order. (`type: "date"` on a table
+  // COLUMN is the Excel export's cell type and is not an input at all.)
   ok(
-    !/type: "date"/.test(PAGE_JS),
+    !/el\(\s*"input"[\s\S]{0,120}?type: "date"/.test(PAGE_JS),
     "a native date input is still created - it paints MM/DD/YYYY"
   );
   const fields = PAGE_JS.match(/createDateField\(\{[\s\S]*?\}\)/g) || [];
@@ -161,6 +176,133 @@ check("the filter bar styles the date field it now shows", () => {
     "an invalid date is no longer outlined"
   );
 });
+
+// ---------------------------------------------------------------------------
+// Excel export
+// ---------------------------------------------------------------------------
+
+check("the export button sits beside Clear and Search", () => {
+  const bar = functionBody(PAGE_JS, "filterBar");
+  ok(/t\("history\.export"\)/.test(bar), "the filter bar has no Excel export button");
+  ok(
+    /actions\.appendChild\(exportButton\)/.test(bar),
+    "the export button is not in the bar's actions"
+  );
+  const order = ["clearButton", "applyButton", "exportButton"].map((name) =>
+    bar.indexOf(`actions.appendChild(${name})`)
+  );
+  ok(order.every((at) => at > 0), "the three buttons are not all added");
+  ok(
+    order[0] < order[1] && order[1] < order[2],
+    "the export is not next to Clear and Search"
+  );
+});
+
+check("the export saves the table the page is showing", () => {
+  const sheet = functionBody(PAGE_JS, "historyExportSheet");
+  ok(sheet.includes("visibleHistoryColumns("), "the export ignores the visible columns");
+  ok(sheet.includes("sortHistoryRows("), "the export is not in the table's order");
+  const run = functionBody(PAGE_JS, "exportHistory");
+  ok(run.includes("ExportExcel"), "the export never reaches the main process");
+});
+
+check("the columns carry what the workbook needs", () => {
+  ok(/type: "date"/.test(PAGE_JS), "the date column is not typed as a date");
+  ok(/type: "money"/.test(PAGE_JS), "the price column is not typed as a number");
+});
+
+// ---------------------------------------------------------------------------
+// The layout: the table and the totals fit the window, the page never scrolls
+// ---------------------------------------------------------------------------
+
+check("only the table scrolls, not the page", () => {
+  ok(
+    /html,\s*\nbody \{[^}]*overflow: hidden/.test(PAGE_CSS),
+    "the page itself still scrolls - the table has no room to scroll in"
+  );
+  ok(
+    /#Content \{[^}]*overflow: hidden/.test(PAGE_CSS),
+    "#Content still grows past the window"
+  );
+  const wrap = /\.history-table-wrap \{[^}]*\}/.exec(PAGE_CSS);
+  ok(wrap, ".history-table-wrap is gone");
+  ok(/flex: 1 1 auto/.test(wrap[0]), "the table does not take the free height");
+  ok(
+    !/max-height:\s*calc\(100vh/.test(wrap[0]),
+    "the table still sizes itself with a window-height guess"
+  );
+});
+
+check("the totals stay under the table, outside its scroll", () => {
+  const results = /#HistoryResults \{[^}]*\}/.exec(PAGE_CSS);
+  ok(results, "#HistoryResults is not laid out");
+  ok(/flex-direction: column/.test(results[0]), "the results are not a column");
+  const totals = /\.history-totals \{[^}]*\}/.exec(PAGE_CSS);
+  ok(totals, ".history-totals is gone");
+  ok(/flex: 0 0 auto/.test(totals[0]), "the totals can be squeezed out of view");
+});
+
+// ---------------------------------------------------------------------------
+// The author filter: who REQUESTED the policy, answered by the server
+// ---------------------------------------------------------------------------
+
+check("the author field is part of the filter bar", () => {
+  const bar = functionBody(PAGE_JS, "filterBar");
+  ok(/id: "HistoryAuthorInput"/.test(bar), "there is no author field");
+  ok(/addField\("author", "history\.author"/.test(bar), "it is not one of the filters");
+  ok(/datalist/.test(bar), "there is no suggestion list");
+});
+
+check("the author filter runs on the server, like the number fields", () => {
+  const bar = functionBody(PAGE_JS, "filterBar");
+  const authorBlock = bar.slice(
+    bar.indexOf("HistoryAuthorInput"),
+    bar.indexOf('addField("author"')
+  );
+  // Only the server can join a policy to the request that produced it, so the
+  // field must search - not narrow the rows in the page.
+  ok(/void loadHistory\(\)/.test(authorBlock), "the author never reaches the server");
+  ok(
+    !/refreshResults\(\)/.test(authorBlock),
+    "the author filters the page itself - it must be a server filter"
+  );
+});
+
+check("the suggestions are the accounts the server sent", () => {
+  const suggestions = functionBody(PAGE_JS, "refreshAuthorSuggestions");
+  ok(suggestions.includes("state.authors"), "the page invents its own names");
+  ok(
+    !/state\.rows/.test(suggestions),
+    "the suggestions come from the rows - a policy does not know who requested it"
+  );
+  const load = functionBody(PAGE_JS, "loadHistory");
+  ok(/data\.authors/.test(load), "the response's author list is ignored");
+  ok(
+    /historyAuthorSuggestions\(data\.authors\)/.test(load),
+    "the list is not passed through the shared helper"
+  );
+});
+
+check("a server that cannot filter by author says so", () => {
+  // An older server sends no `authors`; the field must not pretend to work.
+  const availability = functionBody(PAGE_JS, "applyAuthorAvailability");
+  ok(/state\.authorsKnown/.test(availability), "the field ignores whether the server can filter");
+  ok(/input\.disabled = unavailable/.test(availability), "the field stays usable but does nothing");
+  ok(/history\.authorUnavailable/.test(availability), "nothing explains why");
+  // The bar is drawn before the first answer, so the state is applied again then.
+  ok(
+    /applyAuthorAvailability\(\)/.test(functionBody(PAGE_JS, "loadHistory")),
+    "the field keeps looking usable when the answer says otherwise"
+  );
+});
+
+check("the empty result names the account that requested nothing", () => {
+  const results = functionBody(PAGE_JS, "refreshResults");
+  ok(/history\.authorNoResults/.test(results), "an empty author search says nothing");
+  ok(/authorFilterText\(\)/.test(results), "the author is not read from the filters");
+});
+
+
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

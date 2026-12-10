@@ -58,6 +58,12 @@
   border-radius: 13px;
   font-size: 13.5px;
 }
+/* The New request button does not glow: it keeps the shadow it has at rest when
+   the pointer is over it, so hovering only brightens and lifts it (the generic
+   `button:hover` halo in app.css is dropped here). */
+.primary-action:hover {
+  box-shadow: 0 6px 18px rgba(75, 102, 214, 0.28);
+}
 
 /* Search bar above the cards: filters the cards by their content (subject,
    message, client and policy details, file names, the office's answer). */
@@ -137,8 +143,8 @@
   margin-bottom: 18px;
 }
 
-/* The filter row above the cards: the search of the card text and the author of
-   the request, side by side, wrapping on a narrow window. */
+/* The filter row above the cards: the search of the card text, which is what
+   narrows the board (the author of a card is the History tab's filter). */
 .requests-filters {
   display: flex;
   flex-wrap: wrap;
@@ -147,59 +153,6 @@
 }
 .requests-filters .email-search {
   margin-bottom: 0;
-}
-
-/* Which ACCOUNT of the broker created the cards. It is a filter, not a form
-   field: a caption, the field and a ✕ that drops the filter (show everybody's
-   cards). It is autofilled with the signed-in account - see RequestsPage.js. */
-.request-author {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.request-author-label {
-  font-size: 12px;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.request-author-field {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.request-author-input {
-  width: 190px;
-  height: 42px;
-  padding: 0 32px 0 12px;
-  border-radius: 13px;
-  background: rgba(8, 12, 22, 0.62);
-}
-.request-author-clear {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 8px;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1;
-  box-shadow: none;
-  cursor: pointer;
-}
-.request-author-clear:hover {
-  background: rgba(109, 141, 255, 0.16);
-  color: var(--text);
-  transform: translateY(-50%);
-  filter: none;
-  box-shadow: none;
 }
 
 /* ---------------------------------------------------------------------------

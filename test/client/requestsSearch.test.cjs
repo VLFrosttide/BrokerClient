@@ -26,9 +26,6 @@ const {
   requestSearchText,
   requestMatchesSearch,
   requestAuthorName,
-  requestAuthor,
-  requestMatchesAuthor,
-  requestAuthors,
 } = CTX;
 
 let passed = 0;
@@ -149,63 +146,26 @@ check("no match returns false", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The author filter: which ACCOUNT of the broker created the request
+// The creator of a card
+//
+// The board lists every login's requests, so a card says who sent it. The author
+// FILTER lives on the History tab now (renderer/historyFilters.js), which is why
+// only the reading rule is pinned down here.
 // ---------------------------------------------------------------------------
 
 const BY_IVAN = { ...REQUEST, createdBy: "Ivan.P" };
-const BY_MARIA = { ...REQUEST, createdBy: "maria" };
 
 check("the creator is read off the request", () => {
   eq(requestAuthorName(BY_IVAN), "Ivan.P");
-  eq(requestAuthor(BY_IVAN), "ivan.p");
   eq(requestAuthorName({}), "");
   eq(requestAuthorName(null), "");
-  eq(requestAuthor({ createdBy: "  Maria  " }), "maria");
-});
-
-check("a blank author filter keeps every card", () => {
-  eq(requestMatchesAuthor(BY_IVAN, ""), true);
-  eq(requestMatchesAuthor(BY_IVAN, "   "), true);
-  eq(requestMatchesAuthor({}, ""), true);
-});
-
-check("the filter matches the creator, case-insensitively", () => {
-  eq(requestMatchesAuthor(BY_IVAN, "ivan.p"), true);
-  eq(requestMatchesAuthor(BY_IVAN, "IVAN"), true);
-  eq(requestMatchesAuthor(BY_IVAN, "maria"), false);
-  eq(requestMatchesAuthor(BY_MARIA, "MAR"), true);
-});
-
-check("the filter only looks at the creator, not at the card's text", () => {
-  // The client's name is in the card, but it is not who created the request.
-  eq(requestMatchesAuthor(BY_IVAN, "Мария"), false);
-  eq(requestMatchesAuthor(BY_IVAN, "174505"), false);
-});
-
-check("a card with no recorded creator is never hidden", () => {
-  // Rows written before the server stored a creator cannot be attributed to
-  // anybody, so an author filter must not swallow them.
-  eq(requestMatchesAuthor({ id: 5, subject: "old" }, "ivan.p"), true);
-  eq(requestMatchesAuthor({ id: 5, createdBy: "" }, "ivan.p"), true);
+  eq(requestAuthorName({ createdBy: "  Maria  " }), "Maria");
 });
 
 check("the creator is part of the free-text search as well", () => {
   eq(requestMatchesSearch(BY_IVAN, "ivan.p"), true);
   // The client's name and the creator in one query: the same rule as ever.
   eq(requestMatchesSearch(BY_IVAN, "иван ivan"), true);
-});
-
-check("the suggestions list the creators once each, alphabetically", () => {
-  const list = [
-    { id: 1, createdBy: "Maria" },
-    { id: 2, createdBy: "ivan.p" },
-    { id: 3, createdBy: "maria" },
-    { id: 4, createdBy: "" },
-    { id: 5 },
-  ];
-  eq(requestAuthors(list), ["ivan.p", "Maria"]);
-  eq(requestAuthors([]), []);
-  eq(requestAuthors(null), []);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

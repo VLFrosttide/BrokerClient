@@ -31,6 +31,11 @@ contextBridge.exposeInMainWorld("bridge", {
   // file: { filename, mimeType, base64 }
   PrintDocument: (file) => ipcRenderer.invoke("PrintDocument", file),
 
+  // "Excel export" on the History tab: the table the page is showing, saved as
+  // an .xlsx the main process builds and writes (src/xlsx.js). The reply is
+  // { ok: true, path } / { ok: false, canceled: true } / { ok: false, error }.
+  ExportExcel: (payload) => ipcRenderer.invoke("ExportExcel", payload),
+
   // Timed GET /ping from the main process (DNS/connect/TLS/first byte), used to
   // explain a failed login.
   DiagnoseServer: () => ipcRenderer.invoke("ServerDiagnose"),

@@ -62,19 +62,28 @@ the renderer through `renderer/preload.js`. The Content‑Security‑Policy is a
 `<meta>` tag in each page (a `file://` window gets no headers); `npm test` fails
 if it disagrees with `config.js`.
 
+The window's title is **`Broker Client v<version>`**, built in `src/main.js` from
+`package.json`'s `version`, and it never changes: the pages set their own
+`document.title`, but the main process refuses to let one rename the window
+(`page-title-updated`), so the title bar and the taskbar always say which build is
+running - which is what a broker needs when they call the office about an update
+(`test/client/windowTitle.test.cjs` keeps it that way).
+
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `src/main.js` | the window, the page allow‑list, the IPC bridge, server diagnostics |
+| `src/main.js` | the window (titled `Broker Client v<version>`, always), the page allow‑list, the IPC bridge, server diagnostics |
 | `src/print.js` | silent printing (temp file → off‑screen window → default printer) |
+| `src/xlsx.js` | the Excel export: a `.xlsx` written without a dependency (ZIP + workbook parts, tested) |
 | `src/loginStore.js` | "Remember login details": the encrypted credentials record |
 | `renderer/LoginPage/` | the login form (from the office client, minus the branch) |
 | `renderer/RegisterPage/` | broker self-registration (username, password, email, typed broker name, price visibility, sub-broker) |
 | `renderer/registration.js` | the registration rules and the `POST /userreg` payload (pure, tested) |
-| `renderer/appShell.js` | the tab pills every page draws (Requests / History / …) |
+| `renderer/appShell.js` | the tab pills every page draws (Requests / History / Bills / Notifications) |
 | `renderer/RequestsPage/` | the Requests board: cards, search, delete, printing |
 | `renderer/HistoryPage/` | the policies this broker sold: filters, table, totals, no currency |
+| `renderer/BillsPage/` | the bills of the closed periods and the balance they are settled against (no prices, no tab) |
 | `renderer/historyFilters.js` | the History filters, sorting and the query it sends - filters only, never a broker (pure, tested) |
 | `renderer/money.js` | money is euros: the one formatter every page uses (pure, tested) |
 | `renderer/RequestPage/` | one request on its own page: the conversation, the files, the reply and the form (new request, or a rejection being corrected) |
@@ -197,19 +206,11 @@ add‑insurance form; "New request" opens the same page, empty.
 
 * The search bar behaves like the office client's email‑card search: every word
   must occur somewhere in the card, in any order; blank shows everything.
-* **The "Created by" field** beside the search filters the board by the account
-  that SENT the request (`createdBy`, which the server takes from the session of
-  the broker who sent it - the client can never name it). A broker's requests
-  belong to the broker, so the list carries the cards of every login of that
-  broker; this is how an owner or a colleague finds their own. It is autofilled
-  with the signed-in account, the ✕ beside it drops the filter to show the whole
-  broker's board, and it suggests the creators the list already carries while a
-  name is typed. A card that was created by another account says so next to its
-  time ("by ivan.p"); the cards of a single-account broker look exactly as they
-  did. A request with no recorded creator is never hidden by the filter - it
-  cannot be attributed to anybody, so dropping it would lose it. The rules are
-  `requestAuthor` / `requestMatchesAuthor` in `renderer/requestsSearch.js`
-  (pure, tested).
+* **The board lists every login's requests.** A broker's requests belong to the
+  broker, not to one account, so a card created by a colleague says so next to its
+  time ("by ivan.p") and the creator is part of what the search looks at. Narrowing
+  a list by who wrote it is the History tab's filter (below), not a filter of this
+  board: the board is where the work is, not where it is counted.
 * A card carries the status, the title, the facts the broker sent and the
   office's newest words — deliberately nothing else: the *new message from the
   office* pill is on the request's own page, not on the card, and the card's
@@ -263,12 +264,32 @@ add‑insurance form; "New request" opens the same page, empty.
 ## The History tab
 
 `renderer/HistoryPage/` lists the policies **this broker** sold - the same screen
-the office has under "Insurances by date", with the broker already filled in:
+the office has under "Insurances by date", with the broker already filled in. One
+field is the client's own: **"Requested by"** filters by the login that asked for
+the policy (the office's screen filters by who *wrote* it instead - see below).
 
-* **Filters**: one day, or a period (From / To, this month by default), policy
-  number, blanc number, car number, kind, payment type and "annulled only". Text
-  matches are partial, so a fragment of a number is enough. The last search is
-  remembered (`localStorage`), so coming back to the tab does not start over.
+* **Filters**: one day, or a period (From / To, this month by default), the
+  account that requested the policy, policy number, blanc number, car number, kind,
+  payment type and "annulled only". Text matches are partial, so a fragment of a
+  number or a name is enough. The last search is remembered (`localStorage`), so
+  coming back to the tab does not start over.
+* **"Requested by"** filters the list by the account that ASKED for the policy:
+  the login of this broker that sent the request the office answered
+  (`broker_requests.CreatedBy`), tied to the policy by the blanc number the office
+  stores on the request when it approves it with a policy. It is deliberately
+  **not** the policy's `Author` column - that one is the OFFICE account that saved
+  the policy, which is what the office's own "Insurances by date" screen asks. The
+  server answers the filter (`GET /client/insurances?author=`), so the totals under
+  the table describe exactly the rows above them; a policy nobody requested (a
+  walk-in, an emailed one) cannot be attributed to an account, so it drops out
+  while the filter is on. Enter, or picking a suggestion, runs the search, and a
+  suggestion is only ever one of THIS broker's accounts: the list comes back with
+  the rows (`authors`), read with the session's broker id, so another broker's
+  logins can never appear in it. `historyAuthorSuggestions` in
+  `renderer/historyFilters.js` (pure, tested) tidies that list; the join lives in
+  `Requests/TierEndpoints.js` on the server, and a server that is too old to send
+  the list leaves the field disabled with an explanation instead of silently
+  ignoring what is typed.
 * **The three date fields are the employee client's own** dd/mm/yyyy field with
   its calendar (`renderer/dateField.js`, the one the new-request form uses) -
   never a native date input, which Chromium paints in the operating system's
@@ -279,7 +300,19 @@ the office has under "Insurances by date", with the broker already filled in:
 * **The table** is sorted by clicking a column header (date, policy, blanc, car,
   kind, price, payment, status); an annulled policy stays in the list, tinted, so
   it is never mistaken for a live one. Under it: how many policies the search
-  found and their total.
+  found and their total. The page has no heading and no Refresh button: the
+  filters are the top of the tab, the table takes the rest of the window and
+  scrolls inside itself (with its header row pinned), so the total summary is
+  always on screen and the page itself never scrolls.
+* **Excel export** (beside Clear and Search) saves the table it is showing — the
+  same columns, the same order, the same total underneath — as a real `.xlsx`:
+  the broker picks the file with the Windows save dialog. Nothing is sent to the
+  server; the rows already on screen are written by `src/xlsx.js`, which builds
+  the workbook (a ZIP of the minimum XML parts, deflate + CRC‑32 by hand, no
+  dependency) in the main process because a sandboxed window cannot save a file.
+  A day goes in as a real date and a price as a real number, so the column adds
+  up in Excel exactly as it adds up on screen; a hidden‑prices account gets the
+  same table without the price column, as it does on screen.
 * **Euros only.** Brokers work in EUR, so the table has no currency column and no
   currency filter: amounts are printed by `renderer/money.js` (`€1 234,50`). The
   server adds up the EUR rows and reports any row in another currency separately
@@ -290,15 +323,63 @@ the office has under "Insurances by date", with the broker already filled in:
   query from the filters alone, `test/client/historyScoping.test.cjs` fails if the
   page ever calls another route or mentions a broker id, and
   `Test/clientInsurancesScope.test.cjs` on the server proves over real HTTP that a
-  hand-typed `?brokerId=` changes nothing.
+  hand-typed `?brokerId=` changes nothing. The "Requested by" filter is inside that
+  scope too: the server matches the requests of THIS broker (`br.BrokerId = ?` from
+  the session) and the suggestions it returns are read the same way, so no other
+  broker's account can be filtered on or even offered.
 * **Without prices** (the account registered with "show prices" off, or a
   sub-broker whose price list is not set up yet) the price column is not drawn at
-  all, the totals show only the count, and one quiet line says why. Bills and
-  balance are not offered to such an account at all.
+  all - in the table and in the export alike - and the totals show only the
+  count. Bills and balance are not offered to such an account at all.
 
 The tabs themselves come from `renderer/appShell.js`: the same pills on every
 page (the request page keeps its own Back button instead - a half-written request
-must not be abandoned by a stray click on a tab).
+must not be abandoned by a stray click on a tab). The **Bills** pill is the one tab
+that is not drawn for everybody: it exists only for an account that sees prices
+(`brokers.HidePrices`), so a broker who registered without prices - or a
+sub-broker whose price list is not set up yet - never sees it, exactly as the
+README says under Registration. The tabs are drawn before any page has asked the
+server anything, so `renderer/appShell.js` remembers the answer per account
+(`hidePrices:<username>` in `localStorage`): the History page refreshes it from
+`GET /client/insurances`, the Bills page from `GET /account`, and a computer that
+has never been told asks `/account` once and redraws the pills. The cache is
+dropped on logout, so another login never inherits it.
+
+## The Bills tab
+
+`renderer/BillsPage/` is what the broker **owes**: the bills of the payment
+periods the office closed (two weeks each, `Requests/BrokerBills.js` on the
+server), and the balance those bills are settled against.
+
+* **Two reads, both scoped by the server.** `GET /account` gives the account its
+  own broker link (`users.BrokerId`) and its price visibility; `GET
+  /brokers/:id/bills` gives that broker's bills newest first with the outstanding
+  total, the balance and the period the office last closed. The id comes from the
+  session - the page never lets the broker type one - and the endpoint refuses any
+  other broker for a broker-linked login, so a colleague's bills are out of reach
+  even by hand.
+* **The figures** at the top: what is outstanding (with how many periods), the
+  balance, and when the next period ends. Under them the list: the period, how
+  many policies it covers (and how many were annulled), the charges, the refund
+  from annulments in that period, the amount to pay and whether it is paid - a
+  paid period is dimmed, so the unpaid ones are what the eye lands on. A bill the
+  office adjusted keeps its new amount and says what it was, and one that carried
+  a balance over says how much.
+* **Euros only**, printed by `renderer/money.js` (`€1 234,50`); bills are never in
+  another currency, so nothing asks for one.
+* **Read-only, on purpose.** Paying a bill records money on the broker's balance,
+  which is the office's job (`POST /brokers/:id/bills/pay` belongs to its own
+  screens), so nothing here writes anything: a broker reads, and asks the office
+  about a figure they doubt. While `BILLING_ENABLED` is off on the server the
+  figures are still shown and the page says plainly that nothing new is billed
+  yet.
+* **Without prices** the page refuses politely (it says prices are hidden for the
+  account) - the tab is not drawn for such an account in the first place, so this
+  is only what a hand-typed URL meets.
+* The page reads again when the window comes back from the background, so a period
+  the office closed meanwhile is there without reopening the tab. Like History it
+  is a fixed frame: the figures keep their height, the list fills the rest and
+  scrolls inside itself.
 
 ## The Notifications tab
 

@@ -7,6 +7,13 @@
 // helpers only ever build filters - there is no parameter through which a broker
 // could ask for another broker's history. Keep it that way: nothing here may
 // learn a broker id.
+//
+// The AUTHOR filter is part of the query, because only the server can answer it:
+// a policy's author is who REQUESTED it (broker_requests.CreatedBy, linked to the
+// policy by the blanc number the office stores), and that row is on the server.
+// The response also carries `authors` - the logins of THIS broker that ordered a
+// policy - which is what the field offers as suggestions; the list is read with
+// the session's broker id, so another broker's accounts can never appear in it.
 
 const HISTORY_PAGE_LIMIT = 500;
 
@@ -130,6 +137,7 @@ function buildHistoryQuery(filters, options) {
     add("dateFrom", values.dateFrom);
     add("dateTo", values.dateTo);
   }
+  add("author", values.author);
   add("policyNumber", values.policyNumber);
   add("blancNumber", values.blancNumber);
   add("carNumber", values.carNumber);
@@ -213,4 +221,37 @@ function sortHistoryRows(rows, sort) {
 function historyRowAnnulled(row) {
   return Number(row && row.Annulled) === 1;
 }
+
+// ---------------------------------------------------------------------------
+// The author filter
+//
+// A policy belongs to whoever REQUESTED it: the login of this broker that sent
+// the request the policy answers (broker_requests.CreatedBy, linked by the blanc
+// number the office stores on the request). The server does the matching
+// (GET /client/insurances?author=) and sends back the accounts that may be
+// offered as suggestions, so this file only tidies that list for the field.
+// ---------------------------------------------------------------------------
+
+/**
+ * The author suggestions the server sent, cleaned: trimmed, without blanks and
+ * duplicates, in a stable alphabetical order.
+ *
+ * The list comes from `GET /client/insurances` and is read with the session's
+ * broker id, so it only ever holds accounts of THIS broker - the client has no
+ * way (and no reason) to ask for anybody else's.
+ *
+ * @param {string[]} values  The response's `authors`.
+ * @returns {string[]}
+ */
+function historyAuthorSuggestions(values) {
+  const names = new Map();
+  for (const value of Array.isArray(values) ? values : []) {
+    const name = historyText(value);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (!names.has(key)) names.set(key, name);
+  }
+  return Array.from(names.values()).sort((a, b) => a.localeCompare(b));
+}
+
 

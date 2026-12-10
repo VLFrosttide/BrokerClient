@@ -10,6 +10,7 @@
 import {
   app,
   BrowserWindow,
+  dialog,
   ipcMain,
   Menu,
   powerMonitor,
@@ -23,6 +24,7 @@ import dnsLookup from "node:dns";
 import electronUpdater from "electron-updater";
 import { API } from "./config.js";
 import { printDocument, clearPrintTemp } from "./print.js";
+import { buildXlsx, exportFileName } from "./xlsx.js";
 import {
   readRememberedLogin,
   writeRememberedLogin,
@@ -49,6 +51,13 @@ try {
 } catch {
   APP_VERSION = app.getVersion();
 }
+
+// The one title this window ever shows: the program and the release it is
+// running. The pages set their own document.title (a print header wants the
+// page's name), but the title bar and the taskbar must always say what is
+// running and which build - that is what a broker reads when they call the
+// office, and what tells them an update actually landed. createWindow pins it.
+const APP_TITLE = `Broker Client v${APP_VERSION || app.getVersion()}`;
 
 console.log(`[API] Using ${API.apiBase} (WebSocket ${API.wsUrl})`);
 
@@ -162,7 +171,7 @@ function createWindow() {
     height: 820,
     minWidth: 900,
     minHeight: 640,
-    title: "Broker",
+    title: APP_TITLE,
     backgroundColor: "#1e222a",
     webPreferences: {
       nodeIntegration: false,
@@ -176,6 +185,11 @@ function createWindow() {
       additionalArguments: API.rendererArgs,
     },
   });
+
+  // A page may set document.title (its own name), but it must not rename the
+  // WINDOW: the title above stays "Broker Client v<version>" from the login form
+  // to the last tab, so the title bar always says which build is running.
+  win.on("page-title-updated", (event) => event.preventDefault());
 
   Menu.setApplicationMenu(null);
 
@@ -221,6 +235,66 @@ ipcMain.handle("PrintDocument", async (event, file) => {
 });
 
 ipcMain.handle("ServerDiagnose", async () => diagnoseServer());
+
+// "Excel export" on the History tab. The page hands over the table it is showing
+// (a plain sheet description, see src/xlsx.js) and the workbook is built and
+// written here: the window is sandboxed, so it cannot save a file itself, and
+// keeping the bytes in this process means no download trick has to pass the
+// page's Content-Security-Policy.
+//
+// The broker picks the file with the normal Windows dialog, so the export lands
+// where they keep the month's paperwork. A closed dialog is not an error: it
+// comes back as `canceled`, and the page says nothing about it.
+ipcMain.handle("ExportExcel", async (event, payload) => {
+  const data = payload && typeof payload === "object" ? payload : {};
+
+  let bytes = null;
+  try {
+    bytes = buildXlsx(data.sheet || {});
+  } catch (err) {
+    console.error("[ExportExcel] could not build the workbook:", err);
+    return { ok: false, error: (err && err.message) || String(err) };
+  }
+
+  let defaultPath = exportFileName(data.filename);
+  try {
+    defaultPath = path.join(app.getPath("documents"), defaultPath);
+  } catch {
+    // No Documents folder on this machine: the dialog opens where it likes.
+  }
+
+  const owner = BrowserWindow.fromWebContents(event.sender) || win;
+  const options = {
+    defaultPath,
+    filters: [{ name: "Excel", extensions: ["xlsx"] }],
+    properties: ["createDirectory", "showOverwriteConfirmation"],
+  };
+
+  let choice = null;
+  try {
+    choice =
+      owner && !owner.isDestroyed()
+        ? await dialog.showSaveDialog(owner, options)
+        : await dialog.showSaveDialog(options);
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || String(err) };
+  }
+  if (!choice || choice.canceled || !choice.filePath) {
+    return { ok: false, canceled: true };
+  }
+
+  const file = /\.xlsx$/i.test(choice.filePath)
+    ? choice.filePath
+    : `${choice.filePath}.xlsx`;
+  try {
+    fs.writeFileSync(file, bytes);
+    appendLog("export", `history table saved as ${file} (${bytes.length} bytes)`);
+    return { ok: true, path: file };
+  } catch (err) {
+    appendLog("export", `could not write ${file}: ${(err && err.message) || err}`);
+    return { ok: false, error: (err && err.message) || String(err) };
+  }
+});
 
 // The remembered login details of the login form. The store is asynchronous
 // (safeStorage's synchronous calls are deprecated and gone in Electron 46), so

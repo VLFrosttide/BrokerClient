@@ -1,17 +1,50 @@
 /* The History tab: the broker's own policies, filtered the way the office's
    "Insurances by date" screen filters them.
-   The page reuses the shared shell (app.css: header, #Content, .page-head) and
-   the shared table look (app.css styles `table`, `th`, `td`, `tbody tr:hover`).
-   Only what is new is here. */
+   The page reuses the shared shell (app.css: header, #Content) and the shared
+   table look (app.css styles `table`, `th`, `td`, `tbody tr:hover`). Only what is
+   new is here. */
+
+/* The tab is a fixed frame, not a scrolling page: the filters stay at the top,
+   the total stays under the table, and the TABLE scrolls inside whatever is left
+   of the window - so a month of policies never pushes the totals off the screen.
+   (#App, #Content and the page itself all have to give up their own height for
+   that, which is why the frame is pinned here rather than in app.css: every other
+   page scrolls as usual.) */
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+#App {
+  height: 100%;
+  min-height: 0;
+}
+#Content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 18px;
+}
+
+/* The two blocks of #Content (the filters and the results) share its gap, so
+   nothing needs a margin of its own. */
+#HistoryResults {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 
 /* The filter bar: a wrapping grid of small fields - a filter is a two-second
-   thing, so nothing takes a whole row. */
+   thing, so nothing takes a whole row. It keeps its own height (`flex: 0 0
+   auto`): only the table gives way when the window shrinks. */
 .history-filters {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 10px 12px;
-  margin-bottom: 14px;
   padding: 12px 14px;
   background: var(--panel);
   border: 1px solid var(--panel-border);
@@ -74,22 +107,16 @@
   border-radius: 9px;
 }
 
-/* What the account may see: a hidden-prices account gets one quiet line instead
-   of a price column and a total. */
-.history-note {
-  margin: 0 0 12px;
-  font-size: 12.5px;
-  color: var(--muted);
-}
-
-/* The results table. It scrolls on its own so a long day never pushes the
-   filters off the screen. */
+/* The results table: the block that gives way. It fills the height the filters
+   left and scrolls inside itself (with the header pinned by the sticky `th`),
+   so the totals under it never leave the screen. */
 .history-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
   border: 1px solid var(--panel-border);
   border-radius: 10px;
   background: var(--panel);
-  max-height: calc(100vh - 300px);
 }
 .history-table {
   width: 100%;
@@ -137,12 +164,13 @@
   color: #9fe0a7;
 }
 
-/* "N policies · €X" under the table, plus what the search left out. */
+/* "N policies · €X" under the table, plus what the search left out. It never
+   scrolls away: #HistoryResults keeps it out of the table's overflow. */
 .history-totals {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   gap: 6px 16px;
-  margin-top: 10px;
   font-size: 13px;
   color: var(--muted);
 }
@@ -152,10 +180,12 @@
 }
 
 /* Empty, loading and error states - the board's quiet centred box, sized for a
-   table. */
+   table. It takes the room the table would have had, so the page never jumps. */
 .history-empty {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
+  justify-content: center;
   align-items: center;
   gap: 8px;
   padding: 34px 16px;

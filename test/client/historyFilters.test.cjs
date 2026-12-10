@@ -39,6 +39,7 @@ const {
   historyPaymentKey,
   sortHistoryRows,
   historyRowAnnulled,
+  historyAuthorSuggestions,
 } = CTX;
 
 let passed = 0;
@@ -164,6 +165,44 @@ check("an annulled row is recognised", () => {
   eq(historyRowAnnulled(null), false);
 });
 
+// ---------------------------------------------------------------------------
+// The author filter - who REQUESTED the policy, answered by the server
+// ---------------------------------------------------------------------------
+
+check("the author is part of the query the server answers", () => {
+  // A policy belongs to whoever requested it, and only the server can join a
+  // policy to its request - so the field must travel in the query string (and not
+  // be worked out from the rows, which know nothing about requests).
+  const query = buildHistoryQuery({ ...EMPTY, author: "ivan.p" }, { limit: 10 });
+  eq(query, "?author=ivan.p&limit=10");
+});
+
+check("the author goes with everything else, and is encoded", () => {
+  const query = buildHistoryQuery(
+    {
+      ...EMPTY,
+      dateFrom: "2026-12-01",
+      dateTo: "2026-12-08",
+      author: "Ivan P.",
+      kind: "border",
+    },
+    { limit: 10 }
+  );
+  eq(query, "?dateFrom=2026-12-01&dateTo=2026-12-08&author=Ivan%20P.&kind=border&limit=10");
+});
+
+check("the suggestions only ever hold the accounts the server allowed", () => {
+  // The list comes from GET /client/insurances, read with the session's broker
+  // id: this helper only tidies it (no names are invented here).
+  eq(historyAuthorSuggestions(["maria", " ivan.p ", "Maria", "", null]), [
+    "ivan.p",
+    "maria",
+  ]);
+  eq(historyAuthorSuggestions([]), []);
+  eq(historyAuthorSuggestions(null), []);
+  eq(historyAuthorSuggestions("ivan.p"), [], "a string is not a list");
+});
+
 check("THE SCOPE: no query can name a broker", () => {
   // Every filter a broker can set, at once.
   const query = buildHistoryQuery(
@@ -172,6 +211,7 @@ check("THE SCOPE: no query can name a broker", () => {
       date: "2026-12-05",
       dateFrom: "2026-12-01",
       dateTo: "2026-12-08",
+      author: "ivan.p",
       policyNumber: "123",
       blancNumber: "174505",
       carNumber: "CB1234AB",
@@ -186,6 +226,7 @@ check("THE SCOPE: no query can name a broker", () => {
     "date",
     "dateFrom",
     "dateTo",
+    "author",
     "policyNumber",
     "blancNumber",
     "carNumber",

@@ -30,6 +30,7 @@ const HISTORY_STORAGE_KEY = "historySearch";
 const state = {
   filters: Object.assign(defaultHistoryRange(), {
     date: "",
+    author: "",
     policyNumber: "",
     blancNumber: "",
     carNumber: "",
@@ -39,6 +40,12 @@ const state = {
   }),
   sort: { key: "CreationDate", dir: "desc" },
   rows: [],
+  // The accounts this broker may filter by - sent by the server with the rows
+  // (see historyFilters.js), because only the server can say who REQUESTED a
+  // policy. `authorsKnown` is false only when an older server did not send the
+  // list at all: the field then says so instead of pretending to filter.
+  authors: [],
+  authorsKnown: false,
   totals: { count: 0, priced: 0, price: null, otherCurrency: 0 },
   broker: null,
   limit: HISTORY_PAGE_LIMIT,
@@ -140,6 +147,19 @@ async function loadHistory() {
     state.totals = data.totals || state.totals;
     state.broker = data.broker || state.broker;
     state.limit = Number(data.limit) || HISTORY_PAGE_LIMIT;
+    // The accounts the author field may offer. The server sends them with the
+    // rows (it is the only place that knows who REQUESTED a policy), scoped to
+    // this broker's session, so nothing else can end up in the list.
+    state.authorsKnown = Array.isArray(data.authors);
+    state.authors = state.authorsKnown ? historyAuthorSuggestions(data.authors) : [];
+    // The account's price visibility decides whether the Bills tab exists at all
+    // (renderer/appShell.js). This page is told it here, so the pills are drawn
+    // again only when the answer actually changed.
+    const sawPrices = brokerSeesPrices();
+    rememberPriceVisibility(Boolean(state.broker && state.broker.hidePrices));
+    if (brokerSeesPrices() !== sawPrices) renderBrokerNav(Nav, "history");
+    refreshAuthorSuggestions();
+    applyAuthorAvailability();
   } catch (err) {
     if (seq !== loadSeq) return;
     console.error("Failed to load the history:", err);
@@ -161,6 +181,46 @@ let loadSeq = 0;
 // ---------------------------------------------------------------------------
 
 let filterInputs = null;
+
+// The <datalist> of the author field. It is refilled whenever the server sends a
+// new list of the accounts this broker may filter by.
+let authorSuggestions = null;
+
+/** The accounts the server allows, as the field's suggestions. */
+function refreshAuthorSuggestions() {
+  if (!authorSuggestions) return;
+  authorSuggestions.replaceChildren(
+    ...state.authors.map((name) => el("option", null, { value: name }))
+  );
+}
+
+/** Whether the broker is narrowing the list by the account that requested it. */
+function authorFilterText() {
+  return historyText(state.filters.author);
+}
+
+/**
+ * Say so when this server cannot filter by author.
+ *
+ * The author list arrives with the rows; a server that does not send it cannot
+ * answer the filter either (the parameter would be ignored and the table would
+ * look unfiltered), so the field is disabled with an explanation instead of
+ * silently doing nothing. It is applied again after every load, because the
+ * filter bar is drawn before the first answer arrives.
+ */
+function applyAuthorAvailability(field) {
+  // The filter bar is built before it is in the page, so the field can be passed
+  // in; after a load it is looked up by id instead.
+  const input = field || document.getElementById("HistoryAuthorInput");
+  if (!input) return;
+  const unavailable = !state.authorsKnown && !state.loading && !state.error;
+  input.disabled = unavailable;
+  input.title = unavailable ? t("history.authorUnavailable") : "";
+  input.placeholder = unavailable
+    ? t("history.authorUnavailable")
+    : t("history.authorPlaceholder");
+}
+
 
 /** The filters, as inputs. Each carries the field it updates. */
 function filterBar() {
@@ -226,6 +286,54 @@ function filterBar() {
   textInput("blancNumber", "history.blancNumber", 20);
   textInput("carNumber", "history.carNumber", 20);
 
+  // The AUTHOR - who REQUESTED the policy: the login of this broker that sent
+  // the request the policy answers (never the office account that saved it). The
+  // server answers it, so the field is part of the search like the numbers above:
+  // Enter or a picked suggestion runs it. Its suggestions come from the response
+  // (state.authors), which is read with the session's broker id - another
+  // broker's accounts can never appear there.
+  const author = el("input", null, {
+    type: "text",
+    id: "HistoryAuthorInput",
+    value: state.filters.author || "",
+    list: "HistoryAuthorOptions",
+    placeholder: t("history.authorPlaceholder"),
+    "aria-label": t("history.author"),
+    maxlength: "45",
+    autocomplete: "off",
+    spellcheck: "false",
+  });
+  authorSuggestions = el("datalist", null, { id: "HistoryAuthorOptions" });
+  author.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    void loadHistory();
+  });
+  // Picking a suggestion fills the field with one of the accounts the server
+  // offered, so that search runs at once - the way picking a day in the calendar
+  // does. Typing does not: Enter or the Search button asks.
+  author.addEventListener("input", () => {
+    const value = author.value.trim();
+    const picked = state.authors.some(
+      (name) => name.toLowerCase() === value.toLowerCase()
+    );
+    if (!picked) return;
+    state.filters.author = author.value;
+    rememberSearch();
+    void loadHistory();
+  });
+  // A suggestion picked from the list (or the field left after typing) runs the
+  // search by itself, the way picking a day in the calendar does.
+  author.addEventListener("change", () => {
+    state.filters.author = author.value;
+    rememberSearch();
+    void loadHistory();
+  });
+  addField("author", "history.author", author);
+  bar.appendChild(authorSuggestions);
+  refreshAuthorSuggestions();
+  applyAuthorAvailability(author);
+
   const kind = el("select");
   kind.appendChild(el("option", t("history.any"), { value: "" }));
   for (const value of HISTORY_KINDS) {
@@ -274,6 +382,7 @@ function filterBar() {
   clearButton.addEventListener("click", () => {
     Object.assign(state.filters, defaultHistoryRange(), {
       date: "",
+      author: "",
       policyNumber: "",
       blancNumber: "",
       carNumber: "",
@@ -287,8 +396,19 @@ function filterBar() {
   });
   const applyButton = el("button", t("history.search"), { type: "button" });
   applyButton.addEventListener("click", () => void loadHistory());
+
+  // The export saves what the table is showing (see exportHistory below), so it
+  // sits with the two filters' buttons rather than in a bar of its own.
+  const exportButton = el("button", t("history.export"), {
+    type: "button",
+    class: "secondary",
+    title: t("history.exportHint"),
+  });
+  exportButton.addEventListener("click", () => void exportHistory(exportButton));
+
   actions.appendChild(clearButton);
   actions.appendChild(applyButton);
+  actions.appendChild(exportButton);
   bar.appendChild(actions);
 
   return bar;
@@ -310,21 +430,12 @@ function render() {
   renderHeader();
   renderBrokerNav(Nav, "history");
 
-  const toolbar = el("div", null, { class: "page-head" });
-  const heading = el("div", null, { class: "page-heading" });
-  heading.appendChild(el("h2", t("history.title")));
-  toolbar.appendChild(heading);
-  toolbar.appendChild(el("div", null, { class: "spacer" }));
-
-  const refresh = el("button", t("refresh"), { type: "button", class: "secondary" });
-  refresh.addEventListener("click", () => void loadHistory());
-  toolbar.appendChild(refresh);
-
-  const note = el("p", null, { class: "history-note", id: "HistoryNote" });
+  // No page head and no refresh button: the filters ARE the page (they sit at the
+  // top and the table fills the rest of the window), and a search runs by itself -
+  // a refresh would only repeat what picking a filter already does.
   const results = el("div", null, { id: "HistoryResults" });
 
-  Content.replaceChildren(toolbar, note, filterBar(), results);
-  applyNote();
+  Content.replaceChildren(filterBar(), results);
   refreshResults();
 }
 
@@ -334,16 +445,31 @@ function render() {
 
 // The columns of the table. `prices` marks the one an account may not see: it is
 // left out entirely (not blanked) when the server says prices are hidden.
+// `type` and `width` are for the Excel export (renderer/HistoryPage.js ->
+// src/xlsx.js): the day goes into the file as a real date and the price as a real
+// number, so the column can be added up in Excel.
 const HISTORY_COLUMNS = [
-  { key: "CreationDate", labelKey: "history.columns.date" },
-  { key: "PolicyNumber", labelKey: "history.columns.policy" },
-  { key: "BlancNumber", labelKey: "history.columns.blanc", number: true },
-  { key: "CarNumber", labelKey: "history.columns.car" },
-  { key: "Kind", labelKey: "history.columns.kind" },
-  { key: "Price", labelKey: "history.columns.price", number: true, prices: true },
-  { key: "PaymentType", labelKey: "history.columns.payment" },
-  { key: "Annulled", labelKey: "history.columns.status" },
+  { key: "CreationDate", labelKey: "history.columns.date", type: "date", width: 12 },
+  { key: "PolicyNumber", labelKey: "history.columns.policy", width: 20 },
+  { key: "BlancNumber", labelKey: "history.columns.blanc", number: true, width: 12 },
+  { key: "CarNumber", labelKey: "history.columns.car", width: 15 },
+  { key: "Kind", labelKey: "history.columns.kind", width: 24 },
+  {
+    key: "Price",
+    labelKey: "history.columns.price",
+    number: true,
+    prices: true,
+    type: "money",
+    width: 12,
+  },
+  { key: "PaymentType", labelKey: "history.columns.payment", width: 14 },
+  { key: "Annulled", labelKey: "history.columns.status", width: 12 },
 ];
+
+/** The columns this account may see: a hidden-prices account gets no price. */
+function visibleHistoryColumns(columns) {
+  return (columns || []).filter((column) => !column.prices || pricesVisible());
+}
 
 /** "08/12/2026" in the broker's own language; the raw value if it is unusable. */
 function formatHistoryDay(value) {
@@ -415,10 +541,14 @@ function historyHeaderCell(column) {
   return cell;
 }
 
+/**
+ * The table for the rows the server sent, in the order the clicked column asks
+ * for.
+ *
+ * @returns {HTMLElement}
+ */
 function historyTable() {
-  const visibleColumns = HISTORY_COLUMNS.filter(
-    (column) => !column.prices || pricesVisible()
-  );
+  const visibleColumns = visibleHistoryColumns(HISTORY_COLUMNS);
 
   const wrapper = el("div", null, { class: "history-table-wrap" });
   const table = el("table", null, { class: "history-table" });
@@ -455,29 +585,17 @@ function historyTable() {
   return wrapper;
 }
 
-/** The line under the heading: whose history this is, and what is hidden. */
-function applyNote() {
-  const note = document.getElementById("HistoryNote");
-  if (!note) return;
-  const parts = [];
-  if (state.broker && (state.broker.name || state.broker.code)) {
-    parts.push(
-      state.broker.code
-        ? `${state.broker.name} (${state.broker.code})`
-        : String(state.broker.name)
-    );
-  }
-  if (state.broker && state.broker.hidePrices) {
-    parts.push(t("history.pricesHidden"));
-  }
-  note.textContent = parts.join(" · ");
-  note.style.display = parts.length ? "" : "none";
-}
-
-/** "12 policies · €1 240,00", plus what the search could not add up. */
+/**
+ * "12 policies · €1 240,00", plus what the search could not add up.
+ *
+ * The figures are the server's own: every filter - the author included - was
+ * applied by GET /client/insurances, so `state.totals` describes exactly the rows
+ * in `state.rows`.
+ */
 function historyTotals() {
   const box = el("div", null, { class: "history-totals", "aria-live": "polite" });
-  const count = Number(state.totals && state.totals.count) || 0;
+  const totals = state.totals;
+  const count = Number(totals && totals.count) || 0;
 
   const countText = el("span");
   countText.appendChild(document.createTextNode(`${t("history.totalsCount")} `));
@@ -486,14 +604,14 @@ function historyTotals() {
 
   // A hidden-prices account gets no sum at all: the server sends null, so there
   // is no figure to print (and "0,00" would be a lie).
-  if (pricesVisible() && state.totals && state.totals.price !== null) {
+  if (pricesVisible() && totals && totals.price !== null && totals.price !== undefined) {
     const priceText = el("span");
     priceText.appendChild(document.createTextNode(`${t("history.totalsSum")} `));
-    priceText.appendChild(el("strong", formatEuro(state.totals.price, getLang())));
+    priceText.appendChild(el("strong", formatEuro(totals.price, getLang())));
     box.appendChild(priceText);
   }
 
-  const other = Number(state.totals && state.totals.otherCurrency) || 0;
+  const other = Number(totals && totals.otherCurrency) || 0;
   if (other > 0) {
     box.appendChild(el("span", fmt(t("history.totalsOtherCurrency"), { n: other })));
   }
@@ -523,7 +641,6 @@ function historySkeleton() {
 function refreshResults() {
   const host = document.getElementById("HistoryResults");
   if (!host) return;
-  applyNote();
 
   if (state.loading) {
     host.replaceChildren(historySkeleton());
@@ -534,10 +651,162 @@ function refreshResults() {
     return;
   }
   if (state.rows.length === 0) {
-    host.replaceChildren(historyEmpty(t("history.empty")));
+    // An author filter that matched nothing is its own answer: the account
+    // exists, it simply has no policy in what the other filters allow.
+    const author = authorFilterText();
+    host.replaceChildren(
+      historyEmpty(
+        author
+          ? fmt(t("history.authorNoResults"), { name: author })
+          : t("history.empty")
+      )
+    );
     return;
   }
   host.replaceChildren(historyTable(), historyTotals());
+}
+
+// ---------------------------------------------------------------------------
+// Excel export
+//
+// The table is handed to the main process as a plain sheet description and it
+// writes a real .xlsx (src/xlsx.js). Nothing is sent to the server: the file is
+// the rows this page already has in hand, and the broker chooses where it goes in
+// the save dialog.
+// ---------------------------------------------------------------------------
+
+/**
+ * One cell of the export, typed the way the workbook writer understands: the day
+ * as the ISO day it can turn into a date, a price as a number Excel can add up,
+ * and the words the table shows ("Гранична", "Активна") for everything else.
+ */
+function historyExportValue(column, row) {
+  const value = row ? row[column.key] : null;
+  switch (column.key) {
+    case "CreationDate":
+      // The local calendar day of the timestamp, exactly as the cell prints it.
+      // (historyDay() would read an empty value as 1970-01-01.)
+      if (value === null || value === undefined || value === "") return "";
+      return historyDay(value);
+    case "Kind":
+      return t(historyKindKey(value));
+    case "PaymentType":
+      return t(historyPaymentKey(value));
+    case "Annulled":
+      return t(
+        historyRowAnnulled(row) ? "history.statusAnnulled" : "history.statusLive"
+      );
+    case "Price": {
+      const amount = Number(value);
+      const missing =
+        value === null || value === undefined || value === "" || !Number.isFinite(amount);
+      return missing ? null : amount;
+    }
+    default:
+      return value === null || value === undefined ? "" : String(value);
+  }
+}
+
+/**
+ * The sheet the export writes: the columns the table shows (a hidden-prices
+ * account has no price column, so the file has none either), the rows the table is
+ * showing - every filter, the author included, was applied by the server - in the
+ * order it is sorted in, and the same totals that sit under it.
+ */
+function historyExportSheet() {
+  const columns = visibleHistoryColumns(HISTORY_COLUMNS);
+  const rows = sortHistoryRows(state.rows, state.sort).map((row) =>
+    columns.map((column) => historyExportValue(column, row))
+  );
+  return {
+    name: t("history.exportSheetName"),
+    columns: columns.map((column) => ({
+      header: t(column.labelKey),
+      type: column.type || "text",
+      width: column.width,
+    })),
+    rows,
+    footer: historyExportFooter(),
+    notes: historyExportNotes(),
+  };
+}
+
+/** The two figures under the table, as the workbook's own rows. */
+function historyExportFooter() {
+  const totals = state.totals;
+  const count = Number(totals && totals.count) || 0;
+  const footer = [
+    { label: t("history.totalsCount"), value: count, type: "number" },
+  ];
+  // A hidden-prices account has no sum in the table either, so it has none here.
+  if (pricesVisible() && totals && totals.price !== null && totals.price !== undefined) {
+    footer.push({
+      label: t("history.totalsSum"),
+      value: totals.price,
+      type: "money",
+    });
+  }
+  return footer;
+}
+
+/** What the totals leave out - the same lines the table prints under them. */
+function historyExportNotes() {
+  const notes = [];
+  const other = Number(state.totals && state.totals.otherCurrency) || 0;
+  if (other > 0) notes.push(fmt(t("history.totalsOtherCurrency"), { n: other }));
+  if (state.rows.length >= state.limit) {
+    notes.push(fmt(t("history.limitReached"), { n: state.limit }));
+  }
+  return notes;
+}
+
+/** "history-2026-12-01_2026-12-10.xlsx": the file offered in the save dialog. */
+function historyExportFileName() {
+  const day = historyText(state.filters.date);
+  const from = historyText(state.filters.dateFrom);
+  const to = historyText(state.filters.dateTo);
+  const range = day || (from && to ? `${from}_${to}` : from || to);
+  return `history-${range || historyDay(new Date())}.xlsx`;
+}
+
+/**
+ * Save what the table shows as an .xlsx. The main process builds and writes the
+ * file (src/xlsx.js), so the only thing that can be said here is what happened:
+ * a cancelled save dialog is not news, and a failure is a toast.
+ */
+async function exportHistory(button) {
+  if (state.loading) return;
+  if (state.rows.length === 0) {
+    // Nothing on screen yet: say so instead of saving an empty workbook.
+    toast(t("history.exportEmpty"));
+    return;
+  }
+  if (!window.bridge || typeof window.bridge.ExportExcel !== "function") {
+    toast(t("history.exportUnavailable"), "error");
+    return;
+  }
+
+  const label = button.textContent;
+  button.disabled = true;
+  button.textContent = t("history.exporting");
+  try {
+    const result = await window.bridge.ExportExcel({
+      filename: historyExportFileName(),
+      sheet: historyExportSheet(),
+    });
+    if (result && result.canceled) return;
+    if (!result || result.ok !== true) {
+      throw new Error((result && result.error) || t("history.exportFailed"));
+    }
+    const saved = String(result.path || "").split(/[\\/]/).pop();
+    toast(fmt(t("history.exportSaved"), { name: saved }), "success");
+  } catch (err) {
+    console.error("Failed to export the history:", err);
+    toast((err && err.message) || t("history.exportFailed"), "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = label;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -548,7 +817,7 @@ function init() {
   render();
   void loadHistory();
   // Coming back to the window after the office wrote a policy: read it again,
-  // instead of making the broker press Refresh.
+  // instead of making the broker run the search again.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") void loadHistory();
   });

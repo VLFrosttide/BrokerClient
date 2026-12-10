@@ -50,6 +50,10 @@ export const ALLOWED_PAGES = [
   "renderer/RegisterPage/RegisterPage.html",
   "renderer/RequestsPage/RequestsPage.html",
   "renderer/HistoryPage/HistoryPage.html",
+  // The bills of the closed periods and the balance they are settled against
+  // (Requests/BrokerBills.js on the server, renderer/BillsPage). Only an account
+  // that sees prices is offered the tab; the page refuses politely otherwise.
+  "renderer/BillsPage/BillsPage.html",
   // What the office sent to this broker account (Requests/Notifications.js on
   // the server, renderer/NotificationsPage).
   "renderer/NotificationsPage/NotificationsPage.html",

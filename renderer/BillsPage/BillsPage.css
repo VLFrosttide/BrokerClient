@@ -1,0 +1,199 @@
+/* The Bills tab: the bills of the periods the office closed, and the balance they
+   are settled against.
+   The page reuses the shared shell (app.css: header, #Content, the table look).
+   Only what is new is here. */
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* The summary keeps its height; the list of bills takes what is left and scrolls
+   inside itself, with its header row pinned - a year of periods never pushes the
+   figures off the screen. */
+#Content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 18px;
+}
+
+.bills-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ---------------------------------------------------------------------------
+   The figures: outstanding, balance, the current period
+   --------------------------------------------------------------------------- */
+
+.bills-summary {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px 28px;
+  padding: 14px 16px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+}
+
+.bills-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.bills-figure-label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+.bills-figure-value {
+  font-size: 19px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+/* Owed money is the one figure a broker must not miss; a settled bill is not. */
+.bills-figure.is-due .bills-figure-value {
+  color: #ffb4af;
+}
+.bills-figure.is-settled .bills-figure-value {
+  color: #9fe0a7;
+}
+.bills-figure-note {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.bills-note {
+  flex: 1 1 100%;
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #ffd27d;
+}
+
+/* ---------------------------------------------------------------------------
+   The list
+   --------------------------------------------------------------------------- */
+
+.bills-table-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+.bills-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.bills-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  white-space: nowrap;
+}
+.bills-table td {
+  white-space: nowrap;
+  vertical-align: top;
+}
+.bills-table .is-number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A paid period is history: dimmed, so the unpaid ones are what the eye lands on. */
+.bills-table tr.is-paid td {
+  color: var(--muted);
+}
+.bills-period {
+  font-variant-numeric: tabular-nums;
+}
+.bills-amount strong {
+  color: var(--text);
+}
+.bills-table tr.is-paid .bills-amount strong {
+  color: var(--muted);
+}
+.bills-cell-note {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.bills-status {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  border: 1px solid var(--panel-border);
+}
+.bills-status.is-open {
+  border-color: rgba(229, 83, 75, 0.6);
+  color: #ffb4af;
+}
+.bills-status.is-paid {
+  border-color: rgba(63, 185, 80, 0.5);
+  color: #9fe0a7;
+}
+
+/* ---------------------------------------------------------------------------
+   Empty, loading, refused, failed
+   --------------------------------------------------------------------------- */
+
+.bills-empty {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 34px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  border: 1px dashed var(--panel-border);
+  border-radius: 10px;
+}
+.bills-empty p {
+  margin: 0;
+}
+.bills-empty.error {
+  color: #ffb4af;
+  border-color: rgba(229, 83, 75, 0.5);
+}
+
+.bills-skeleton {
+  height: 13px;
+  margin: 10px 14px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--bg-soft) 25%,
+    var(--panel-border) 45%,
+    var(--bg-soft) 65%
+  );
+  background-size: 240% 100%;
+  animation: bills-sweep 1.2s ease-in-out infinite;
+}
+@keyframes bills-sweep {
+  from {
+    background-position: 140% 0;
+  }
+  to {
+    background-position: -40% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bills-skeleton {
+    animation: none;
+  }
+}

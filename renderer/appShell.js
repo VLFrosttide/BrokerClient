@@ -13,15 +13,25 @@
 const BROKER_PAGES = {
   requests: "renderer/RequestsPage/RequestsPage.html",
   history: "renderer/HistoryPage/HistoryPage.html",
+  bills: "renderer/BillsPage/BillsPage.html",
   notifications: "renderer/NotificationsPage/NotificationsPage.html",
 };
 
-// The tabs, in the order they are drawn. `priceVisibility` marks the tabs that
-// only exist for an account that sees prices (they come later, with Bills); the
-// History tab shows the same policies with the price column empty instead.
+// The tabs, in the order they are drawn. `prices: true` marks the tabs that only
+// exist for an account that sees prices (see brokerSeesPrices below); the History
+// tab shows the same policies with the price column empty instead.
 const BROKER_NAV_ITEMS = [
   { key: "requests", labelKey: "nav.requests", page: BROKER_PAGES.requests },
   { key: "history", labelKey: "nav.history", page: BROKER_PAGES.history },
+  // What this broker owes for the periods the office closed, and the balance those
+  // bills are settled against. It is money, so an account that works without prices
+  // never sees the pill (the server decides that: brokers.HidePrices).
+  {
+    key: "bills",
+    labelKey: "nav.bills",
+    page: BROKER_PAGES.bills,
+    prices: true,
+  },
   // What the office sent to this account. `badge: true` draws the unread count
   // on the pill, so a broker who is working on the Requests board still sees
   // that something is waiting.
@@ -66,18 +76,99 @@ function loadBrokerPage(page) {
   window.location.href = page;
 }
 
+// ---------------------------------------------------------------------------
+// Price visibility - whether the Bills tab exists for this account
+//
+// The server decides it (brokers.HidePrices, and a sub-broker whose price list is
+// not set up yet): an account that works without prices is not offered bills or a
+// balance at all. The pills, however, are drawn before the page has asked the
+// server anything, so the last answer this computer was given is kept in
+// localStorage - per ACCOUNT, because two logins of the same broker are two
+// entries and the answer belongs to the broker.
+//
+// The History page learns it from GET /client/insurances and the Bills page from
+// GET /account; both call rememberPriceVisibility. A computer that has never been
+// told asks /account once (see askPriceVisibility).
+// ---------------------------------------------------------------------------
+
+const PRICE_VISIBILITY_PREFIX = "hidePrices:";
+
+// Asked at most once per page load, so an account whose answer never arrives
+// cannot turn the pills into a loop of requests.
+let priceVisibilityAsked = false;
+
+function priceVisibilityKey() {
+  const username = typeof getUsername === "function" ? getUsername() : "";
+  return `${PRICE_VISIBILITY_PREFIX}${username}`;
+}
+
+/** Remember what the server said: true = this account sees no prices. */
+function rememberPriceVisibility(hidePrices) {
+  try {
+    localStorage.setItem(priceVisibilityKey(), hidePrices ? "1" : "0");
+  } catch {
+    // storage blocked: the pills fall back to "sees prices", and the page itself
+    // still knows the truth from its own answer
+  }
+}
+
+/** "1"/"0", or null when this computer has never been told. */
+function storedPriceVisibility() {
+  try {
+    return localStorage.getItem(priceVisibilityKey());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether the account sees prices. Unknown counts as "yes": a fresh account sees
+ * prices unless the server says otherwise, and the page that opens re-checks.
+ */
+function brokerSeesPrices() {
+  return storedPriceVisibility() !== "1";
+}
+
+// The tabs this account gets: the price-only ones drop out when prices are hidden.
+function brokerNavItems() {
+  return BROKER_NAV_ITEMS.filter((item) => !item.prices || brokerSeesPrices());
+}
+
+/**
+ * Learn the answer once (GET /account) when this computer has never seen it, then
+ * draw the pills again. A failure leaves the value unknown: the tab stays on the
+ * list and the page it opens asks the server itself.
+ */
+async function askPriceVisibility(host, activeKey, counts) {
+  try {
+    if (typeof api !== "function") return;
+    const account = await api("/account");
+    if (account && typeof account === "object" && "hidePrices" in account) {
+      rememberPriceVisibility(Boolean(account.hidePrices));
+    }
+  } catch (err) {
+    console.error("Could not read the account's price visibility:", err);
+  } finally {
+    // The page may have replaced the nav meanwhile (a re-render): only touch a
+    // host that is still in the document.
+    if (host && host.isConnected !== false) {
+      renderBrokerNav(host, activeKey, counts);
+    }
+  }
+}
+
 /**
  * Draw the pills into `host` (the page's <nav id="Nav">).
  *
  * @param {HTMLElement} host
- * @param {string} activeKey  "requests" | "history" | "notifications"
+ * @param {string} activeKey  "requests" | "history" | "bills" | "notifications"
  * @param {Object<string, number>} [counts]  Live counts per tab, e.g.
  *   `{ notifications: 3 }`. A tab without one falls back to the last count this
  *   computer stored (see rememberNotificationBadge).
  */
 function renderBrokerNav(host, activeKey, counts) {
   if (!host) return;
-  const buttons = BROKER_NAV_ITEMS.map((item) => {
+  const buttons = brokerNavItems().map((item) => {
     const active = item.key === activeKey;
     const button = el("button", t(item.labelKey), {
       class: active ? "nav-btn active" : "nav-btn",
@@ -105,4 +196,12 @@ function renderBrokerNav(host, activeKey, counts) {
     return button;
   });
   host.replaceChildren(...buttons);
+
+  // The first page of a fresh account: nothing here knows yet whether the Bills
+  // tab exists, so ask once and draw the pills again with the truth.
+  if (storedPriceVisibility() === null && !priceVisibilityAsked) {
+    priceVisibilityAsked = true;
+    void askPriceVisibility(host, activeKey, counts);
+  }
 }
+
