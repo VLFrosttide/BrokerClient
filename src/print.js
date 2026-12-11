@@ -22,13 +22,14 @@
 // named confidently, nothing is passed and Chromium prints on the system
 // default, which is the same printer.
 //
-// WHAT is printed: a PDF goes through the viewer as it is. An IMAGE (a scan the
-// office attached) does not: Chromium lays a bare image file out as a WEB PAGE -
-// shifted by the browser's own margin and sized by the off-screen print window
-// rather than the paper, which printed a 300 dpi A4 scan ~9x13 INCHES on an
-// 8.5x11 sheet: offset, cut at the right and bottom edges, the rest on a second
-// sheet. The image is printed from a page of our own (src/printSheet.js) that
-// fits it to the printable area, and the job asks for exactly that area.
+// WHAT is printed: an IMAGE (a scan the office attached) is printed from a page
+// of our own (src/printSheet.js) - a bare image file is laid out by Chromium as
+// a web page, shifted by the browser's own margin and sized by the off-screen
+// print window rather than the paper. A PDF goes through the viewer, which prints
+// it at 100 % of its own page box and no margins at all, so the page is first
+// fitted to the printer's paper (src/pdfFit.js, src/paperSize.js) - the same
+// shrink-and-centre Acrobat does, and the reason the same file printed from
+// Chrome is cut where Acrobat's print is whole.
 //
 // Every step is bounded (load, printer lookup, the job itself) and every print
 // writes a line per step to the client's log (userData/logs/network.log,
@@ -60,6 +61,8 @@ import {
   isImageFormat,
 } from "./documentBytes.js";
 import { imageSheet } from "./printSheet.js";
+import { paperFor } from "./paperSize.js";
+import { fitPdfToPaper } from "./pdfFit.js";
 
 const LOAD_TIMEOUT_MS = 15000;
 const PRINTERS_TIMEOUT_MS = 5000;
@@ -83,14 +86,32 @@ const PDF_SETTLE_MS = 150;
 // white pages the brokers reported.
 const PDF_VIEWER_ORIGIN = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai";
 
-// Runs inside the viewer: has it got the document, or still loading it?
+// Runs inside the viewer: has it got the document, or still loading it? The
+// size it reports is the page Chromium will print - the number that explains a
+// sheet that came out cut (a scan saved at pixel size is 87 x 124 INCHES).
 const PDF_VIEWER_PROBE = `(() => {
   const viewer = document.querySelector("pdf-viewer");
-  if (!viewer) return false;
+  if (!viewer) return null;
   const size = viewer.documentDimensions;
-  if (size && size.width > 0 && size.height > 0) return true;
-  return typeof viewer.pageCount === "number" && viewer.pageCount > 0;
+  const pages = typeof viewer.pageCount === "number" ? viewer.pageCount : 0;
+  if (size && size.width > 0 && size.height > 0) {
+    return { width: size.width, height: size.height, pages };
+  }
+  return pages > 0 ? { pages } : null;
 })()`;
+
+/** " (page 210 x 297 mm, 3 pages)" for the log, or "". */
+function describePage(report) {
+  if (!report) return "";
+  const parts = [];
+  if (report.width > 0 && report.height > 0) {
+    // The viewer reports CSS pixels at 96 dpi.
+    const mm = (px) => Math.round((px * 25.4) / 96);
+    parts.push(`page ${mm(report.width)} x ${mm(report.height)} mm`);
+  }
+  if (report.pages > 0) parts.push(`${report.pages} page${report.pages === 1 ? "" : "s"}`);
+  return parts.length ? ` (${parts.join(", ")})` : "";
+}
 
 // Runs inside an image or text document: has everything it needs arrived?
 const CONTENT_PROBE = `(async () => {
@@ -157,6 +178,11 @@ function delay(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Points as whole millimetres, for the log. */
+function mm(points) {
+  return Math.round((Number(points) || 0) / (72 / 25.4));
+}
+
 /** Reject with `message` if `promise` has not settled within `ms`. */
 function withTimeout(promise, ms, message) {
   return new Promise((resolve, reject) => {
@@ -215,7 +241,7 @@ function readWindowsDefaultPrinter() {
  * @param {Electron.WebContents} webContents
  * @param {(message: string) => void} log
  * @param {Object} [extra] Settings the document itself needs (an image page asks
- *   for the printable area; a PDF is left to the viewer's own defaults).
+ *   for the printable area; a PDF is fitted to the paper before the job starts).
  * @returns {Promise<{options: Object, printer: string}>} `printer` is "" when
  *   no default could be identified and Chromium's own default is used.
  * @throws when this machine has no printer at all (`code: "no-printer"`).
@@ -299,9 +325,11 @@ async function waitForPdfViewer(webContents, log) {
     if (frame) {
       sawFrame = true;
       try {
-        const ready = await frame.executeJavaScript(PDF_VIEWER_PROBE, true);
-        if (ready) {
-          log(`The PDF viewer reported the document after ${Date.now() - startedAt} ms.`);
+        const report = await frame.executeJavaScript(PDF_VIEWER_PROBE, true);
+        if (report) {
+          log(
+            `The PDF viewer reported the document after ${Date.now() - startedAt} ms${describePage(report)}.`
+          );
           return "ready";
         }
       } catch (err) {
@@ -413,18 +441,10 @@ export async function printDocument(file, options = {}) {
   const stamp = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
   const extension = FORMAT_EXTENSIONS[format] || path.extname(filename) || ".bin";
   const tempFile = path.join(tempDir, `${stamp}-document${extension}`);
-  fs.writeFileSync(tempFile, bytes);
-  const tempFiles = [tempFile];
 
-  // An image file printed as it is comes out offset, cut and spilling onto a
-  // second sheet: Chromium lays it out as a web page sized by this window.
-  let pageFile = tempFile;
-  if (isImage) {
-    pageFile = path.join(tempDir, `${stamp}-sheet.html`);
-    fs.writeFileSync(pageFile, imageSheet(path.basename(tempFile)), "utf8");
-    tempFiles.push(pageFile);
-    log(`Printing "${filename}" as an image, scaled to the sheet.`);
-  }
+  // Nothing is written yet: which paper the PDF has to be fitted to is decided
+  // from the printer first (below), so the files are tracked as they appear.
+  const tempFiles = [];
 
   const printWin = new BrowserWindow({
     show: false,
@@ -441,6 +461,7 @@ export async function printDocument(file, options = {}) {
       backgroundThrottling: false,
     },
   });
+
 
   /**
    * Drop the temp files and close the window.
@@ -473,6 +494,53 @@ export async function printDocument(file, options = {}) {
   };
 
   try {
+    // Which printer first: a PDF is written already fitted to that printer's
+    // paper, so the paper has to be known before the file exists.
+    const target = await printTarget(
+      printWin.webContents,
+      log,
+      // An image page is laid out against the paper by src/printSheet.js, so the
+      // job hands the printer the sheet edge and no guessed margins on top of it.
+      isImage ? { margins: { marginType: "printableArea" } } : {}
+    );
+
+    let printable = bytes;
+    // The paper the printer really has: a PDF is fitted to it, and an image page
+    // keeps clear of the border it reports (a class driver can claim it prints to
+    // the very edge and then let the hardware cut the picture).
+    const paper = isPdf || isImage ? await paperFor(target.printer) : null;
+
+    if (isPdf) {
+      // Chromium prints a PDF at 100 % with no margins (src/paperSize.js), so a
+      // page whose ink is closer to its edge than the printer can print is cut.
+      // The page is fitted to the paper here instead - and what Chromium then
+      // prints already fits.
+      const fitted = await fitPdfToPaper(bytes, paper);
+      if (fitted) {
+        printable = fitted.bytes;
+        log(
+          `Fitted "${filename}" to the paper: ${mm(paper.widthPt)} x ${mm(paper.heightPt)} mm` +
+            ` (${Math.round(fitted.scale * 100)}% of the page), ${mm(paper.insetPt)} mm clear on every edge.`
+        );
+      } else {
+        log(`Could not fit "${filename}" to the paper; printing it as it is.`);
+      }
+    }
+
+    fs.writeFileSync(tempFile, printable);
+    tempFiles.push(tempFile);
+
+    // An image file printed as it is comes out offset, cut and spilling onto a
+    // second sheet: Chromium lays it out as a web page sized by this window.
+    let pageFile = tempFile;
+    if (isImage) {
+      pageFile = path.join(tempDir, `${stamp}-sheet.html`);
+      const insetMm = mm(paper.insetPt);
+      fs.writeFileSync(pageFile, imageSheet(path.basename(tempFile), insetMm), "utf8");
+      tempFiles.push(pageFile);
+      log(`Printing "${filename}" as an image, ${insetMm} mm clear of the paper edge.`);
+    }
+
     const startedAt = Date.now();
     try {
       await withTimeout(
@@ -492,16 +560,6 @@ export async function printDocument(file, options = {}) {
       const err = new Error("The print window stopped before the document was printed");
       throw err;
     }
-
-    // An image page is laid out against the paper, so the job has to hand the
-    // printer the sheet edge: the printable area, and no guessed margins on top
-    // of the sheet's own. A PDF keeps the viewer's defaults it was always
-    // printed with.
-    const target = await printTarget(
-      printWin.webContents,
-      log,
-      isImage ? { margins: { marginType: "printableArea" } } : {}
-    );
 
     /** @type {{confirmed: boolean}} */
     const outcome = await new Promise((resolve, reject) => {

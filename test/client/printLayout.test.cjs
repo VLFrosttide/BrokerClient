@@ -77,6 +77,16 @@ async function main() {
     ok(!/img\s*\{[^}]*(?<!max-)height:\s*100%/.test(sheet), "the picture is stretched to the sheet");
   });
 
+  check("the picture never comes closer to the edge than the printer can print", () => {
+    // A class driver can claim a full-bleed printable area and let the hardware
+    // cut the picture; the sheet's own padding is the floor (src/paperSize.js).
+    const padded = imageSheet("scan.png", 6);
+    ok(/box-sizing:\s*border-box/.test(padded), "the padding would grow the page");
+    ok(/body\s*\{[^}]*padding:\s*6mm/.test(padded), "the picture is not kept off the edge");
+    ok(/body\s*\{[^}]*padding:\s*0mm/.test(imageSheet("scan.png")), "no inset is no inset");
+    ok(/img\s*\{[^}]*max-height:\s*100%/.test(padded), "the picture ignores the inset");
+  });
+
   check("the sheet carries the image that was written next to it", () => {
     ok(sheet.includes('src="./123-abc-document.png"'), "the image is not on the page");
     ok(/display:\s*flex/.test(sheet), "the picture is not centred on the sheet");
@@ -108,13 +118,46 @@ async function main() {
       /margins:\s*\{\s*marginType:\s*"printableArea"\s*\}/.test(PRINT_SOURCE),
       "the sheet is printed with the job's own margins on top of it"
     );
-    // Only the image page asks for it: a PDF keeps the settings it was always
-    // printed with, so the fix cannot change the paperwork that already worked.
-    ok(/isImage \? \{ margins:/.test(PRINT_SOURCE), "the margins are applied to every document");
+    // Only the image page asks for it: a PDF must keep DEFAULT margins, because
+    // Electron only keeps the fit-to-printable-area scaling when the margins are
+    // default (patches/chromium/printing.patch -> InitPrintSettings). Printable
+    // area margins on a PDF print it at 100% and cut it again.
+    ok(/isImage\s*\?\s*\{\s*margins:/.test(PRINT_SOURCE), "the margins are applied to every document");
+    ok(
+      !/isPdf\s*\?\s*\{\s*margins:/.test(PRINT_SOURCE),
+      "a PDF is given non-default margins, which switches its fit scaling off"
+    );
+  });
+
+  check("a PDF is fitted to the printer's paper before it is printed", () => {
+    // Chromium prints a PDF at 100% of its page box (kSourceSize) and ignores
+    // margins and scaleFactor, so the shrink has to happen in the file itself -
+    // src/pdfFit.js, with the paper from src/paperSize.js.
+    ok(/from "\.\/pdfFit\.js"/.test(PRINT_SOURCE), "the fitter is never used");
+    ok(/from "\.\/paperSize\.js"/.test(PRINT_SOURCE), "the printer's paper is never read");
+    ok(/fitPdfToPaper\(bytes, paper\)/.test(PRINT_SOURCE), "the document is not fitted");
+    ok(/paperFor\(target\.printer\)/.test(PRINT_SOURCE), "the paper does not come from the printer");
+    ok(
+      PRINT_SOURCE.indexOf("fitPdfToPaper(bytes, paper)") < PRINT_SOURCE.indexOf("loadFile(pageFile)"),
+      "the document is fitted after it was opened, which is too late"
+    );
+    ok(/printable = fitted\.bytes/.test(PRINT_SOURCE), "the fitted bytes are thrown away");
+    ok(/fs\.writeFileSync\(tempFile, printable\)/.test(PRINT_SOURCE), "the original bytes are written");
+    // A document the fitter cannot read is still printed: the job degrades to
+    // what the client always did instead of failing.
+    ok(/printing it as it is/.test(PRINT_SOURCE), "an unfit document is not printed at all");
+  });
+
+  check("the log says which page the printer was given", () => {
+    // "The PDF viewer reported the document after 256 ms (page 874 x 1237 mm)."
+    ok(/documentDimensions/.test(PRINT_SOURCE), "the page size is never read");
+    ok(/describePage\(/.test(PRINT_SOURCE), "the page size never reaches the log");
+    ok(/25\.4\)\s*\/\s*96/.test(PRINT_SOURCE), "CSS pixels are not turned into millimetres");
   });
 
   check("the page and the image are both cleaned up", () => {
-    ok(/const tempFiles = \[tempFile\]/.test(PRINT_SOURCE), "the sheet is not tracked");
+    ok(/const tempFiles = \[\]/.test(PRINT_SOURCE), "the temp files are not tracked");
+    ok(/tempFiles\.push\(tempFile\)/.test(PRINT_SOURCE), "the document is never tracked");
     ok(/tempFiles\.push\(pageFile\)/.test(PRINT_SOURCE), "the sheet is never tracked");
     ok(
       /for \(const temp of tempFiles\)[\s\S]{0,200}?unlinkSync/.test(PRINT_SOURCE),

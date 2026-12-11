@@ -70,12 +70,36 @@ matched against the installed printers (`src/printerName.js`).
 
 A PDF is printed through Electron's built-in viewer in an off-screen window. The
 viewer reports the document on its own schedule - measured on Electron 45.5.0 it
-is empty for the first ~50 ms, the plugin is attached at ~100 ms, and only from
+is empty for the first ~50 ms, the plugin is attached at ~100 ms, and from
 ~250 ms does it know the document - and printing before that is what produces
 **blank/white sheets** (or a sheet with only the first page). The job therefore
 waits for the viewer to report the document (`PDF_VIEWER_PROBE` in
 `src/print.js`) instead of printing as soon as the file is loaded; the log records
-how long that took.
+how long that took and the page size the viewer reported, which is the number
+that explains a sheet that came out cut.
+
+Chromium prints PDFs at **100 % of the document's own page box**. Its scaling
+option for a PDF frame is `kSourceSize`, where HTML gets "shrink and centre"
+(`patches/chromium/printing.patch` → `PrintRenderFrameHelper::InitPrintSettings`),
+and neither `margins` nor `scaleFactor` is applied to a PDF (measured on
+Electron 45.5.0: a page came out 1:1, offsets and all). A page whose ink is closer
+to the edge than the printer can print is therefore **cut** - the brokers'
+invoices carry a header band 4.4 mm from the edge, and a laser printer stops at
+about 5 mm. Acrobat asks the driver for its paper and printable area and fits the
+page into it first, which is exactly why the same file prints whole from Acrobat
+and cut from Chrome.
+
+So the client does that itself before the job starts: `src/paperSize.js` asks
+Windows for the printer's paper and printable area (the same DEVMODE Acrobat
+reads - Canon MF410: A4, 5 mm border; Brother DCP-L2510D: Letter, 4.2 mm), and
+`src/pdfFit.js` redraws every page onto that paper, shrunk and centred until it
+clears the printable area (never stretched, never cropped) - measured on the real
+document: 94 % of the page, 6 mm clear on every edge. The pages are embedded as
+Form XObjects, so the document stays **vector**. A file the fitter cannot read
+(damaged, encrypted) is printed as it is, exactly as before, and the log says so.
+
+Chromium then prints a page that already fits, whatever it does with margins and
+paper sizes.
 
 Electron does not always report the result of a silently printed PDF
 ([electron/electron#47272](https://github.com/electron/electron/issues/47272));
@@ -100,8 +124,10 @@ offset and the page is cut" report. The image is printed from a page of its own
 (`src/printSheet.js`) instead: no browser margin, the picture shrunk - never
 stretched, never cropped - to fit the printable area, centred, and the job asks
 for exactly that area (`margins.printableArea`). The same scan then prints as one
-sheet, 520x736 pt inside the 556x736 pt the printer can reach. PDFs are untouched
-and keep the viewer's own settings.
+sheet, 520x736 pt inside the 556x736 pt the printer can reach. An image page asks
+for the printable area on purpose: it lays itself out against the sheet, so
+Electron's own scaling is not wanted there (see the PDF note above for why it is
+wanted there).
 
 Every step of every job is appended to `userData/logs/network.log` under the
 `print` channel - the printer chosen, how long the document took to open and for

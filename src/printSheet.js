@@ -38,10 +38,15 @@ function escapeAttribute(value) {
  * A printable page carrying one image.
  *
  * @param {string} imageFileName  The image next to the sheet, as written to disk.
+ * @param {number} [insetMm]  How far from the paper edge the picture must stay.
+ *   The job asks Chromium for the printer's printable area, but a class driver
+ *   may claim it can print to the very edge and then let the hardware cut the
+ *   picture (src/paperSize.js knows the real border). This is the floor.
  * @returns {string} the HTML of the page.
  */
-export function imageSheet(imageFileName) {
+export function imageSheet(imageFileName, insetMm = 0) {
   const src = escapeAttribute(imageFileName);
+  const inset = Math.max(0, Number(insetMm) || 0);
   return `<!doctype html>
 <html>
 <head>
@@ -50,7 +55,8 @@ export function imageSheet(imageFileName) {
 <style>
   /* No browser margin: the printable area is the page. */
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; }
-  body { display: flex; align-items: center; justify-content: center; }
+  /* The padding is inside the page box, so it never grows the sheet. */
+  body { box-sizing: border-box; padding: ${inset}mm; display: flex; align-items: center; justify-content: center; }
   /* Fit the sheet, keep the picture's shape: shrink a scan, never blow up a
      small logo and never crop an edge. */
   img { max-width: 100%; max-height: 100%; width: auto; height: auto; }
