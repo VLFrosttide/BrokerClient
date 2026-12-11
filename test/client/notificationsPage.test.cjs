@@ -290,6 +290,23 @@ check("the office's text keeps its line breaks", () => {
   ok(/overflow-wrap: anywhere/.test(body), "and a long word cannot overflow");
 });
 
+check("a formatted announcement is shown as formatting, not as markup", () => {
+  const card = functionBody(PAGE_JS, "cardNode");
+  ok(card.includes("notification.bodyHtml"), "the formatted message is used when there is one");
+  ok(
+    /bodyBox\.innerHTML = notificationBodyHtml\(notification\)/.test(card),
+    "through the shared allowlist"
+  );
+  ok(
+    /bodyBox\.textContent = notification\.body/.test(card),
+    "a text-only one is still shown exactly as it was typed"
+  );
+  ok(/classList\.add\("is-rich"\)/.test(card), "the rich layout is a class of its own");
+  ok(/closest\("a"\)/.test(card), "a link cannot navigate this window away");
+  const rich = ruleBody(PAGE_CSS, ".notification-body.is-rich");
+  ok(/white-space: normal/.test(rich), "the markup brings its own spacing");
+});
+
 check("the badge is part of the shared header styling", () => {
   const badge = ruleBody(APP_CSS, ".nav-badge");
   ok(/border-radius: 999px/.test(badge), "a pill");

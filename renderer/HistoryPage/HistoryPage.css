@@ -148,6 +148,78 @@ body {
   background: rgba(229, 83, 75, 0.12);
   color: #ffb4af;
 }
+/* A policy that has a stored request is clickable: the row opens that request
+   for review / re-print (renderer/HistoryPage/HistoryPage.js). */
+.history-table tbody tr.is-openable {
+  cursor: pointer;
+}
+.history-table tbody tr.is-openable td {
+  transition: background 140ms ease, color 140ms ease;
+}
+.history-table tbody tr.is-openable:hover td,
+.history-table tbody tr.is-openable:focus-visible td {
+  background: rgba(109, 141, 255, 0.12);
+  color: var(--text);
+}
+.history-table tbody tr.is-openable:focus-visible {
+  outline: 2px solid rgba(109, 141, 255, 0.6);
+  outline-offset: -2px;
+}
+/* A request whose files are in permanent storage: still explained on click, but
+   visibly no longer something the app can open. */
+.history-table tbody tr.is-archived td:first-child {
+  border-left: 3px solid rgba(240, 180, 41, 0.6);
+}
+
+/* The persistent explanation above the table: a policy whose request was moved
+   to permanent storage. It is not a toast - it stays until dismissed. */
+.history-notice {
+  flex: 0 0 auto;
+  padding: 12px 14px;
+  border: 1px solid rgba(240, 180, 41, 0.5);
+  border-left: 4px solid var(--warning);
+  border-radius: 10px;
+  background: rgba(240, 180, 41, 0.1);
+  color: #ffe1a8;
+  font-size: 13px;
+}
+.history-notice-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.history-notice h3 {
+  margin: 0;
+  font-size: 13.5px;
+  color: #ffd27d;
+}
+.history-notice p {
+  margin: 6px 0 0;
+  line-height: 1.45;
+}
+.history-notice-dismiss {
+  margin-left: auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #ffe1a8;
+  box-shadow: none;
+  cursor: pointer;
+}
+.history-notice-dismiss:hover,
+.history-notice-dismiss:focus-visible {
+  background: rgba(240, 180, 41, 0.18);
+  color: #fff;
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
 .history-status {
   display: inline-block;
   padding: 1px 8px;

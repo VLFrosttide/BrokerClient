@@ -45,6 +45,50 @@ function markPrinted(requestId, documentId) {
   writePrintedSet(set);
 }
 
+// Requests being finished right now, so the last of several quick prints cannot
+// send two finish calls.
+const finishingNow = new Set();
+
+/**
+ * Finish an approved request once every file the OFFICE sent has been printed.
+ *
+ * The broker's own uploads do not count (documents.js -> requestPrintComplete):
+ * they are not printed automatically, and an approval with no office file never
+ * finishes by itself - the broker uses the card's X for that.
+ *
+ * @param {Object} request
+ * @param {{silent?: boolean}} [options]  Auto-print passes silent, so a batch of
+ *   approvals does not bury the screen in toasts.
+ * @returns {Promise<Object|null>} The updated request, or null when there was
+ *   nothing to do / the call failed.
+ */
+async function maybeFinishApprovedRequest(request, options = {}) {
+  if (!request || !request.id) return null;
+  if (String(request.status || "").toLowerCase() !== "approved") return null;
+  if (request.finishedAt) return null;
+  if (!requestPrintComplete(request, readPrintedSet())) return null;
+
+  const key = String(request.id);
+  if (finishingNow.has(key)) return null;
+  finishingNow.add(key);
+  try {
+    const data = await api(`/client/requests/${request.id}/finish`, {
+      method: "POST",
+    });
+    const updated = data && data.request ? data.request : null;
+    if (!options.silent) toast(t("requests.finishedToast"), "success");
+    return updated || Object.assign({}, request, { finishedAt: new Date().toISOString() });
+  } catch (err) {
+    console.error("Failed to finish an approved request:", err);
+    if (!options.silent) {
+      toast((err && err.message) || t("requests.finishFailed"), "error");
+    }
+    return null;
+  } finally {
+    finishingNow.delete(key);
+  }
+}
+
 /**
  * Fetch the bytes of one document and print it silently on the default printer.
  *

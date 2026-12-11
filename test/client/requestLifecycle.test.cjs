@@ -114,6 +114,22 @@ check("the request is deleted through the client endpoint", () => {
   ok(body.includes("loadRequests({ silent: true })"), "the counts are read again");
 });
 
+check("an approved request is finished, not deleted", () => {
+  const body = functionBody("deleteRequest");
+  ok(
+    body.includes('normalizeRequestStatus(request.status) === "approved"'),
+    "approved is recognised first"
+  );
+  ok(body.includes("return finishRequest("), "and handed to the finish flow");
+  const finish = functionBody("finishRequest");
+  ok(
+    finish.includes("api(`/client/requests/${request.id}/finish`"),
+    "POST /client/requests/:id/finish"
+  );
+  ok(!finish.includes('method: "DELETE"'), "nothing is deleted");
+  ok(finish.includes("upsertRequest(data.request)"), "the card is updated at once");
+});
+
 check("a delete the server did not make is not announced as one", () => {
   const body = functionBody("deleteRequest");
   const sent = body.indexOf('method: "DELETE"');

@@ -196,6 +196,15 @@ const I18N = {
     "history.limitReached":
       "Showing the newest {n} — narrow the dates to see the rest.",
     "history.empty": "No policies match this search.",
+    "history.openRequestHint": "Open the stored request",
+    "history.archivedHint": "The request is in permanent storage",
+    "history.archivedTitle": "Request in permanent storage",
+    "history.archivedBody":
+      "The request for policy {policy} (blanc {blanc}) has been moved to permanent storage. Its files can no longer be reviewed or printed here. Contact the office if you need a copy.",
+    "history.archivedDismiss": "Dismiss",
+    "history.noStoredRequest": "This policy has no stored client request.",
+    "history.pageUnavailable":
+      "This computer cannot open the request's page. Close and open the program again.",
     "history.emptyHint": "Widen the dates or clear a filter.",
     "history.author": "Requested by",
     "history.authorPlaceholder": "Account that sent the request…",
@@ -234,6 +243,8 @@ const I18N = {
 
     "requests.title": "Requests",
     "requests.new": "New request",
+    "requests.tabs.ongoing": "Ongoing requests",
+    "requests.tabs.finished": "Finished requests",
     "requests.searchPlaceholder": "Search requests…",
     "requests.searchClear": "Clear the search",
     "requests.searchNoResults": "Nothing matches “{q}”.",
@@ -283,6 +294,21 @@ const I18N = {
     "requests.deleteOfficeBusy":
       "The office is working on this request. It can be deleted as soon as they finish.",
     "requests.deleteFailed": "The request could not be deleted.",
+    "requests.finished": "Finished",
+    "requests.finishedEmpty": "No finished requests right now.",
+    "requests.finishedHint":
+      "Finished requests stay here for 24 hours. After that they can still be opened from History.",
+    "requests.finishedAt": "Finished {time}",
+    "requests.finish": "Move to finished",
+    "requests.finishTitle": "Move this request to finished?",
+    "requests.finishConfirm":
+      "Move “{name}” to finished? It leaves the ongoing list and can be opened again from History.",
+    "requests.finishedToast": "Request moved to finished.",
+    "requests.finishFailed": "The request could not be moved to finished.",
+    "requests.archivedTitle": "Request no longer available",
+    "requests.archivedBody":
+      "The files of this request were moved to permanent storage and can no longer be opened or printed here. Contact the office if you need a copy.",
+    "requests.archivedBack": "Back to History",
     "requests.officeWorking": "The office is working on it",
     "requests.officeWorkingHint":
       "An employee is filling in this request right now. It can be changed once they finish.",
@@ -556,6 +582,15 @@ const I18N = {
     "history.limitReached":
       "Показани са най-новите {n} — стеснете датите, за да видите останалите.",
     "history.empty": "Няма полици по това търсене.",
+    "history.openRequestHint": "Отвори запазената заявка",
+    "history.archivedHint": "Заявката е в постоянно хранилище",
+    "history.archivedTitle": "Заявка в постоянно хранилище",
+    "history.archivedBody":
+      "Заявката за полица {policy} (бланка {blanc}) е преместена в постоянно хранилище. Файловете ѝ вече не могат да се преглеждат или печатат тук. Свържете се с офиса, ако ви трябва копие.",
+    "history.archivedDismiss": "Затвори",
+    "history.noStoredRequest": "Тази полица няма запазена заявка от клиента.",
+    "history.pageUnavailable":
+      "Този компютър не може да отвори страницата на заявката. Затворете и отворете програмата отново.",
     "history.emptyHint": "Разширете датите или изчистете филтър.",
     "history.author": "Заявена от",
     "history.authorPlaceholder": "Акаунтът, който я е заявил…",
@@ -593,6 +628,8 @@ const I18N = {
 
     "requests.title": "Заявки",
     "requests.new": "Нова заявка",
+    "requests.tabs.ongoing": "Текущи заявки",
+    "requests.tabs.finished": "Приключени заявки",
     "requests.searchPlaceholder": "Търсене в заявките…",
     "requests.searchClear": "Изчисти търсенето",
     "requests.searchNoResults": "Няма съвпадения за „{q}“.",
@@ -643,6 +680,21 @@ const I18N = {
     "requests.deleteOfficeBusy":
       "Офисът работи по тази заявка. Може да я изтриете, щом приключат.",
     "requests.deleteFailed": "Заявката не може да бъде изтрита.",
+    "requests.finished": "Приключена",
+    "requests.finishedEmpty": "В момента няма приключени заявки.",
+    "requests.finishedHint":
+      "Приключените заявки остават тук 24 часа. След това все още могат да се отворят от История.",
+    "requests.finishedAt": "Приключена {time}",
+    "requests.finish": "Премести в приключени",
+    "requests.finishTitle": "Да се премести ли заявката в приключени?",
+    "requests.finishConfirm":
+      "Да се премести ли „{name}“ в приключени? Тя напуска текущия списък и може да бъде отворена отново от История.",
+    "requests.finishedToast": "Заявката е преместена в приключени.",
+    "requests.finishFailed": "Заявката не може да бъде преместена в приключени.",
+    "requests.archivedTitle": "Заявката вече не е достъпна",
+    "requests.archivedBody":
+      "Файловете на тази заявка бяха преместени в постоянно хранилище и вече не могат да се отварят или печатат тук. Свържете се с офиса, ако ви трябва копие.",
+    "requests.archivedBack": "Обратно към История",
     "requests.officeWorking": "Офисът работи по нея",
     "requests.officeWorkingHint":
       "Служител попълва тази заявка в момента. Може да я промените, щом приключат.",
@@ -919,6 +971,15 @@ const I18N = {
     "history.limitReached":
       "En yeni {n} kayıt gösteriliyor — kalanını görmek için tarihleri daraltın.",
     "history.empty": "Bu aramaya uyan poliçe yok.",
+    "history.openRequestHint": "Kayıtlı talebi aç",
+    "history.archivedHint": "Talep kalıcı depolamada",
+    "history.archivedTitle": "Talep kalıcı depolamada",
+    "history.archivedBody":
+      "{policy} poliçesinin (blank {blanc}) talebi kalıcı depolamaya taşındı. Dosyaları burada artık görüntülenemez veya yazdırılamaz. Bir kopyaya ihtiyacınız varsa ofisle iletişime geçin.",
+    "history.archivedDismiss": "Kapat",
+    "history.noStoredRequest": "Bu poliçenin kayıtlı bir müşteri talebi yok.",
+    "history.pageUnavailable":
+      "Bu bilgisayar talebin sayfasını açamıyor. Programı kapatıp yeniden açın.",
     "history.emptyHint": "Tarihleri genişletin veya bir filtreyi temizleyin.",
     "history.author": "Talep eden",
     "history.authorPlaceholder": "Talebi gönderen hesap…",
@@ -956,6 +1017,8 @@ const I18N = {
 
     "requests.title": "Talepler",
     "requests.new": "Yeni talep",
+    "requests.tabs.ongoing": "Devam eden talepler",
+    "requests.tabs.finished": "Tamamlanan talepler",
     "requests.searchPlaceholder": "Taleplerde ara…",
     "requests.searchClear": "Aramayı temizle",
     "requests.searchNoResults": "„{q}“ için sonuç yok.",
@@ -1006,6 +1069,21 @@ const I18N = {
     "requests.deleteOfficeBusy":
       "Ofis bu talep üzerinde çalışıyor. Bitirdiklerinde silinebilir.",
     "requests.deleteFailed": "Talep silinemedi.",
+    "requests.finished": "Tamamlandı",
+    "requests.finishedEmpty": "Şu anda tamamlanan talep yok.",
+    "requests.finishedHint":
+      "Tamamlanan talepler 24 saat burada kalır. Sonrasında Geçmiş'ten açılabilir.",
+    "requests.finishedAt": "Tamamlandı {time}",
+    "requests.finish": "Tamamlananlara taşı",
+    "requests.finishTitle": "Talep tamamlananlara taşınsın mı?",
+    "requests.finishConfirm":
+      "„{name}“ tamamlananlara taşınsın mı? Devam eden listeden çıkar ve Geçmiş'ten yeniden açılabilir.",
+    "requests.finishedToast": "Talep tamamlananlara taşındı.",
+    "requests.finishFailed": "Talep tamamlananlara taşınamadı.",
+    "requests.archivedTitle": "Talep artık kullanılamıyor",
+    "requests.archivedBody":
+      "Bu talebin dosyaları kalıcı depolamaya taşındı ve burada artık açılamaz veya yazdırılamaz. Bir kopyaya ihtiyacınız varsa ofisle iletişime geçin.",
+    "requests.archivedBack": "Geçmiş'e dön",
     "requests.officeWorking": "Ofis üzerinde çalışıyor",
     "requests.officeWorkingHint":
       "Bir çalışan şu anda bu talebi dolduruyor. Bitirdiklerinde değiştirilebilir.",
@@ -1238,6 +1316,7 @@ function clearSession() {
     "historySearch",
     "printedDocuments",
     "notificationsUnread",
+    "requestsView",
   ];
   for (const key of keys) {
     try {
@@ -1308,6 +1387,8 @@ const SERVER_ERROR_TRANSLATIONS = {
   "Forbidden: insufficient permissions": "accessDenied",
   Forbidden: "accessDenied",
   "Forbidden: this account is not linked to a broker": "login.brokerUnlinked",
+  "This request has been moved to permanent storage": "requests.archivedTitle",
+  "Only an approved request can be finished": "requests.finishFailed",
 };
 
 function translateError(message) {
@@ -1391,6 +1472,11 @@ async function api(path, options = {}) {
         `Request failed (${res.status})`;
       const error = new Error(message);
       error.status = res.status;
+      // The server's machine-readable reason (e.g. "archived"), and the payload
+      // that goes with it: the request page tells an archived request from a
+      // missing one by these, not by the English text.
+      error.code = data.code || null;
+      error.data = data;
       throw error;
     }
     return data;

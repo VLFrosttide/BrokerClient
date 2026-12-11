@@ -263,3 +263,60 @@ function splitStaleRequests(requests, options) {
   }
   return { live, stale };
 }
+
+// ---------------------------------------------------------------------------
+// Finished requests
+//
+// An approved request is FINISHED when the broker is done with it: every file
+// the office sent has been printed (or the broker pressed the card's X). It
+// stays on the Finished tab for 24 hours; after that the LIST stops sending it,
+// but the History tab can still open it and re-print its files, because only an
+// ARCHIVED request has left the database.
+// ---------------------------------------------------------------------------
+
+const REQUEST_FINISHED_VISIBLE_MS = 24 * 60 * 60 * 1000;
+
+/** Whether the broker is done with this request. */
+function requestIsFinished(request) {
+  return Boolean(request && request.finishedAt);
+}
+
+/** When it was finished (epoch ms), or 0 when it carries no usable stamp. */
+function requestFinishedAt(request) {
+  return requestTimeOf(request && request.finishedAt);
+}
+
+/**
+ * The requests one board tab shows.
+ *
+ * "finished" is only the requests finished within the 24-hour window (the server
+ * applies the same rule; doing it here as well keeps a stale payload from
+ * outliving its window between refreshes). "ongoing" is everything else.
+ *
+ * @param {Array} requests
+ * @param {string} view  "ongoing" | "finished"
+ * @param {{now?: number}} [options]
+ * @returns {Array}
+ */
+function visibleRequests(requests, view, options) {
+  const opts = options || {};
+  const now = Number.isFinite(opts.now) ? opts.now : Date.now();
+  const list = Array.isArray(requests) ? requests : [];
+  if (String(view || "ongoing").toLowerCase() === "finished") {
+    return list.filter((request) => {
+      if (!requestIsFinished(request)) return false;
+      const at = requestFinishedAt(request);
+      return !at || now - at <= REQUEST_FINISHED_VISIBLE_MS;
+    });
+  }
+  return list.filter((request) => !requestIsFinished(request));
+}
+
+/** The finished cards, newest finish first. */
+function sortFinishedRequests(requests) {
+  return (Array.isArray(requests) ? requests.slice() : []).sort((a, b) => {
+    const diff = requestFinishedAt(b) - requestFinishedAt(a);
+    if (diff !== 0) return diff;
+    return Number(b && b.id) - Number(a && a.id);
+  });
+}

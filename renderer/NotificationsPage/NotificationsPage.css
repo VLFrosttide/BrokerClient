@@ -131,6 +131,53 @@
   overflow-wrap: anywhere;
 }
 
+/* A message written in the office's rich-text composer: the markup brings its
+   own breaks and spacing, so the text is laid out normally instead of keeping
+   the source's whitespace. */
+.notification-body.is-rich {
+  white-space: normal;
+}
+.notification-body.is-rich p,
+.notification-body.is-rich div {
+  margin: 0 0 8px;
+}
+.notification-body.is-rich p:last-child,
+.notification-body.is-rich div:last-child {
+  margin-bottom: 0;
+}
+.notification-body.is-rich ul,
+.notification-body.is-rich ol {
+  margin: 0 0 8px;
+  padding-left: 22px;
+}
+.notification-body.is-rich li {
+  margin: 0 0 4px;
+}
+.notification-body.is-rich blockquote {
+  margin: 0 0 8px;
+  padding: 2px 0 2px 12px;
+  border-left: 3px solid var(--panel-border);
+  color: var(--muted);
+}
+.notification-body.is-rich h1,
+.notification-body.is-rich h2,
+.notification-body.is-rich h3,
+.notification-body.is-rich h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.notification-body.is-rich a {
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: help;
+}
+.notification-body.is-rich code,
+.notification-body.is-rich pre {
+  font-family: Consolas, monospace;
+  font-size: 12.5px;
+}
+
 .notification-card-foot {
   display: flex;
   align-items: center;

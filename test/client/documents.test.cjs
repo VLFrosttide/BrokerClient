@@ -23,6 +23,8 @@ const {
   formatFileSize,
   documentsAwaitingPrint,
   documentPrintKey,
+  requestOfficeDocuments,
+  requestPrintComplete,
 } = CTX;
 
 let passed = 0;
@@ -124,6 +126,95 @@ check("a request without documents is skipped", () => {
 
 check("the print key is request + document", () => {
   eq(documentPrintKey(12, 34), "12:34");
+});
+
+// ---------------------------------------------------------------------------
+// Finished requests and the office's files
+// ---------------------------------------------------------------------------
+
+const MIXED = {
+  id: 15,
+  status: "approved",
+  documents: [
+    { id: 1, filename: "broker-scan.pdf", direction: "client" },
+    { id: 2, filename: "policy.pdf", direction: "employee" },
+    { id: 3, filename: "invoice.pdf", direction: "employee" },
+  ],
+};
+
+check("only the office's files are printed automatically", () => {
+  eq(
+    requestOfficeDocuments(MIXED).map((document) => document.documentId || document.id),
+    [2, 3]
+  );
+  eq(
+    documentsAwaitingPrint([MIXED], { printed: [] }).map((item) => item.documentId),
+    [2, 3]
+  );
+});
+
+check("the broker's own files do not block finishing", () => {
+  eq(
+    requestPrintComplete(MIXED, [
+      documentPrintKey(15, 2),
+      documentPrintKey(15, 3),
+    ]),
+    true
+  );
+  eq(
+    requestPrintComplete(MIXED, [documentPrintKey(15, 2)]),
+    false,
+    "one office file is still owed"
+  );
+});
+
+check("an approval with no office file never finishes by itself", () => {
+  const onlyBrokerFiles = {
+    id: 16,
+    status: "approved",
+    documents: [{ id: 4, filename: "scan.pdf", direction: "client" }],
+  };
+  eq(requestPrintComplete(onlyBrokerFiles, [documentPrintKey(16, 4)]), false);
+  eq(requestPrintComplete({ id: 17, status: "approved", documents: [] }, []), false);
+});
+
+check("only an approved, not-yet-finished request can complete", () => {
+  eq(
+    requestPrintComplete(
+      { id: 18, status: "pending", documents: [{ id: 5, direction: "employee" }] },
+      [documentPrintKey(18, 5)]
+    ),
+    false
+  );
+  eq(
+    requestPrintComplete(
+      {
+        id: 19,
+        status: "approved",
+        finishedAt: "2026-12-06T12:00:00.000Z",
+        documents: [{ id: 6, direction: "employee" }],
+      },
+      [documentPrintKey(19, 6)]
+    ),
+    false
+  );
+});
+
+check("a finished request is no longer owed a print", () => {
+  eq(
+    documentsAwaitingPrint(
+      [
+        {
+          id: 20,
+          status: "approved",
+          finishedAt: "2026-12-06T12:00:00.000Z",
+          documents: [{ id: 7, direction: "employee" }],
+        },
+      ],
+      { printed: [] }
+    ),
+    []
+  );
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

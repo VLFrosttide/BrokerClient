@@ -111,7 +111,10 @@ check("the count chip survives a redraw", () => {
   ok(render.includes('id: "RequestCountChip"'), "the chip has an id");
   const update = functionBody("updateCountChip");
   ok(update.includes('getElementById("RequestCountChip")'), "and can be found again");
-  ok(update.includes("state.counts.pending"), "its value comes from the fresh counts");
+  ok(update.includes("countChipText()"), "its value comes from the fresh counts");
+  const count = functionBody("countChipCount");
+  ok(count.includes("state.counts.pending"), "the Ongoing tab counts pending");
+  ok(count.includes("state.counts.finished"), "the Finished tab counts finished");
 });
 
 // ---------------------------------------------------------------------------

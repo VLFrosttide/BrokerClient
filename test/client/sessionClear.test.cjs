@@ -94,6 +94,7 @@ function signedInStorage(options) {
       }),
       printedDocuments: JSON.stringify(["12:34", "12:35"]),
       notificationsUnread: "3",
+      requestsView: "finished",
     },
     options
   );
@@ -119,6 +120,7 @@ check("logging out drops what this broker left on the computer", () => {
   eq(storage.getItem("historySearch"), null, "the History tab's saved search");
   eq(storage.getItem("printedDocuments"), null, "the documents already printed");
   eq(storage.getItem("notificationsUnread"), null, "the unread notification badge");
+  eq(storage.getItem("requestsView"), null, "the board's selected tab");
 });
 
 check("preferences that are not about a broker survive the logout", () => {

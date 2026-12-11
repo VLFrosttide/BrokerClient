@@ -36,16 +36,32 @@ function handoffStorage(storage) {
 /**
  * Remember which request the request page must open.
  *
+ * The optional `origin` says which page it was opened from ("requests" or
+ * "history"), so the request page's Back button returns there. It is absent for
+ * the board, which is the default.
+ *
  * @param {number} id
+ * @param {{origin?: string}|Object} [options]  A storage object is accepted as
+ *   the second argument for the old call shape.
  * @param {Object} [storage]
  * @returns {boolean} whether it was stored.
  */
-function storeRequestPageTarget(id, storage) {
-  const store = handoffStorage(storage);
+function storeRequestPageTarget(id, options, storage) {
+  let opts = options;
+  let store = storage;
+  // storeRequestPageTarget(id, storage) was the old signature.
+  if (options && typeof options.setItem === "function") {
+    store = options;
+    opts = {};
+  }
+  const target = handoffStorage(store);
   const requestId = Number(id);
-  if (!store || !Number.isInteger(requestId) || requestId <= 0) return false;
+  if (!target || !Number.isInteger(requestId) || requestId <= 0) return false;
+  const payload = { id: requestId };
+  const origin = opts && typeof opts.origin === "string" ? opts.origin.trim() : "";
+  if (origin) payload.origin = origin;
   try {
-    store.setItem(REQUEST_TARGET_KEY, JSON.stringify({ id: requestId }));
+    target.setItem(REQUEST_TARGET_KEY, JSON.stringify(payload));
     return true;
   } catch {
     return false;
@@ -57,7 +73,7 @@ function storeRequestPageTarget(id, storage) {
  * reload of the page cannot reopen a request the broker has left.
  *
  * @param {Object} [storage]
- * @returns {{id: number}|null}
+ * @returns {{id: number, origin?: string}|null}
  */
 function takeRequestPageTarget(storage) {
   const store = handoffStorage(storage);
@@ -73,7 +89,10 @@ function takeRequestPageTarget(storage) {
   try {
     const parsed = JSON.parse(raw);
     const id = Number(parsed && parsed.id);
-    return Number.isInteger(id) && id > 0 ? { id } : null;
+    if (!Number.isInteger(id) || id <= 0) return null;
+    const origin =
+      parsed && typeof parsed.origin === "string" ? parsed.origin.trim() : "";
+    return origin ? { id, origin } : { id };
   } catch {
     return null;
   }

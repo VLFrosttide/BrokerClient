@@ -2041,6 +2041,16 @@ button.link-button:hover {
 .request-badge.is-stale .request-badge-dot {
   box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.14);
 }
+/* "Finished" next to an approved request: the broker is done with it. */
+.request-badge.is-finished {
+  color: #a7f3d0;
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.4);
+  margin-left: 6px;
+}
+.request-badge.is-finished .request-badge-dot {
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+}
 
 /* The badges of one request, in a row (requestStatusBadges in requestView.js).
    Shared: the board draws them on a card, the request page in its heading. */

@@ -81,6 +81,13 @@ function requestStatusBadges(request, options) {
     host.appendChild(staleBadge);
   }
 
+  if (requestIsFinished(request)) {
+    const finishedBadge = el("span", null, { class: "request-badge is-finished" });
+    finishedBadge.appendChild(el("span", null, { class: "request-badge-dot" }));
+    finishedBadge.appendChild(document.createTextNode(t("requests.finished")));
+    host.appendChild(finishedBadge);
+  }
+
   if (withOffice && officeMessageText(request)) {
     const officeBadge = el("span", null, { class: "request-badge is-office" });
     officeBadge.appendChild(el("span", null, { class: "request-badge-dot" }));
@@ -125,8 +132,18 @@ function requestFactsList(request) {
  * The files of a request: icon + name + size, and the row prints the document.
  * A row shows its own state (printing / printed / failed) because printing is
  * silent - there is no dialog to close.
+ *
+ * After a successful print the request may be complete: when the last file the
+ * OFFICE sent has been printed, `maybeFinishApprovedRequest` moves it to the
+ * Finished tab. `onPrinted` then lets the page repaint (the board re-reads its
+ * list, the request page reloads itself).
+ *
+ * @param {Object} request
+ * @param {Array} documents
+ * @param {Function} [onPrinted]  Called with the request (updated when it was
+ *   just finished).
  */
-function documentList(request, documents) {
+function documentList(request, documents, onPrinted) {
   const list = el("ul", null, { class: "request-documents" });
   for (const document of documents) {
     const kind = documentKind(document.mimeType, document.filename);
@@ -143,9 +160,17 @@ function documentList(request, documents) {
     const printState = el("span", null, { class: "doc-state" });
     row.appendChild(printState);
 
-    row.addEventListener("click", (event) => {
+    row.addEventListener("click", async (event) => {
       event.stopPropagation();
-      void printRequestDocument(request, document, row, printState);
+      const printed = await printRequestDocument(
+        request,
+        document,
+        row,
+        printState
+      );
+      if (!printed) return;
+      const finished = await maybeFinishApprovedRequest(request);
+      if (typeof onPrinted === "function") onPrinted(finished || request);
     });
 
     list.appendChild(row);

@@ -69,6 +69,20 @@ function formatFileSize(size) {
 }
 
 /**
+ * The files the OFFICE sent on a request. The broker's own uploads are excluded:
+ * they are what the broker already has, so an automatic print never repeats
+ * them, and "everything is printed" only ever means the office's answer.
+ *
+ * @param {Object} request
+ * @returns {Array}
+ */
+function requestOfficeDocuments(request) {
+  return (Array.isArray(request && request.documents) ? request.documents : []).filter(
+    (document) => document && String(document.direction || "") !== "client"
+  );
+}
+
+/**
  * The documents an automatic print still owes.
  *
  * A document is owed when its request is approved, it has not already been sent
@@ -76,6 +90,9 @@ function formatFileSize(size) {
  * ids (`requestId:documentId`), which is what the page stores in localStorage -
  * a document that failed to print keeps its id out of "printed", so it is owed
  * again on the next pass.
+ *
+ * Only the office's files are owed: the broker's own uploads are not printed
+ * again, and a request already moved to Finished is not touched.
  *
  * @param {Array} requests
  * @param {{printed?: string[]|Set<string>, queued?: string[]|Set<string>}} [state]
@@ -91,7 +108,8 @@ function documentsAwaitingPrint(requests, state = {}) {
   const out = [];
   for (const request of Array.isArray(requests) ? requests : []) {
     if (!request || request.status !== "approved") continue;
-    for (const document of request.documents || []) {
+    if (request.finishedAt) continue;
+    for (const document of requestOfficeDocuments(request)) {
       if (!document || !document.id) continue;
       const key = `${request.id}:${document.id}`;
       if (printed.has(key) || queued.has(key)) continue;
@@ -104,6 +122,32 @@ function documentsAwaitingPrint(requests, state = {}) {
     }
   }
   return out;
+}
+
+/**
+ * Whether the broker has printed everything the office sent for this request.
+ *
+ * An approved request with no office files never finishes by itself: there is
+ * nothing to print, and a request must not disappear from Ongoing just because
+ * the office answered with a message. The broker finishes it with the card's X.
+ *
+ * @param {Object} request
+ * @param {string[]|Set<string>} printed  The `requestId:documentId` ids already
+ *   printed on this computer.
+ * @returns {boolean}
+ */
+function requestPrintComplete(request, printed) {
+  if (!request || !request.id) return false;
+  if (String(request.status || "").toLowerCase() !== "approved") return false;
+  if (request.finishedAt) return false;
+  const set = new Set(Array.isArray(printed) ? printed : Array.from(printed || []));
+  const office = requestOfficeDocuments(request).filter(
+    (document) => document && document.id
+  );
+  if (office.length === 0) return false;
+  return office.every((document) =>
+    set.has(`${request.id}:${document.id}`)
+  );
 }
 
 /** The same key the page stores for one document. */

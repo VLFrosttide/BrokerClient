@@ -23,6 +23,7 @@ if (!requireLogin()) {
 
 const username = getUsername();
 const HISTORY_STORAGE_KEY = "historySearch";
+const REQUEST_PAGE = "renderer/RequestPage/RequestPage.html";
 
 // The open filters and the chosen sort survive a reload of the tab (and the app),
 // so coming back to History does not start from scratch. They are the ONLY things
@@ -50,6 +51,9 @@ const state = {
   limit: HISTORY_PAGE_LIMIT,
   loading: true,
   error: "",
+  // A persistent explanation under the filters (a policy whose request is in
+  // permanent storage). `null` when there is nothing to say.
+  notice: null,
 };
 
 restoreSearch();
@@ -118,6 +122,7 @@ function pricesVisible() {
 }
 
 async function loadHistory() {
+  state.notice = null;
   const errors = validateHistoryFilters(state.filters);
   if (errors.length > 0) {
     state.error = t(errors[0].messageKey);
@@ -560,6 +565,29 @@ function historyTable() {
     const tr = el("tr", null, {
       class: historyRowAnnulled(entry) ? "history-row-annulled" : "",
     });
+    const requestId = Number(entry && entry.RequestId);
+    if (Number.isInteger(requestId) && requestId > 0) {
+      const archived = Number(entry && entry.RequestArchived) === 1;
+      tr.classList.add("is-openable");
+      if (archived) tr.classList.add("is-archived");
+      tr.tabIndex = 0;
+      tr.setAttribute("role", "button");
+      tr.title = archived ? t("history.archivedHint") : t("history.openRequestHint");
+      tr.setAttribute(
+        "aria-label",
+        `${archived ? t("history.archivedHint") : t("history.openRequestHint")}: ${
+          entry.PolicyNumber || entry.BlancNumber || ""
+        }`.trim()
+      );
+      tr.addEventListener("click", () => openHistoryRequest(entry));
+      tr.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        openHistoryRequest(entry);
+      });
+    } else {
+      tr.title = t("history.noStoredRequest");
+    }
     for (const column of visibleColumns) {
       if (column.key === "Annulled") {
         const cell = el("td");
@@ -588,6 +616,74 @@ function historyTable() {
  * applied by GET /client/insurances, so `state.totals` describes exactly the rows
  * in `state.rows`.
  */
+/**
+ * Open the stored request of one policy - or explain why there is nothing to
+ * open.
+ *
+ * A live request goes to its own page, which re-reads it from the server (the
+ * source of truth) and shows its files for review / re-print. An archived one
+ * gets a persistent notice instead: its files are in permanent storage and the
+ * app cannot show them. A policy that never came from a client request (an
+ * email, a walk-in) says so.
+ *
+ * @param {Object} row  One policy as GET /client/insurances returned it.
+ */
+function openHistoryRequest(row) {
+  const id = Number(row && row.RequestId);
+  if (!Number.isInteger(id) || id <= 0) {
+    if (state.notice) {
+      state.notice = null;
+      refreshResults();
+    }
+    toast(t("history.noStoredRequest"), "error");
+    return;
+  }
+  if (Number(row.RequestArchived) === 1) {
+    state.notice = {
+      policyNumber: String(row.PolicyNumber || "").trim(),
+      blancNumber: String(row.BlancNumber || "").trim(),
+    };
+    refreshResults();
+    return;
+  }
+  if (!storeRequestPageTarget(id, { origin: "history" })) {
+    toast(t("history.pageUnavailable"), "error");
+    return;
+  }
+  loadBrokerPage(REQUEST_PAGE);
+}
+
+/** The persistent notice above the table (an archived request), or null. */
+function historyNotice() {
+  if (!state.notice) return null;
+  const box = el("div", null, { class: "history-notice", role: "alert" });
+  const head = el("div", null, { class: "history-notice-head" });
+  head.appendChild(el("h3", t("history.archivedTitle")));
+  const dismiss = el("button", "✕", {
+    class: "history-notice-dismiss",
+    type: "button",
+    title: t("history.archivedDismiss"),
+    "aria-label": t("history.archivedDismiss"),
+  });
+  dismiss.addEventListener("click", () => {
+    state.notice = null;
+    refreshResults();
+  });
+  head.appendChild(dismiss);
+  box.appendChild(head);
+  box.appendChild(
+    el(
+      "p",
+      fmt(t("history.archivedBody"), {
+        policy: state.notice.policyNumber || "—",
+        blanc: state.notice.blancNumber || "—",
+      })
+    )
+  );
+  return box;
+}
+
+
 function historyTotals() {
   const box = el("div", null, { class: "history-totals", "aria-live": "polite" });
   const totals = state.totals;
@@ -650,7 +746,9 @@ function refreshResults() {
     // An author filter that matched nothing is its own answer: the account
     // exists, it simply has no policy in what the other filters allow.
     const author = authorFilterText();
+    const notice = historyNotice();
     host.replaceChildren(
+      ...(notice ? [notice] : []),
       historyEmpty(
         author
           ? fmt(t("history.authorNoResults"), { name: author })
@@ -659,7 +757,12 @@ function refreshResults() {
     );
     return;
   }
-  host.replaceChildren(historyTable(), historyTotals());
+  const notice = historyNotice();
+  host.replaceChildren(
+    ...(notice ? [notice] : []),
+    historyTable(),
+    historyTotals()
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -813,6 +916,10 @@ async function exportHistory(button) {
 
 function init() {
   render();
+  // A message the request page left on its way back here ("request finished",
+  // "request deleted", …).
+  const flash = takeFlashToast();
+  if (flash) toast(t(flash.key), flash.type || "");
   void loadHistory();
   // Coming back to the window after the office wrote a policy: read it again,
   // instead of making the broker run the search again.

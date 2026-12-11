@@ -28,12 +28,44 @@ const username = getUsername();
 
 const REQUEST_PAGE = "renderer/RequestPage/RequestPage.html";
 const AUTO_PRINT_KEY = "autoPrintApproved";
+const VIEW_STORAGE_KEY = "requestsView";
 const REFRESH_MS = 60000;
 
-// The list as the server last sent it, plus what the broker typed.
+/** The tab the board opens on: the one it was last left on. */
+function readRequestsView() {
+  try {
+    return localStorage.getItem(VIEW_STORAGE_KEY) === "finished"
+      ? "finished"
+      : "ongoing";
+  } catch {
+    return "ongoing";
+  }
+}
+
+function rememberRequestsView(view) {
+  try {
+    localStorage.setItem(
+      VIEW_STORAGE_KEY,
+      view === "finished" ? "finished" : "ongoing"
+    );
+  } catch {
+    // storage blocked: the tab still works, it just forgets
+  }
+}
+
+// The list as the server last sent it (for the selected tab), plus what the
+// broker typed.
 const state = {
+  view: readRequestsView(),
   requests: [],
-  counts: { pending: 0, approved: 0, rejected: 0, cancelled: 0, total: 0 },
+  counts: {
+    pending: 0,
+    approved: 0,
+    rejected: 0,
+    cancelled: 0,
+    finished: 0,
+    total: 0,
+  },
   query: "",
   loading: true,
   error: "",
@@ -88,7 +120,11 @@ AutoPrintInput.addEventListener("change", () => {
 });
 
 function autoPrintEnabled() {
-  return localStorage.getItem(AUTO_PRINT_KEY) === "1";
+  try {
+    return localStorage.getItem(AUTO_PRINT_KEY) === "1";
+  } catch {
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -101,7 +137,9 @@ async function loadRequests(options = {}) {
     render();
   }
   try {
-    const data = await api("/client/requests");
+    const data = await api(
+      `/client/requests?view=${encodeURIComponent(state.view)}`
+    );
     state.requests = Array.isArray(data.requests) ? data.requests : [];
     state.counts = data.counts || state.counts;
     state.error = "";
@@ -177,13 +215,11 @@ function render() {
   const toolbar = el("div", null, { class: "page-head" });
   const heading = el("div", null, { class: "page-heading" });
   heading.appendChild(el("h2", t("requests.title")));
-  const countPending = Number(state.counts.pending) || 0;
-  const countChip = el(
-    "span",
-    `${countPending} ${t("requests.status.pending").toLowerCase()}`,
-    { id: "RequestCountChip", class: "count-chip" }
-  );
-  countChip.style.display = countPending > 0 ? "" : "none";
+  const countChip = el("span", countChipText(), {
+    id: "RequestCountChip",
+    class: "count-chip",
+  });
+  countChip.style.display = countChipCount() > 0 ? "" : "none";
   heading.appendChild(countChip);
   toolbar.appendChild(heading);
   toolbar.appendChild(el("div", null, { class: "spacer" }));
@@ -209,13 +245,27 @@ function render() {
   if (label) label.classList.toggle("on", AutoPrintInput.checked);
 }
 
-/** Keep the heading's awaiting count in step without repainting the page. */
+/** The number the heading chip shows for the tab that is open. */
+function countChipCount() {
+  return state.view === "finished"
+    ? Number(state.counts.finished) || 0
+    : Number(state.counts.pending) || 0;
+}
+
+/** The heading chip's words: pending on Ongoing, finished on Finished. */
+function countChipText() {
+  if (state.view === "finished") {
+    return `${countChipCount()} ${t("requests.finished").toLowerCase()}`;
+  }
+  return `${countChipCount()} ${t("requests.status.pending").toLowerCase()}`;
+}
+
+/** Keep the heading's count in step without repainting the page. */
 function updateCountChip() {
   const chip = document.getElementById("RequestCountChip");
   if (!chip) return;
-  const pending = Number(state.counts.pending) || 0;
-  chip.textContent = `${pending} ${t("requests.status.pending").toLowerCase()}`;
-  chip.style.display = pending > 0 ? "" : "none";
+  chip.textContent = countChipText();
+  chip.style.display = countChipCount() > 0 ? "" : "none";
 }
 
 // The office client's search bar: the query lives in state (so a re-render
@@ -274,11 +324,47 @@ function searchBar() {
   return wrapper;
 }
 
-// The filter above the cards: the search of the card text. The author of a card is
-// not a filter here - the board lists every login's requests, and the History tab
-// is where the broker narrows a list by who wrote it.
+// The two tabs of the board: the work still in play, and the requests the broker
+// has finished. They live next to the search, and switching keeps the query.
+function viewTabs() {
+  const tabs = el("div", null, {
+    class: "requests-view-tabs",
+    role: "tablist",
+    "aria-label": t("requests.title"),
+  });
+  const items = [
+    { key: "ongoing", labelKey: "requests.tabs.ongoing" },
+    { key: "finished", labelKey: "requests.tabs.finished" },
+  ];
+  for (const item of items) {
+    const active = state.view === item.key;
+    const button = el("button", t(item.labelKey), {
+      type: "button",
+      class: active ? "requests-view-tab is-active" : "requests-view-tab",
+      role: "tab",
+      "aria-selected": active ? "true" : "false",
+    });
+    button.addEventListener("click", () => switchView(item.key));
+    tabs.appendChild(button);
+  }
+  return tabs;
+}
+
+/** Open the other tab. The list is read again for it; the search stays. */
+function switchView(view) {
+  const next = view === "finished" ? "finished" : "ongoing";
+  if (next === state.view) return;
+  state.view = next;
+  rememberRequestsView(next);
+  void loadRequests();
+}
+
+// The filter above the cards: the two tabs and the search of the card text. The
+// author of a card is not a filter here - the board lists every login's requests,
+// and the History tab is where the broker narrows a list by who wrote it.
 function filtersRow() {
   const row = el("div", null, { class: "requests-filters" });
+  row.appendChild(viewTabs());
   row.appendChild(searchBar());
   return row;
 }
@@ -351,10 +437,12 @@ function cardsContainer() {
     return host;
   }
 
+  const now = Date.now();
+  const visible = visibleRequests(state.requests, state.view, { now });
   const searching = requestsSearchTokens(state.query).length > 0;
   const matches = searching
-    ? state.requests.filter((request) => requestMatchesSearch(request, state.query))
-    : state.requests;
+    ? visible.filter((request) => requestMatchesSearch(request, state.query))
+    : visible;
 
   if (searching && matches.length === 0) {
     host.appendChild(
@@ -362,8 +450,27 @@ function cardsContainer() {
     );
     return host;
   }
-  if (state.requests.length === 0) {
-    host.appendChild(emptyState(t("requests.empty"), "empty"));
+  if (visible.length === 0) {
+    host.appendChild(
+      emptyState(
+        state.view === "finished"
+          ? t("requests.finishedEmpty")
+          : t("requests.empty"),
+        "empty"
+      )
+    );
+    return host;
+  }
+
+  // The Finished tab is one quiet grid, newest finish first: nothing there is
+  // work any more, so it has no awaiting/expired blocks.
+  if (state.view === "finished") {
+    host.appendChild(el("p", t("requests.finishedHint"), { class: "request-block-hint" }));
+    const grid = el("div", null, { class: "request-cards requests-finished" });
+    for (const request of sortFinishedRequests(matches)) {
+      grid.appendChild(requestCard(request, shownIds));
+    }
+    host.appendChild(grid);
     return host;
   }
 
@@ -371,7 +478,6 @@ function cardsContainer() {
   // requestsStatus.js). After that it is no longer work, so it leaves the grid
   // for its own block at the bottom - still visible, because a card that just
   // disappears would make the broker think the request was lost.
-  const now = Date.now();
   const { live, stale } = splitStaleRequests(matches, { now });
   const groups = groupRequestCards(live);
 
@@ -432,8 +538,11 @@ function cardsContainer() {
 function requestCard(request, shownIds) {
   const status = normalizeRequestStatus(request.status);
   const stale = isStaleRequest(request);
+  const finished = requestIsFinished(request);
   const card = el("div", null, {
-    class: `request-card is-${status}${stale ? " is-stale" : ""}`,
+    class: `request-card is-${status}${stale ? " is-stale" : ""}${
+      finished ? " is-finished" : ""
+    }`,
   });
   card.dataset.requestId = String(request.id);
   if (shownIds instanceof Set && shownIds.has(Number(request.id))) {
@@ -479,6 +588,15 @@ function requestCard(request, shownIds) {
   const time = el("span", null, { class: "request-card-time" });
   time.appendChild(el("span", formatDateTime(request.createdAt || request.updatedAt)));
   if (request.handledByName) time.appendChild(el("span", request.handledByName));
+  if (finished) {
+    time.appendChild(
+      el(
+        "span",
+        fmt(t("requests.finishedAt"), { time: formatDateTime(request.finishedAt) }),
+        { class: "request-card-finished" }
+      )
+    );
+  }
   // Who of the broker's accounts sent it - only when it is not this one, so the
   // card of a single-account broker never repeats the broker to itself. It is
   // the same name the author filter above the board works with.
@@ -533,27 +651,41 @@ function requestCard(request, shownIds) {
   card.appendChild(open);
 
   // Documents are on the card itself: the broker must be able to print an
-  // approved file without opening anything.
+  // approved file without opening anything. A print that completes the office's
+  // set finishes the request, so the board is read again.
   if (Array.isArray(request.documents) && request.documents.length > 0) {
-    card.appendChild(documentList(request, request.documents));
+    card.appendChild(
+      documentList(request, request.documents, (updated) => {
+        // Only a print that FINISHED the request changes the board; an ordinary
+        // print keeps its row state ("printed") instead of repainting the card.
+        if (requestIsFinished(updated)) void loadRequests({ silent: true });
+      })
+    );
   }
 
   // Last, so it is drawn on top of the card's own button (see .request-card-x).
-  card.appendChild(requestDeleteButton(request));
+  // A finished card has no X: nothing is left to finish, and the request stays
+  // readable from History even after it leaves this tab.
+  if (!finished) card.appendChild(requestDeleteButton(request));
 
   return card;
 }
 
 // The X in the top right corner of every card, as on the office client's email
 // cards. It sits OUTSIDE the card's big button, so clicking it can never open
-// the card as well.
+// the card as well. On an APPROVED card it means "move to finished" rather than
+// "delete": the policy and its files are the point of the request.
 function requestDeleteButton(request) {
   const name = requestTitle(request);
+  const actionKey =
+    normalizeRequestStatus(request.status) === "approved"
+      ? "requests.finish"
+      : "requests.delete";
   const button = el("button", "✕", {
     class: "request-card-x",
     type: "button",
-    title: t("requests.delete"),
-    "aria-label": `${t("requests.delete")}: ${name}`,
+    title: t(actionKey),
+    "aria-label": `${t(actionKey)}: ${name}`,
   });
   button.addEventListener("click", (event) => {
     event.preventDefault();
@@ -574,6 +706,11 @@ function requestDeleteButton(request) {
 // removed nothing must not leave the card back on the board under a "deleted"
 // toast.
 async function deleteRequest(request, button) {
+  // An approved request is never deleted: the policy exists and its files are
+  // what the broker prints. The same X finishes it instead.
+  if (normalizeRequestStatus(request.status) === "approved") {
+    return finishRequest(request, button);
+  }
   const confirmed = await appConfirm(
     fmt(t("requests.deleteConfirm"), { name: requestTitle(request) }),
     {
@@ -615,6 +752,36 @@ async function deleteRequest(request, button) {
   }
 }
 
+/**
+ * Move an approved request to the Finished tab (the X on an approved card, or
+ * the last office file printed). The server keeps everything; the card simply
+ * leaves Ongoing and appears under Finished.
+ */
+async function finishRequest(request, button) {
+  const confirmed = await appConfirm(
+    fmt(t("requests.finishConfirm"), { name: requestTitle(request) }),
+    {
+      title: t("requests.finishTitle"),
+      confirmLabel: t("requests.finish"),
+    }
+  );
+  if (!confirmed) return;
+  if (button) button.disabled = true;
+  try {
+    const data = await api(`/client/requests/${request.id}/finish`, {
+      method: "POST",
+    });
+    if (data && data.request) upsertRequest(data.request);
+    else removeRequest(request.id);
+    toast(t("requests.finishedToast"), "success");
+    await loadRequests({ silent: true });
+  } catch (err) {
+    console.error("Failed to finish a request:", err);
+    if (button) button.disabled = false;
+    toast((err && err.message) || t("requests.finishFailed"), "error");
+  }
+}
+
 /** Whether the board still lists this request - as the server last sent it. */
 function requestIsListed(id) {
   const key = Number(id);
@@ -639,15 +806,32 @@ function removeRequest(id) {
  * Print every approved document this computer has not printed yet - once per
  * document, only after the main process reported success (markPrinted in
  * requestPrint.js), and one job at a time so the spooler is never flooded.
+ *
+ * `requests` is the list to print from. The board passes the ongoing list it is
+ * already showing; on the Finished tab it is read separately, because that tab's
+ * list holds no approvals that still need printing.
+ *
+ * @param {Array} [requests]
  */
-async function autoPrintPendingDocuments() {
+async function autoPrintPendingDocuments(requests) {
   if (!autoPrintEnabled()) return;
-  const owed = documentsAwaitingPrint(state.requests, {
+  let source = Array.isArray(requests) ? requests : state.requests;
+  if (!Array.isArray(requests) && state.view !== "ongoing") {
+    try {
+      const data = await api("/client/requests?view=ongoing");
+      source = Array.isArray(data.requests) ? data.requests : [];
+    } catch (err) {
+      console.error("Failed to read the ongoing requests for printing:", err);
+      return;
+    }
+  }
+  const owed = documentsAwaitingPrint(source, {
     printed: readPrintedSet(),
     queued: printingNow,
   });
+  let finishedAny = false;
   for (const item of owed) {
-    const request = state.requests.find((entry) => entry.id === item.requestId);
+    const request = source.find((entry) => entry.id === item.requestId);
     const document = request
       ? (request.documents || []).find((entry) => entry.id === item.documentId)
       : null;
@@ -660,7 +844,15 @@ async function autoPrintPendingDocuments() {
       // the next pass instead of hammering a machine that cannot print.
       break;
     }
+    // The last office file printed: the approval is done. Silent, because a
+    // batch of approvals would otherwise bury the board in toasts.
+    const finished = await maybeFinishApprovedRequest(request, { silent: true });
+    if (finished) {
+      finishedAny = true;
+      removeRequest(request.id);
+    }
   }
+  if (finishedAny) await loadRequests({ silent: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -734,6 +926,19 @@ function refreshCards() {
 function upsertRequest(request) {
   if (!request || !request.id) return;
   const id = Number(request.id);
+  // A request that finished leaves Ongoing, and one that is still live leaves
+  // the Finished tab. The current tab decides which list it belongs to.
+  const belongs =
+    state.view === "finished"
+      ? requestIsFinished(request)
+      : !requestIsFinished(request);
+  if (!belongs) {
+    removeRequest(id);
+    // On the Finished tab this request is not on screen, but it may still owe a
+    // print: auto-print reads the ongoing list itself in that case.
+    void autoPrintPendingDocuments();
+    return;
+  }
   const index = state.requests.findIndex((entry) => Number(entry.id) === id);
   if (index >= 0) state.requests[index] = request;
   else state.requests.unshift(request);

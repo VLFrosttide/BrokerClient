@@ -14,11 +14,6 @@
 // The response also carries `authors` - the logins of THIS broker that ordered a
 // policy - which is what the field offers as suggestions; the list is read with
 // the session's broker id, so another broker's accounts can never appear in it.
-//
-// The same link answers the SOURCE of a policy, which the table shows instead of
-// the office's product kind: a policy that answers a request this broker sent from
-// the client, or one the office wrote without a request (an emailed enquiry). The
-// server flags each row with `FromClientRequest`; nothing here guesses it.
 
 const HISTORY_PAGE_LIMIT = 500;
 

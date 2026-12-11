@@ -18,6 +18,7 @@ const LangSwitchHost = document.getElementById("LangSwitch");
 const LogoutButton = document.getElementById("LogoutButton");
 
 const REQUESTS_PAGE = "renderer/RequestsPage/RequestsPage.html";
+const HISTORY_PAGE = "renderer/HistoryPage/HistoryPage.html";
 
 if (!requireLogin()) {
   throw new Error("Not logged in");
@@ -39,6 +40,12 @@ const state = {
   // Who holds it when it is not this page: "office" or "broker" (another
   // computer of the same broker).
   claimHeldBy: "",
+  // Where the page was opened from: "requests" (the board) or "history".
+  // The Back button returns there.
+  origin: "requests",
+  // The request has been moved to permanent storage: the server answered 410
+  // and there is nothing to show but the explanation.
+  archived: null,
   loading: false,
   error: "",
 };
@@ -72,7 +79,7 @@ function goBack(flash) {
   // the request as work again at once, instead of waiting for it to run out.
   releaseClaim();
   if (flash && flash.key) storeFlashToast(flash.key, flash.type || "");
-  loadPage(REQUESTS_PAGE);
+  loadPage(state.origin === "history" ? HISTORY_PAGE : REQUESTS_PAGE);
 }
 
 async function handleBack() {
@@ -218,6 +225,7 @@ async function enterMode() {
 async function loadRequest(id) {
   state.loading = true;
   state.error = "";
+  state.archived = null;
   render();
   try {
     const data = await api(`/client/requests/${id}`);
@@ -230,8 +238,16 @@ async function loadRequest(id) {
     await enterMode();
   } catch (err) {
     console.error("Failed to load the request:", err);
-    const gone = err && err.status === 404;
-    state.error = gone ? t("requests.gone") : (err && err.message) || t("serverError");
+    if (err && err.status === 410 && err.code === "archived") {
+      // Its files were moved to permanent storage: nothing can be shown or
+      // printed, and retrying would only fail again.
+      state.archived = (err.data && err.data.request) || {};
+      state.request = null;
+      state.error = "";
+    } else {
+      const gone = err && err.status === 404;
+      state.error = gone ? t("requests.gone") : (err && err.message) || t("serverError");
+    }
   } finally {
     state.loading = false;
     render();
@@ -256,6 +272,13 @@ async function reloadRequest() {
       goBack({ key: "requests.gone" });
       return;
     }
+    if (err && err.status === 410 && err.code === "archived") {
+      state.archived = (err.data && err.data.request) || {};
+      state.request = null;
+      state.error = "";
+      render();
+      return;
+    }
     console.error("Failed to reload the request:", err);
   }
   render();
@@ -272,7 +295,9 @@ function render() {
   mountedForm = null;
 
   const head = el("div", null, { class: "page-head" });
-  const back = el("button", "← " + t("requests.title"), {
+  const backTarget =
+    state.origin === "history" ? t("history.title") : t("requests.title");
+  const back = el("button", "← " + backTarget, {
     class: "secondary small",
     type: "button",
   });
@@ -282,9 +307,15 @@ function render() {
   const heading = el("div", null, { class: "page-heading" });
   const request = state.request;
   heading.appendChild(
-    el("h2", request ? requestTitle(request) : t("requests.new"), {
-      class: "request-page-title",
-    })
+    el(
+      "h2",
+      state.archived
+        ? t("requests.archivedTitle")
+        : request
+          ? requestTitle(request)
+          : t("requests.new"),
+      { class: "request-page-title" }
+    )
   );
   if (request) heading.appendChild(requestStatusBadges(request));
   head.appendChild(heading);
@@ -295,6 +326,10 @@ function render() {
 
   if (state.loading) {
     body.appendChild(el("p", t("loading"), { class: "muted" }));
+    return;
+  }
+  if (state.archived) {
+    body.appendChild(archivedNotice(state.archived));
     return;
   }
   if (state.error) {
@@ -363,11 +398,50 @@ function render() {
     // the request and returns to the board. A second "Send" in the conversation
     // would only write a message and leave the broker on the page, which is the
     // wrong thing to expect from the button in front of them.
-    if (request.status !== "cancelled" && state.mode !== "edit") {
+    if (
+      request.status !== "cancelled" &&
+      !requestIsFinished(request) &&
+      state.mode !== "edit"
+    ) {
       body.appendChild(replyRow(request));
     }
     body.appendChild(pageActions(request));
   }
+}
+
+// ---------------------------------------------------------------------------
+// A request that has left the database
+// ---------------------------------------------------------------------------
+
+/**
+ * The explanation a broker gets when the server answers 410: the request's files
+ * were moved to permanent storage, so there is nothing to open or print here.
+ * Deliberately a block of its own (not a toast): this is the end of the story for
+ * that request, and it stays on the screen until the broker leaves.
+ *
+ * @param {Object} info  The `request` summary the server sent with the 410.
+ * @returns {HTMLElement}
+ */
+function archivedNotice(info) {
+  const data = info && typeof info === "object" ? info : {};
+  const box = el("div", null, { class: "request-archived", role: "alert" });
+  const icon = el("span", null, { class: "request-archived-icon", "aria-hidden": "true" });
+  icon.innerHTML =
+    '<svg viewBox="0 0 24 24" focusable="false"><path d="M4 7h16v13H4z"/><path d="M2 4h20v3H2z"/><path d="M10 11h4"/></svg>';
+  box.appendChild(icon);
+  box.appendChild(el("h3", t("requests.archivedTitle")));
+  box.appendChild(el("p", t("requests.archivedBody")));
+  const facts = [];
+  if (data.subject) facts.push(String(data.subject));
+  if (data.insuranceBlancNumber) {
+    facts.push(
+      `${t("history.columns.blanc")}: ${data.insuranceBlancNumber}`
+    );
+  }
+  if (facts.length > 0) {
+    box.appendChild(el("p", facts.join(" · "), { class: "request-archived-meta" }));
+  }
+  return box;
 }
 
 // ---------------------------------------------------------------------------
@@ -530,7 +604,14 @@ function documentSection(request) {
 
   const host = el("div", null, { class: "request-docs-block" });
   host.appendChild(el("h3", t("requests.documents")));
-  host.appendChild(documentList(request, documents));
+  host.appendChild(
+    documentList(request, documents, (updated) => {
+      // A print can finish the request: reload so the page shows the finished
+      // badge and stops offering actions that no longer apply. An ordinary
+      // print keeps its row state ("printed") instead of repainting the page.
+      if (requestIsFinished(updated)) void reloadRequest();
+    })
+  );
   return host;
 }
 
@@ -574,7 +655,7 @@ function replyRow(request) {
 }
 
 
-/** What can be done with the request: withdraw it, or delete it. */
+/** What can be done with the request: withdraw, finish or delete it. */
 function pageActions(request) {
   const actions = el("div", null, { class: "details-actions" });
   actions.appendChild(el("span"));
@@ -599,6 +680,22 @@ function pageActions(request) {
     actions.appendChild(cancelButton);
   }
 
+  // An approved request is not deleted: it is finished (or already is), and the
+  // History tab keeps it readable even after it leaves the Finished tab.
+  if (normalizeRequestStatus(request.status) === "approved") {
+    if (!requestIsFinished(request)) {
+      const finishButton = el("button", t("requests.finish"), {
+        class: "secondary",
+        type: "button",
+      });
+      finishButton.addEventListener("click", () =>
+        void finishRequest(request, finishButton)
+      );
+      actions.appendChild(finishButton);
+    }
+    return actions;
+  }
+
   const deleteButton = el("button", t("requests.delete"), {
     class: "danger",
     type: "button",
@@ -609,11 +706,41 @@ function pageActions(request) {
   return actions;
 }
 
+/**
+ * Move an approved request to the Finished tab. The server keeps the policy and
+ * the files; the page reloads itself and shows the finished badge.
+ */
+async function finishRequest(request, button) {
+  const confirmed = await appConfirm(
+    fmt(t("requests.finishConfirm"), { name: requestTitle(request) }),
+    {
+      title: t("requests.finishTitle"),
+      confirmLabel: t("requests.finish"),
+    }
+  );
+  if (!confirmed) return;
+  if (button) button.disabled = true;
+  try {
+    await api(`/client/requests/${request.id}/finish`, { method: "POST" });
+    toast(t("requests.finishedToast"), "success");
+    await reloadRequest();
+  } catch (err) {
+    console.error("Failed to finish the request:", err);
+    if (button) button.disabled = false;
+    toast((err && err.message) || t("requests.finishFailed"), "error");
+  }
+}
+
 // Deleting is the broker's own decision about their own request, and it is not
 // reversible: the dialog asks first, in the app's own colours (appConfirm), and
 // only then is the request removed - from the board AND from the office
 // dashboard, which is told by the server.
 async function deleteRequest(request, button) {
+  // Defensive: the page only offers Finish for an approved request, but a stale
+  // page must not be able to delete one through this path either.
+  if (normalizeRequestStatus(request.status) === "approved") {
+    return finishRequest(request, button);
+  }
   const confirmed = await appConfirm(
     fmt(t("requests.deleteConfirm"), { name: requestTitle(request) }),
     {
@@ -1380,6 +1507,7 @@ function init() {
   // broker pressed "New request".
   const target = takeRequestPageTarget();
   if (target && target.id) {
+    state.origin = target.origin === "history" ? "history" : "requests";
     void loadRequest(target.id);
     return;
   }

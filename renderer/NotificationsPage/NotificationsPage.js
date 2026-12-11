@@ -347,9 +347,28 @@ function cardNode(notification, index) {
   );
   card.appendChild(head);
 
-  card.appendChild(
-    el("p", notification.body || "", { class: "notification-body" })
-  );
+  // The office's message. A notification written in the rich-text composer
+  // arrives with bodyHtml (bold, lists, links); an older one only has text,
+  // which is shown exactly as it was typed. Either way the markup is checked
+  // here before it goes into the DOM - the server sanitizes it too, and a
+  // client never trusts markup it did not check itself.
+  const bodyBox = el("div", null, { class: "notification-body" });
+  if (String(notification.bodyHtml || "").trim()) {
+    bodyBox.classList.add("is-rich");
+    bodyBox.innerHTML = notificationBodyHtml(notification);
+    // A link in an announcement is shown with its address in a tooltip (see
+    // notificationHtml.js), so a click must not navigate this window away. It
+    // still bubbles: clicking anywhere in an unread card reads it.
+    bodyBox.addEventListener("click", (event) => {
+      const link = event.target && event.target.closest
+        ? event.target.closest("a")
+        : null;
+      if (link) event.preventDefault();
+    });
+  } else {
+    bodyBox.textContent = notification.body || "";
+  }
+  card.appendChild(bodyBox);
 
   const foot = el("div", null, { class: "notification-card-foot" });
   if (notification.author) {

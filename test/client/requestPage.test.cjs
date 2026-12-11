@@ -101,10 +101,13 @@ check("a submitted request returns to the board", () => {
   ok(/if \(result && result\.ok\)/.test(done), "only a successful submit leaves the page");
   ok(done.includes("goBack("), "which goes back");
   const back = functionBody("goBack");
-  ok(back.includes("loadPage(REQUESTS_PAGE)"), "to the requests board");
+  ok(
+    back.includes('state.origin === "history" ? HISTORY_PAGE : REQUESTS_PAGE'),
+    "back to the page it was opened from"
+  );
   const render = functionBody("render");
   ok(
-    /state\.mode !== "edit"[\s\S]{0,80}replyRow\(request\)/.test(render),
+    /state\.mode !== "edit"[\s\S]{0,160}replyRow\(request\)/.test(render),
     "while the form is open it owns the only Send button"
   );
 });

@@ -81,6 +81,12 @@ check("the request id is what travels, nothing else", () => {
   eq(storage.getItem(REQUEST_TARGET_KEY), JSON.stringify({ id: 42 }));
 });
 
+check("the page it was opened from travels with the id", () => {
+  const storage = fakeStorage();
+  eq(storeRequestPageTarget(42, { origin: "history" }, storage), true);
+  eq(takeRequestPageTarget(storage), { id: 42, origin: "history" });
+});
+
 check("taking the target clears it, so a reload cannot reopen it", () => {
   const storage = fakeStorage();
   storeRequestPageTarget(7, storage);
