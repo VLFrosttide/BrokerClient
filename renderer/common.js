@@ -386,6 +386,9 @@ const I18N = {
     "requests.printFailed": "Print failed: {reason}",
     "requests.noPrinter":
       "No printer is available on this computer. Set a default printer and try again.",
+    "requests.printNoAnswer":
+      "The printer did not answer. Check that it is switched on and connected, then try again.",
+    "requests.printUnreadable": "This file cannot be printed: {reason}",
     "requests.autoPrint": "Print approved files automatically",
     "requests.autoPrintHint":
       "New documents are printed as soon as a request is approved.",
@@ -773,6 +776,9 @@ const I18N = {
     "requests.printFailed": "Печатът не успя: {reason}",
     "requests.noPrinter":
       "На този компютър няма принтер. Задайте принтер по подразбиране и опитайте отново.",
+    "requests.printNoAnswer":
+      "Принтерът не отговори. Проверете дали е включен и свързан, и опитайте отново.",
+    "requests.printUnreadable": "Този файл не може да бъде отпечатан: {reason}",
     "requests.autoPrint": "Автоматичен печат на одобрените файлове",
     "requests.autoPrintHint":
       "Новите документи се печатат веднага щом заявката бъде одобрена.",
@@ -1161,6 +1167,9 @@ const I18N = {
     "requests.printFailed": "Yazdırma başarısız: {reason}",
     "requests.noPrinter":
       "Bu bilgisayarda yazıcı yok. Varsayılan bir yazıcı seçip tekrar deneyin.",
+    "requests.printNoAnswer":
+      "Yazıcı yanıt vermedi. Açık ve bağlı olduğundan emin olup tekrar deneyin.",
+    "requests.printUnreadable": "Bu dosya yazdırılamıyor: {reason}",
     "requests.autoPrint": "Onaylanan dosyaları otomatik yazdır",
     "requests.autoPrintHint":
       "Talep onaylanır onaylanmaz yeni belgeler yazdırılır.",

@@ -9,7 +9,8 @@ The UI is Bulgarian (default), English and Turkish.
 ## Requirements
 
 - Node.js and npm.
-- Windows: the installer is an NSIS package and printing goes through the shell.
+- Windows: the installer is an NSIS package; documents are printed silently on
+  the Windows default printer (see [Printing](#printing)).
 
 ## Commands
 
@@ -56,6 +57,63 @@ node test/run-all.cjs status
 
 The tests load the real renderer files in a `vm`, so the code that ships is the
 code that is tested.
+
+## Printing
+
+Documents print silently on the broker's **default** printer - the one Windows
+prints from everywhere else - and never on "the first printer in the list": on a
+machine with OneNote installed that is `OneNote (Desktop)`, whose port is `nul:`,
+so the job is spooled into nothing and no paper comes out. Electron 45 no longer
+sets `PrinterInfo.isDefault`, so the default is read from Windows itself
+(`HKCU\Software\Microsoft\Windows NT\CurrentVersion\Windows` → `Device`) and
+matched against the installed printers (`src/printerName.js`).
+
+A PDF is printed through Electron's built-in viewer in an off-screen window. The
+viewer reports the document on its own schedule - measured on Electron 45.5.0 it
+is empty for the first ~50 ms, the plugin is attached at ~100 ms, and only from
+~250 ms does it know the document - and printing before that is what produces
+**blank/white sheets** (or a sheet with only the first page). The job therefore
+waits for the viewer to report the document (`PDF_VIEWER_PROBE` in
+`src/print.js`) instead of printing as soon as the file is loaded; the log records
+how long that took.
+
+Electron does not always report the result of a silently printed PDF
+([electron/electron#47272](https://github.com/electron/electron/issues/47272));
+a job that reports nothing within 10 s therefore counts as sent, and the printer
+it went to is shown in the tooltip of the document's "Sent to the printer" state.
+A print window whose renderer dies fails the job instead (nothing was printed, so
+the document stays owed and is tried again).
+
+The bytes are checked before they reach the printer (`src/documentBytes.js`): a
+payload that is not what its file name says - an error page saved as `policy.pdf`,
+a document wrapped in a `data:` URL, a binary blob named `.txt` - is refused with
+a message on the document, because such a job does not fail: it comes out as a
+white sheet while the client reports success.
+
+Every step of every job is appended to `userData/logs/network.log` under the
+`print` channel - the printer chosen, how long the document took to open and for
+the viewer to report it, and whether the printer confirmed the job. That file is
+what answers "the client says it printed but nothing came out" on the broker's own
+machine.
+
+## A white window
+
+A window with no page paints nothing, which is exactly what a broker describes as
+a white screen: the page is gone and nothing reacts. That happens when a renderer
+is killed (a long list out of memory, a Chromium bug) or when the GPU process
+keeps falling over - common on office PCs, remote-desktop sessions and old Intel
+drivers.
+
+`src/main.js` watches for it: a renderer that dies is logged (channel `window`)
+and the page the broker was on is loaded again (at most once per 20 s, so a page
+that kills itself cannot spin). When the GPU process has died twice in a run, the
+profile records it in `userData/software-rendering.json` and the next start uses
+software rendering, which always paints. A new release clears that record and
+tries the graphics card again; `BROKER_GPU=1` does the same on demand:
+
+```powershell
+$env:BROKER_GPU = "1"; npm start
+```
 
 ## Configuration
 

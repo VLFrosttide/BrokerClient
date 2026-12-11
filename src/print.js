@@ -15,6 +15,23 @@
 // the hand-off window counts as sent to the printer - otherwise every PDF would
 // look like a failure and be printed again on the next refresh.
 //
+// WHICH printer: the default one, resolved by src/printerName.js. It is never
+// "the first printer in the list" - on a machine with OneNote that is a `nul:`
+// port that swallows the job, and the 1.0.5 client did exactly that, because
+// Electron 45 no longer fills PrinterInfo.isDefault. When no default can be
+// named confidently, nothing is passed and Chromium prints on the system
+// default, which is the same printer.
+//
+// Every step is bounded (load, printer lookup, the job itself) and every print
+// writes a line per step to the client's log (userData/logs/network.log,
+// channel "print"), so "it says sent but nothing comes out" can be answered
+// from the broker's own machine instead of a debugger.
+//
+// Silence is treated as "sent" (see the note on #47272 above), so a job that
+// could not be printed must not look like one that was: the bytes are checked
+// before they reach the printer, and a print window whose renderer dies fails
+// the job instead of waiting out the hand-off.
+//
 // When there is no usable printer the call FAILS instead of falling back to a
 // dialog: a print window in the middle of an approval is not what anybody
 // asked for, and the renderer shows "no printer" on the document instead.
@@ -22,9 +39,63 @@
 import { app, BrowserWindow } from "electron";
 import path from "node:path";
 import fs from "node:fs";
+import { execFile } from "node:child_process";
+import {
+  WINDOWS_PRINTER_KEY,
+  defaultPrinterName,
+  parseWindowsDefaultPrinter,
+} from "./printerName.js";
+import { decodeDocument, documentProblem } from "./documentBytes.js";
 
+const LOAD_TIMEOUT_MS = 15000;
+const PRINTERS_TIMEOUT_MS = 5000;
+const CONTENT_READY_TIMEOUT_MS = 5000;
 const SILENT_HANDOFF_MS = 10000;
-const PRINT_RESULT_TIMEOUT_MS = 20000;
+// How long an unconfirmed job's window is kept open past the report, so the
+// spooler is not cut off while it is still resolving the pages.
+const UNCONFIRMED_GRACE_MS = 5000;
+// Time to let a freshly loaded image or text document finish laying itself out.
+const SETTLE_MS = 200;
+// Time to let the PDF plugin paint once the viewer has reported the document.
+const PDF_SETTLE_MS = 150;
+
+// The built-in PDF viewer is an extension page in a frame of its own. That frame
+// exists long before the document does: measured on Electron 45.5.0, at ~50 ms
+// it is still empty, at ~100 ms the plugin is attached but the document's size
+// is unknown - printing then produces a BLANK sheet (or one with the first page
+// only, the rest of the paperwork missing) - and from ~250 ms the viewer reports
+// the document and the print is complete. So the job waits for that report
+// instead of printing the moment the file is loaded, which is what produced the
+// white pages the brokers reported.
+const PDF_VIEWER_ORIGIN = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai";
+
+// Runs inside the viewer: has it got the document, or still loading it?
+const PDF_VIEWER_PROBE = `(() => {
+  const viewer = document.querySelector("pdf-viewer");
+  if (!viewer) return false;
+  const size = viewer.documentDimensions;
+  if (size && size.width > 0 && size.height > 0) return true;
+  return typeof viewer.pageCount === "number" && viewer.pageCount > 0;
+})()`;
+
+// Runs inside an image or text document: has everything it needs arrived?
+const CONTENT_PROBE = `(async () => {
+  if (document.readyState !== "complete") {
+    await new Promise((resolve) => {
+      window.addEventListener("load", resolve, { once: true });
+      setTimeout(resolve, 3000);
+    });
+  }
+  const images = Array.from(document.images || []);
+  await Promise.all(images.map((image) => (image.complete
+    ? null
+    : new Promise((resolve) => {
+        image.addEventListener("load", resolve, { once: true });
+        image.addEventListener("error", resolve, { once: true });
+      }))));
+  if (document.fonts && document.fonts.ready) await document.fonts.ready;
+  return true;
+})()`;
 
 const MIME_EXTENSIONS = {
   "application/pdf": ".pdf",
@@ -45,49 +116,258 @@ function safeFileName(filename, mimeType) {
   return `${trimmed}${MIME_EXTENSIONS[String(mimeType || "").toLowerCase()] || ".bin"}`;
 }
 
+/** Resolve after `ms` milliseconds. */
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Reject with `message` if `promise` has not settled within `ms`. */
+function withTimeout(promise, ms, message) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const err = new Error(message);
+      err.code = "timeout";
+      reject(err);
+    }, ms);
+    Promise.resolve(promise).then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+/** The printers this machine has, as Electron reports them. */
+async function listPrinters(webContents) {
+  if (!webContents || typeof webContents.getPrintersAsync !== "function") return [];
+  const printers = await webContents.getPrintersAsync();
+  if (!Array.isArray(printers)) return [];
+  return printers.filter(
+    (printer) => printer && (printer.name || printer.displayName)
+  );
+}
+
 /**
- * Print options that print silently on the default printer.
+ * The user's default printer, read from the registry (src/printerName.js).
+ * Resolves to "" when it cannot be read - the caller then lets Chromium choose.
+ */
+function readWindowsDefaultPrinter() {
+  if (process.platform !== "win32") return Promise.resolve("");
+  return new Promise((resolve) => {
+    try {
+      execFile(
+        "reg.exe",
+        ["query", WINDOWS_PRINTER_KEY, "/v", "Device"],
+        { timeout: 5000, windowsHide: true },
+        (err, stdout) => resolve(err ? "" : parseWindowsDefaultPrinter(stdout))
+      );
+    } catch {
+      resolve("");
+    }
+  });
+}
+
+/**
+ * The options for webContents.print() that print silently on the default
+ * printer, and the name of the printer they name.
  *
  * @param {Electron.WebContents} webContents
- * @returns {Promise<Object|null>} Options for webContents.print(), or null when
- *   this machine has no printer to print on.
+ * @param {(message: string) => void} log
+ * @returns {Promise<{options: Object, printer: string}>} `printer` is "" when
+ *   no default could be identified and Chromium's own default is used.
+ * @throws when this machine has no printer at all (`code: "no-printer"`).
  */
-async function silentPrintOptions(webContents) {
-  if (!webContents || typeof webContents.getPrintersAsync !== "function") return null;
-  const printers = await webContents.getPrintersAsync();
-  if (!Array.isArray(printers) || printers.length === 0) return null;
-  const target = printers.find((printer) => printer && printer.isDefault) || printers[0];
-  const deviceName = target && (target.name || target.displayName);
-  if (!deviceName) return null;
+async function printTarget(webContents, log) {
+  const base = { silent: true, printBackground: true };
+
+  let printers;
+  try {
+    printers = await withTimeout(
+      listPrinters(webContents),
+      PRINTERS_TIMEOUT_MS,
+      "Listing the printers took too long"
+    );
+  } catch (err) {
+    // An unreadable printer list is not proof that printing is impossible: let
+    // Chromium try the system default and report the real reason itself.
+    log(
+      `Could not list the printers (${(err && err.message) || err}); letting Chromium choose.`
+    );
+    return { options: base, printer: "" };
+  }
+
+  if (printers.length === 0) {
+    const err = new Error("No printer is available on this computer");
+    err.code = "no-printer";
+    throw err;
+  }
+
+  const windowsDefault = await readWindowsDefaultPrinter();
+  const name = defaultPrinterName(printers, windowsDefault);
+  if (!name) {
+    log(
+      `The default printer could not be identified (Windows reports ${
+        windowsDefault ? `"${windowsDefault}"` : "nothing"
+      }; Electron lists ${printers
+        .map((printer) => `"${printer.name || printer.displayName}"`)
+        .join(", ")}); letting Chromium choose.`
+    );
+    return { options: base, printer: "" };
+  }
+
+  log(`Printing on the default printer "${name}".`);
   return {
-    silent: true,
-    printBackground: true,
-    deviceName,
+    options: Object.assign({}, base, { deviceName: name }),
+    printer: name,
   };
 }
 
+/** The PDF viewer's frame in this window, once it exists. */
+function pdfViewerFrame(webContents) {
+  try {
+    return (
+      webContents.mainFrame.frames.find((frame) =>
+        String((frame && frame.url) || "").startsWith(PDF_VIEWER_ORIGIN)
+      ) || null
+    );
+  } catch {
+    // The frame tree went away with a closed window.
+    return null;
+  }
+}
 
 /**
- * Print one document silently.
+ * Wait until the PDF viewer reports the document it was given.
+ *
+ * Resolves "ready" when the viewer knows the document, "unknown" when this
+ * Electron's viewer will not answer at all (its internals are Chromium's
+ * business), and "timeout" when the document never showed up - the caller then
+ * prints anyway and the log says why.
+ *
+ * @returns {Promise<"ready"|"unknown"|"timeout">}
+ */
+async function waitForPdfViewer(webContents, log) {
+  const startedAt = Date.now();
+  const deadline = startedAt + CONTENT_READY_TIMEOUT_MS;
+  let sawFrame = false;
+
+  while (Date.now() < deadline) {
+    const frame = pdfViewerFrame(webContents);
+    if (frame) {
+      sawFrame = true;
+      try {
+        const ready = await frame.executeJavaScript(PDF_VIEWER_PROBE, true);
+        if (ready) {
+          log(`The PDF viewer reported the document after ${Date.now() - startedAt} ms.`);
+          return "ready";
+        }
+      } catch (err) {
+        // A viewer this build cannot be asked: give it a fixed moment instead
+        // of pretending the document is ready.
+        log(
+          `The PDF viewer did not answer (${(err && err.message) || err}); waiting ${PDF_SETTLE_MS} ms instead.`
+        );
+        await delay(PDF_SETTLE_MS * 4);
+        return "unknown";
+      }
+    }
+    await delay(75);
+  }
+
+  log(
+    `The PDF viewer did not report the document within ${CONTENT_READY_TIMEOUT_MS} ms` +
+      `${sawFrame ? "" : " (no viewer frame at all)"}; printing anyway.`
+  );
+  return "timeout";
+}
+
+/**
+ * Wait until the loaded document can actually be printed.
+ *
+ * A PDF is printed through the viewer, and printing it before the viewer has the
+ * document is what produces blank pages; an image or text document is printed
+ * from the page itself, so it waits for its images to have decoded. Never
+ * throws and never runs past CONTENT_READY_TIMEOUT_MS: a document that does not
+ * look ready is still handed to the printer, whose own answer is more useful
+ * than a guess made here.
+ */
+async function waitForPrintableContent(webContents, isPdf, log) {
+  if (isPdf) {
+    await waitForPdfViewer(webContents, log);
+    await delay(PDF_SETTLE_MS);
+    return;
+  }
+
+  try {
+    await withTimeout(
+      webContents.executeJavaScript(CONTENT_PROBE, true),
+      CONTENT_READY_TIMEOUT_MS,
+      "the document did not finish loading"
+    );
+    await delay(SETTLE_MS);
+  } catch (err) {
+    log(
+      `Could not confirm the document finished loading (${(err && err.message) || err}); printing anyway.`
+    );
+  }
+}
+
+/**
+ * Print one document silently on the default printer.
  *
  * @param {{filename: string, mimeType?: string, base64: string}} file
- * @param {string} [logTag]
- * @returns {Promise<{ok: true}>} Resolves when the job was handed to the
- *   printer; rejects with `code: "no-printer"` when there is nothing to print
- *   on, or with the reason the job failed.
+ * @param {{tag?: string, log?: (message: string) => void}} [options]
+ *   `log` receives one line per step; src/main.js writes them to the client log.
+ * @returns {Promise<{printer: string, confirmed: boolean, filename: string}>}
+ *   `printer` is "" when Chromium's own default was used, and `confirmed` says
+ *   whether the printer acknowledged the job (see the note on #47272 above).
+ *   Rejects with `code: "no-printer"` when there is nothing to print on, with
+ *   `code: "timeout"` when a step did not answer, or with the reason the job
+ *   failed.
  */
-export async function printDocument(file, logTag = "[Print]") {
+export async function printDocument(file, options = {}) {
+  const tag = options.tag || "[Print]";
+  const log = (message) => {
+    console.log(`${tag} ${message}`);
+    try {
+      if (typeof options.log === "function") options.log(String(message));
+    } catch {
+      // Logging must never break a print.
+    }
+  };
+
   const base64 = String((file && file.base64) || "");
   if (!base64) throw new Error("The document has no content");
 
-  const filename = safeFileName(file.filename, file.mimeType);
+  const filename = safeFileName(file && file.filename, file && file.mimeType);
+  const mimeType = (file && file.mimeType) || "";
+  const isPdf = /\.pdf$/i.test(filename);
+
+  // The bytes are checked before they are written: a payload that is not what
+  // its name says (an error page saved as policy.pdf, a `data:` URL decoded as
+  // if it were base64, a binary blob named .txt) does not fail to print - it
+  // comes out as a WHITE SHEET while the client reports success.
+  const bytes = decodeDocument(base64);
+  const problem = documentProblem(bytes, { filename, mimeType });
+  if (problem) {
+    log(`Refused to print "${filename}": ${problem}`);
+    const err = new Error(`The document cannot be printed: ${problem}`);
+    err.code = "unreadable-document";
+    throw err;
+  }
+
   const tempDir = path.join(app.getPath("temp"), "broker-print");
   fs.mkdirSync(tempDir, { recursive: true });
   const tempFile = path.join(
     tempDir,
     `${Date.now()}-${Math.random().toString(16).slice(2)}-${filename}`
   );
-  fs.writeFileSync(tempFile, Buffer.from(base64, "base64"));
+  fs.writeFileSync(tempFile, bytes);
 
   const printWin = new BrowserWindow({
     show: false,
@@ -99,58 +379,111 @@ export async function printDocument(file, logTag = "[Print]") {
       // The built-in PDF viewer is a plugin; without this a PDF would load as
       // an empty page and print nothing.
       plugins: true,
+      // A hidden window is throttled by default, and a throttled renderer does
+      // not lay pages out - the job then prints blank.
+      backgroundThrottling: false,
     },
   });
 
-  const cleanup = () => {
-    try {
-      if (!printWin.isDestroyed()) printWin.destroy();
-    } catch {
-      // already gone
-    }
+  /**
+   * Drop the temp file and close the window.
+   *
+   * @param {number} [keepWindowFor] ms to keep the window alive: a job that was
+   *   handed over without a report gets this grace so the spooler is not cut
+   *   off while it is still resolving the pages.
+   */
+  const cleanup = (keepWindowFor = 0) => {
     try {
       fs.unlinkSync(tempFile);
     } catch {
       // already gone
     }
+    const closeWindow = () => {
+      try {
+        if (!printWin.isDestroyed()) printWin.destroy();
+      } catch {
+        // already gone
+      }
+    };
+    if (keepWindowFor > 0) {
+      const timer = setTimeout(closeWindow, keepWindowFor);
+      if (typeof timer.unref === "function") timer.unref();
+      return;
+    }
+    closeWindow();
   };
 
   try {
-    await printWin.loadFile(tempFile);
-    const options = await silentPrintOptions(printWin.webContents);
-    if (!options) {
-      const err = new Error("No printer is available on this computer");
-      err.code = "no-printer";
+    const startedAt = Date.now();
+    try {
+      await withTimeout(
+        printWin.loadFile(tempFile),
+        LOAD_TIMEOUT_MS,
+        `the document did not open within ${LOAD_TIMEOUT_MS} ms`
+      );
+    } catch (err) {
+      const message = (err && err.message) || String(err);
+      log(`Could not open "${filename}": ${message}`);
+      throw new Error(`The document could not be opened for printing (${message})`);
+    }
+    log(`Opened "${filename}" in ${Date.now() - startedAt} ms.`);
+
+    await waitForPrintableContent(printWin.webContents, isPdf, log);
+    if (printWin.webContents.isCrashed()) {
+      const err = new Error("The print window stopped before the document was printed");
       throw err;
     }
 
-    await new Promise((resolve, reject) => {
+    const target = await printTarget(printWin.webContents, log);
+
+    /** @type {{confirmed: boolean}} */
+    const outcome = await new Promise((resolve, reject) => {
       let settled = false;
+      let stopWatching = () => {};
       const finish = (fn, value) => {
         if (settled) return;
         settled = true;
         clearTimeout(handoffTimer);
-        clearTimeout(deadlineTimer);
+        stopWatching();
         fn(value);
       };
-      // Electron may never call back for a silently printed PDF; the hand-off
-      // window turns that silence into success instead of a retry loop.
+      // Electron may never call back for a silently printed PDF (#47272): the
+      // hand-off window turns that silence into "sent" instead of a retry loop,
+      // and the window is kept open a little longer below.
       const handoffTimer = setTimeout(() => {
-        console.log(`${logTag} No print result reported; treating the job as sent.`);
-        finish(resolve);
+        log(`${SILENT_HANDOFF_MS} ms without a print result; treating the job as sent.`);
+        finish(resolve, { confirmed: false });
       }, SILENT_HANDOFF_MS);
-      const deadlineTimer = setTimeout(() => {
-        console.log(`${logTag} Print did not answer; treating the job as sent.`);
-        finish(resolve);
-      }, PRINT_RESULT_TIMEOUT_MS);
+
+      // A renderer that dies mid-job prints nothing at all. Without this the wait
+      // would end in "sent" and a white sheet in the tray.
+      const onRendererGone = (event, details) => {
+        log(
+          `The print window stopped (${(details && details.reason) || "unknown"}); nothing was printed.`
+        );
+        finish(reject, new Error("The print window stopped before the document was printed"));
+      };
       try {
-        printWin.webContents.print(options, (success, failureReason) => {
+        printWin.webContents.on("render-process-gone", onRendererGone);
+        stopWatching = () => {
+          try {
+            printWin.webContents.removeListener("render-process-gone", onRendererGone);
+          } catch {
+            // window already gone
+          }
+        };
+      } catch {
+        // window already gone: the print below reports it
+      }
+
+      try {
+        printWin.webContents.print(target.options, (success, failureReason) => {
           if (success) {
-            console.log(`${logTag} Printed "${filename}".`);
-            finish(resolve);
+            log(`Printed "${filename}": the printer accepted the job.`);
+            finish(resolve, { confirmed: true });
             return;
           }
-          console.error(`${logTag} Print failed: ${failureReason || "unknown reason"}`);
+          log(`Print failed: ${failureReason || "unknown reason"}`);
           finish(reject, new Error(failureReason || "The printer refused the job"));
         });
       } catch (err) {
@@ -158,9 +491,11 @@ export async function printDocument(file, logTag = "[Print]") {
       }
     });
 
-    return { ok: true };
-  } finally {
+    cleanup(outcome.confirmed ? 0 : UNCONFIRMED_GRACE_MS);
+    return { printer: target.printer, confirmed: outcome.confirmed, filename };
+  } catch (err) {
     cleanup();
+    throw err;
   }
 }
 
@@ -181,3 +516,4 @@ export function clearPrintTemp() {
     // no temp directory: nothing to clear
   }
 }
+

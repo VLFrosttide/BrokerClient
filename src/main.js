@@ -66,6 +66,65 @@ console.log(`[API] Using ${API.apiBase} (WebSocket ${API.wsUrl})`);
 if (!app.isPackaged) {
   app.setPath("userData", path.join(app.getPath("appData"), "Broker (dev)"));
 }
+// ---------------------------------------------------------------------------
+// Graphics: a window that paints nothing is a white window
+// ---------------------------------------------------------------------------
+// Brokers reported a WHITE WINDOW: the page is gone, nothing reacts, and only
+// restarting the client helps. What they are looking at is a window whose
+// renderer was killed (a long list out of memory, a Chromium bug) or whose GPU
+// process keeps falling over - on office PCs, remote-desktop sessions and old
+// Intel drivers that is not rare - and a window with no page paints nothing, so
+// it is white.
+//
+// Two things follow, and both act only on evidence:
+//  * a renderer that dies is logged and its page is loaded again, so the broker
+//    gets the window back instead of a white rectangle (watchWindow below);
+//  * when the GPU process has died twice, this profile records it and the next
+//    start uses software rendering (app.disableHardwareAcceleration()), which
+//    always paints. A new release clears the record and tries the card again, and
+//    BROKER_GPU=1 does the same on demand.
+//
+// The decision has to be taken before `ready`, which is why it is here and not in
+// app.whenReady().
+const SoftwareRenderingFile = () =>
+  path.join(app.getPath("userData"), "software-rendering.json");
+
+function readSoftwareRenderingRecord() {
+  try {
+    const record = JSON.parse(fs.readFileSync(SoftwareRenderingFile(), "utf8"));
+    return record && typeof record === "object" ? record : null;
+  } catch {
+    return null;
+  }
+}
+
+function recordSoftwareRendering(reason) {
+  try {
+    fs.mkdirSync(app.getPath("userData"), { recursive: true });
+    fs.writeFileSync(
+      SoftwareRenderingFile(),
+      JSON.stringify({ version: APP_VERSION, reason, at: new Date().toISOString() }),
+      "utf8"
+    );
+  } catch (err) {
+    console.error("[App] could not record the software-rendering fallback:", err);
+  }
+}
+
+if (process.env.BROKER_GPU === "1") {
+  // "Try the graphics card again": forget the fallback.
+  try {
+    fs.rmSync(SoftwareRenderingFile(), { force: true });
+  } catch {
+    // nothing recorded
+  }
+} else {
+  const RenderingRecord = readSoftwareRenderingRecord();
+  if (RenderingRecord && RenderingRecord.version === APP_VERSION) {
+    app.disableHardwareAcceleration();
+    console.log(`[App] software rendering: ${RenderingRecord.reason || "graphics trouble before"}`);
+  }
+}
 
 // Only one copy of the client may run per profile. This matters for the login
 // form: a second Chromium on the same userData directory cannot open the disk
@@ -165,6 +224,82 @@ function diagnoseServer() {
   });
 }
 
+// The page the window is showing. A window whose renderer dies is loaded again
+// on this page, so the broker comes back to where they were instead of the login
+// form (or, worse, a white window). Only LoadPage and createWindow change it.
+const LOGIN_PAGE = "renderer/LoginPage/index.html";
+let currentPage = LOGIN_PAGE;
+
+// A renderer that dies twice in a row is a page that kills itself (or a machine
+// in real trouble); reloading it forever would be a loop, not a repair.
+const RENDERER_RELOAD_GAP_MS = 20000;
+let lastRendererReloadAt = 0;
+
+/**
+ * Keep the window paintable.
+ *
+ * Everything here is logged to userData/logs/network.log (channel "window"): the
+ * office cannot fix a white window it cannot see.
+ */
+function watchWindow(window) {
+  window.webContents.on("render-process-gone", (event, details) => {
+    const reason = (details && details.reason) || "unknown";
+    const exitCode = details && details.exitCode ? ` (exit ${details.exitCode})` : "";
+    console.error(`[Window] renderer stopped: ${reason}${exitCode}`);
+    appendLog("window", `renderer stopped: ${reason}${exitCode}; loading the page again`);
+
+    if (window.isDestroyed()) return;
+    if (Date.now() - lastRendererReloadAt < RENDERER_RELOAD_GAP_MS) {
+      appendLog("window", "the page stopped again right away; waiting for the next load");
+      return;
+    }
+    lastRendererReloadAt = Date.now();
+    try {
+      const reload = window.loadFile(path.join(app.getAppPath(), currentPage));
+      // A window that is being closed (or a page that fails again) rejects here;
+      // it must not become an unhandled rejection in the main process.
+      if (reload && typeof reload.catch === "function") {
+        reload.catch((err) =>
+          appendLog("window", `the page did not load again: ${(err && err.message) || err}`)
+        );
+      }
+    } catch (err) {
+      appendLog("window", `could not load ${currentPage} again: ${(err && err.message) || err}`);
+    }
+  });
+
+  // A page that stops answering may come back on its own (a long export, a big
+  // list); it is logged, not reloaded, so nothing the broker typed is lost.
+  window.webContents.on("unresponsive", () => {
+    console.error("[Window] the page is not answering");
+    appendLog("window", "the page is not answering");
+  });
+  window.webContents.on("responsive", () => appendLog("window", "the page answers again"));
+
+  // A window that failed to load shows nothing at all - white. The browser shows
+  // the reason only in a developer console, so it goes to the log.
+  window.webContents.on("did-fail-load", (event, code, description, url, isMainFrame) => {
+    if (!isMainFrame || code === -3) return; // -3: a navigation the app itself replaced
+    console.error(`[Window] could not load ${url}: ${code} ${description}`);
+    appendLog("window", `could not load ${url}: ${code} ${description}`);
+  });
+}
+
+// The GPU (and other Chromium child processes) dying is what leaves a window
+// that never paints. Two GPU deaths in one run is a pattern, not an accident:
+// the profile then starts in software rendering next time.
+let gpuCrashes = 0;
+app.on("child-process-gone", (event, details) => {
+  const type = (details && details.type) || "unknown";
+  const reason = (details && details.reason) || "unknown";
+  console.error(`[App] ${type} process stopped: ${reason}`);
+  appendLog("window", `${type} process stopped: ${reason}`);
+  if (type !== "GPU") return;
+  gpuCrashes += 1;
+  if (gpuCrashes < 2) return;
+  recordSoftwareRendering(`the graphics process stopped twice (${reason})`);
+});
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1180,
@@ -197,7 +332,12 @@ function createWindow() {
   // window.open must not be able to leave the broker's own pages.
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
-  win.loadFile(path.join(app.getAppPath(), "renderer", "LoginPage", "index.html"));
+  // A window that loses its renderer paints nothing, i.e. white. Watch it so it
+  // is loaded again (see watchWindow).
+  watchWindow(win);
+
+  currentPage = LOGIN_PAGE;
+  win.loadFile(path.join(app.getAppPath(), LOGIN_PAGE));
 }
 
 // ---------------------------------------------------------------------------
@@ -217,20 +357,27 @@ ipcMain.on("LoadPage", (event, page) => {
     return;
   }
   if (!win || win.isDestroyed()) return;
+  currentPage = target;
   win.loadFile(path.join(app.getAppPath(), target));
 });
 
 // Silent printing of one document (see src/print.js).
+//
+// The printer that took the job, and whether it confirmed it, go back to the
+// page: printing is silent, so the document's own state is the only thing that
+// can tell the broker which printer their paperwork went to. Every step is also
+// written to userData/logs/network.log, which is what the office reads when a
+// broker reports that nothing came out.
 ipcMain.handle("PrintDocument", async (event, file) => {
+  const logPrint = (message) => appendLog("print", message);
   try {
-    await printDocument(file, "[PrintDocument]");
-    return { ok: true };
+    const result = await printDocument(file, { tag: "[PrintDocument]", log: logPrint });
+    return { ok: true, printer: result.printer, confirmed: result.confirmed };
   } catch (err) {
-    return {
-      ok: false,
-      code: (err && err.code) || null,
-      error: (err && err.message) || String(err),
-    };
+    const code = (err && err.code) || null;
+    const error = (err && err.message) || String(err);
+    logPrint(`Print failed[${code || "error"}]: ${error}`);
+    return { ok: false, code, error };
   }
 });
 

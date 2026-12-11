@@ -15,6 +15,14 @@
 
 const PRINTED_KEY = "printedDocuments";
 
+// A print that never answers must not leave the document row disabled and
+// stuck on "Printing…" for the rest of the session - that is what a broker
+// reports as "I cannot print any more". The main process bounds every step of
+// the job (src/print.js, about 45 s at worst); this is the backstop for the IPC
+// itself. A timeout is a FAILED print, so the document stays owed and is tried
+// again - the safer of the two mistakes.
+const PRINT_ANSWER_TIMEOUT_MS = 90000;
+
 // Documents being printed right now, so a double click cannot queue the same
 // file twice.
 const printingNow = new Set();
@@ -90,6 +98,23 @@ async function maybeFinishApprovedRequest(request, options = {}) {
 }
 
 /**
+ * Ask the main process to print, but never wait forever for its answer.
+ *
+ * @param {Object} payload  { filename, mimeType, base64 }
+ * @returns {Promise<Object>} the main process's reply.
+ */
+function requestPrint(payload) {
+  const print = window.bridge.PrintDocument(payload);
+  let timer = null;
+  const timeout = new Promise((resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(t("requests.printNoAnswer")));
+    }, PRINT_ANSWER_TIMEOUT_MS);
+  });
+  return Promise.race([print, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
  * Fetch the bytes of one document and print it silently on the default printer.
  *
  * @param {Object} request
@@ -117,24 +142,36 @@ async function printRequestDocument(request, document, row, stateNode, options =
     if (!window.bridge || typeof window.bridge.PrintDocument !== "function") {
       throw new Error("Printing is not available in this build");
     }
-    const result = await window.bridge.PrintDocument({
+    const result = await requestPrint({
       filename: file.filename || document.filename,
       mimeType: file.mimeType || document.mimeType,
       base64: file.base64,
     });
     if (!result || !result.ok) {
+      const code = result && result.code;
       const reason =
-        result && result.code === "no-printer"
+        code === "no-printer"
           ? t("requests.noPrinter")
-          : fmt(t("requests.printFailed"), {
-              reason: (result && result.error) || t("serverError"),
-            });
+          : code === "unreadable-document"
+            ? // The file is not the document it claims to be: printing it would
+              // only produce a blank sheet, so nothing was sent to the printer.
+              fmt(t("requests.printUnreadable"), {
+                reason: (result && result.error) || t("serverError"),
+              })
+            : fmt(t("requests.printFailed"), {
+                reason: (result && result.error) || t("serverError"),
+              });
       throw new Error(reason);
     }
 
     if (stateNode) {
       stateNode.className = "doc-state is-printed";
       stateNode.textContent = t("requests.printed");
+      // Which printer took the job. A broker's default printer is not always
+      // the one they think it is - a virtual printer such as OneNote swallows
+      // the job without printing anything - and this is the only place the
+      // answer is visible.
+      stateNode.title = result.printer || "";
     }
     markPrinted(request.id, document.id);
     if (!options.automatic) toast(t("requests.printed"), "success");
