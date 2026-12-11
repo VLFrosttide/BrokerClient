@@ -42,7 +42,7 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "Icons/frosttide23.ico"
+      "icon": "Icons/ElectronApp.ico"
     },
     "nsis": {
       "oneClick": true,
