@@ -17,8 +17,8 @@
     "test": "node test/run-all.cjs",
     "build": "electron-builder",
     "pack": "electron-builder --dir",
-    "dist": "electron-builder --publish always",
-    "release": "electron-builder --publish always"
+    "dist": "node scripts/ensure-github-release.mjs --publish always",
+    "release": "node scripts/ensure-github-release.mjs --publish always"
   },
   "build": {
     "appId": "com.frosttide.brokerclient",
@@ -53,7 +53,7 @@
   },
   "devDependencies": {
     "electron": "latest",
-    "electron-builder": "latest"
+    "electron-builder": "26.18.0"
   },
   "dependencies": {
     "electron-updater": "^6.8.9"

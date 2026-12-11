@@ -22,6 +22,27 @@ npm run build    # build the installer, publish nothing
 npm run dist     # build and publish the GitHub release
 ```
 
+## Releasing
+
+1. Bump `version` in `package.json`.
+2. Export a token that has `contents: write` on this repository as `GH_TOKEN`,
+   then run `npm run dist`.
+
+`npm run dist` runs `scripts/ensure-github-release.mjs` before electron-builder:
+the script creates the published GitHub release (and its `v<version>` tag) for the
+current version, then electron-builder uploads the installer, its blockmap and
+`latest.yml` into that release.
+
+Creating the release first is what keeps publishing reliable. electron-builder 26
+creates one GitHub publisher per artifact and stores it in its cache *after* an
+await, so the installer and the blockmap can end up with two publishers that both
+try to create the same release. GitHub rejects the second request with
+`422 Published releases must have a valid tag`, the run dies half way and the
+release is left without `latest.yml` - which silently breaks auto-update. With the
+release already in place, both publishers find it and only upload files.
+
+`npm run build` builds the same installer without publishing anything.
+
 ## Tests
 
 `npm test` runs `test/run-all.cjs`, which executes every `test/client/*.test.cjs`
