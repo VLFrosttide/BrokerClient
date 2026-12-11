@@ -850,6 +850,26 @@ function buildRequestForm(config) {
     return values;
   }
 
+  /**
+   * Whether the form holds anything worth keeping.
+   *
+   * A form that was only TOUCHED is not work: a click into a select and out
+   * again, a letter typed and deleted, a file added and removed leave the form
+   * blank again, and leaving it must not make the broker confirm losing nothing.
+   * Only what would actually be thrown away counts - a filled field, a file still
+   * attached, or an attachment of the request the broker has just taken off.
+   *
+   * @returns {boolean}
+   */
+  function hasContent() {
+    for (const definition of REQUEST_FIELDS) {
+      const control = controls[definition.key];
+      if (control && String(control.value || "").trim() !== "") return true;
+    }
+    if (pickedFiles.length > 0) return true;
+    return removedIds.size > 0;
+  }
+
   function applyValues(values) {
     if (!values) return;
     for (const definition of REQUEST_FIELDS) {
@@ -1210,9 +1230,6 @@ function buildRequestForm(config) {
   // Straight into the block, not a grid: the box takes the whole row, the way
   // the employee client's own reply box does.
   addField(REQUEST_MESSAGE_FIELD, messageBlock);
-  messageBlock.appendChild(
-    el("p", t("requests.form.messageHint"), { class: "form-hint" })
-  );
   form.appendChild(messageBlock);
   messageControl = controls[REQUEST_MESSAGE_FIELD.key] || null;
 
@@ -1301,7 +1318,9 @@ function buildRequestForm(config) {
     node: form,
     readValues,
     applyValues,
-    isDirty: () => dirty,
+    // Unsaved WORK, not merely unsaved input events: a blank form leaves without
+    // a confirmation (see hasContent).
+    isDirty: () => dirty && hasContent(),
     // Only a form nobody has touched takes the focus: a re-render (a language
     // change) must not pull the caret away from where the broker is.
     focusFirstEmpty() {

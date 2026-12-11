@@ -289,6 +289,23 @@ check("leaving with unsaved work asks first", () => {
   ok(body.includes("requests.form.leaveConfirm"), "in the broker's language");
 });
 
+check("a blank form leaves without asking", () => {
+  // An input event is not work: a click into a select and out again, or a letter
+  // typed and deleted, leave the form blank, and a broker who filled in nothing
+  // must not be stopped on the way out.
+  const body = functionBody("buildRequestForm");
+  ok(/isDirty: \(\) => dirty && hasContent\(\)/.test(body), "isDirty ignores content");
+  ok(body.includes("function hasContent()"), "there is no content test at all");
+  ok(
+    /function hasContent\(\)[\s\S]{0,600}?pickedFiles\.length > 0/.test(body),
+    "an attached file is not counted as content"
+  );
+  ok(
+    /function hasContent\(\)[\s\S]{0,700}?removedIds\.size > 0/.test(body),
+    "a removed attachment is not counted as content"
+  );
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;
 

@@ -158,7 +158,6 @@ const I18N = {
     "history.policyNumber": "Policy number",
     "history.blancNumber": "Blanc number",
     "history.carNumber": "Car number",
-    "history.kind": "Kind",
     "history.payment": "Payment",
     "history.any": "Any",
     "history.annulledOnly": "Annulled only",
@@ -178,14 +177,12 @@ const I18N = {
     "history.columns.policy": "Policy",
     "history.columns.blanc": "Blanc",
     "history.columns.car": "Car",
-    "history.columns.kind": "Kind",
+    "history.columns.source": "Request",
     "history.columns.price": "Price",
     "history.columns.payment": "Payment",
     "history.columns.status": "Status",
-    "history.kind.border": "Border",
-    "history.kind.medical": "Medical",
-    "history.kind.civil": "Civil liability",
-    "history.kind.other": "Other",
+    "history.source.client": "Client",
+    "history.source.email": "Email",
     "history.payment.Cash": "Cash",
     "history.payment.Card": "Card",
     "history.payment.Broker": "Broker",
@@ -319,8 +316,6 @@ const I18N = {
       "Duration: {duration}, Starting Date: {startDate}, Blanc Number: {blancNumber}",
 
     "requests.form.subjectPreview": "Subject: {subject}",
-    "requests.form.messageHint":
-      "Optional — the office reads this with the request.",
     "requests.form.messagePlaceholder": "Write a message for the office…",
     "requests.form.required": "Fill in “{field}”.",
     "requests.form.requiredHint": "Fields marked * are required.",
@@ -331,8 +326,7 @@ const I18N = {
     "requests.form.dropTitle": "Drop files here",
     "requests.form.dropHint":
       "or click to choose — PDF or pictures, at least {n}, up to {max}, {size} MB each",
-    "requests.form.filesNote":
-      "The office needs the document in order to issue the policy. Only PDF files and pictures are accepted.",
+    "requests.form.filesNote": "The office requires a car registration certificate.",
     "requests.form.fileUnsupported":
       "Only PDF files and pictures can be attached: {files}",
     "requests.form.save": "Save changes",
@@ -524,7 +518,6 @@ const I18N = {
     "history.policyNumber": "Полица номер",
     "history.blancNumber": "Бланка номер",
     "history.carNumber": "Номер автомобил",
-    "history.kind": "Вид",
     "history.payment": "Плащане",
     "history.any": "Всички",
     "history.annulledOnly": "Само анулирани",
@@ -544,14 +537,12 @@ const I18N = {
     "history.columns.policy": "Полица",
     "history.columns.blanc": "Бланка",
     "history.columns.car": "Автомобил",
-    "history.columns.kind": "Вид",
+    "history.columns.source": "Заявка",
     "history.columns.price": "Цена",
     "history.columns.payment": "Плащане",
     "history.columns.status": "Състояние",
-    "history.kind.border": "Гранична",
-    "history.kind.medical": "Медицинска",
-    "history.kind.civil": "Гражданска отговорност",
-    "history.kind.other": "Друга",
+    "history.source.client": "Клиентска",
+    "history.source.email": "Имейл",
     "history.payment.Cash": "В брой",
     "history.payment.Card": "С карта",
     "history.payment.Broker": "Брокер",
@@ -685,8 +676,6 @@ const I18N = {
       "Срок: {duration}, Начална дата: {startDate}, Бланка номер: {blancNumber}",
 
     "requests.form.subjectPreview": "Тема: {subject}",
-    "requests.form.messageHint":
-      "По избор — офисът го чете заедно със заявката.",
     "requests.form.messagePlaceholder": "Напишете съобщение до офиса…",
     "requests.form.required": "Попълнете „{field}“.",
     "requests.form.requiredHint": "Полетата с * са задължителни.",
@@ -698,7 +687,7 @@ const I18N = {
     "requests.form.dropHint":
       "или щракнете, за да изберете — PDF или снимки, поне {n}, до {max}, по {size} MB",
     "requests.form.filesNote":
-      "Офисът се нуждае от документа, за да издаде полицата. Приемат се само PDF файлове и снимки.",
+      "Офисът изисква свидетелство за регистрация на автомобила.",
     "requests.form.fileUnsupported":
       "Могат да се прикачват само PDF файлове и снимки: {files}",
     "requests.form.save": "Запази промените",
@@ -891,7 +880,6 @@ const I18N = {
     "history.policyNumber": "Poliçe numarası",
     "history.blancNumber": "Blank numarası",
     "history.carNumber": "Araç numarası",
-    "history.kind": "Tür",
     "history.payment": "Ödeme",
     "history.any": "Tümü",
     "history.annulledOnly": "Yalnızca iptal edilenler",
@@ -912,14 +900,12 @@ const I18N = {
     "history.columns.policy": "Poliçe",
     "history.columns.blanc": "Blank",
     "history.columns.car": "Araç",
-    "history.columns.kind": "Tür",
+    "history.columns.source": "Talep",
     "history.columns.price": "Fiyat",
     "history.columns.payment": "Ödeme",
     "history.columns.status": "Durum",
-    "history.kind.border": "Sınır",
-    "history.kind.medical": "Sağlık",
-    "history.kind.civil": "Trafik/mali sorumluluk",
-    "history.kind.other": "Diğer",
+    "history.source.client": "İstemci",
+    "history.source.email": "E-posta",
     "history.payment.Cash": "Nakit",
     "history.payment.Card": "Kart",
     "history.payment.Broker": "Broker",
@@ -1053,8 +1039,6 @@ const I18N = {
       "Süre: {duration}, Başlangıç tarihi: {startDate}, Blank numarası: {blancNumber}",
 
     "requests.form.subjectPreview": "Konu: {subject}",
-    "requests.form.messageHint":
-      "İsteğe bağlı — ofis bunu taleple birlikte okur.",
     "requests.form.messagePlaceholder": "Ofise bir mesaj yazın…",
     "requests.form.required": "„{field}“ alanını doldurun.",
     "requests.form.requiredHint": "* işaretli alanlar zorunludur.",
@@ -1065,7 +1049,7 @@ const I18N = {
     "requests.form.dropHint":
       "veya seçmek için tıklayın — PDF veya resim, en az {n}, en fazla {max}, her biri {size} MB",
     "requests.form.filesNote":
-      "Ofisin poliçeyi düzenleyebilmesi için belgeye ihtiyacı var. Yalnızca PDF dosyaları ve resimler kabul edilir.",
+      "Ofis, araç tescil belgesi talep ediyor.",
     "requests.form.fileUnsupported":
       "Yalnızca PDF dosyaları ve resimler eklenebilir: {files}",
     "requests.form.save": "Değişiklikleri kaydet",

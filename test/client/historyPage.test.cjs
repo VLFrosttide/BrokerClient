@@ -302,6 +302,33 @@ check("the empty result names the account that requested nothing", () => {
   ok(/authorFilterText\(\)/.test(results), "the author is not read from the filters");
 });
 
+// ---------------------------------------------------------------------------
+// Email or client: what a policy answers
+// ---------------------------------------------------------------------------
+
+check("the table shows what a policy answers, not its kind", () => {
+  // The distinction the broker asked for: a policy of a request sent from this
+  // client, or one the office wrote without a request (an emailed enquiry).
+  ok(
+    /key: "FromClientRequest"/.test(PAGE_JS),
+    "the table has no source column"
+  );
+  ok(!/key: "Kind"/.test(PAGE_JS), "the product kind is still a column");
+  ok(
+    /historySourceKey\(source\)/.test(PAGE_JS),
+    "the cell does not print the source"
+  );
+  const printed = (PAGE_JS.match(/t\(historySourceKey\(source\)\)/g) || []).length;
+  ok(printed >= 2, "the cell and the Excel export must both print the source");
+});
+
+check("the kind filter is gone from the search bar", () => {
+  const bar = functionBody(PAGE_JS, "filterBar");
+  ok(!/addField\("kind"/.test(bar), "the kind filter is still in the bar");
+  ok(!/HISTORY_KINDS/.test(bar), "the bar still offers the product kinds");
+  ok(!/state\.filters\.kind/.test(PAGE_JS), "the filter state still carries a kind");
+});
+
 
 
 console.log(`\n${passed} passed, ${failed} failed`);

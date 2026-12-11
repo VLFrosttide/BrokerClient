@@ -34,7 +34,6 @@ const state = {
     policyNumber: "",
     blancNumber: "",
     carNumber: "",
-    kind: "",
     payment: "",
     annulled: false,
   }),
@@ -334,19 +333,6 @@ function filterBar() {
   refreshAuthorSuggestions();
   applyAuthorAvailability(author);
 
-  const kind = el("select");
-  kind.appendChild(el("option", t("history.any"), { value: "" }));
-  for (const value of HISTORY_KINDS) {
-    kind.appendChild(el("option", t(historyKindKey(value)), { value }));
-  }
-  kind.value = state.filters.kind || "";
-  kind.addEventListener("change", () => {
-    state.filters.kind = kind.value;
-    rememberSearch();
-    void loadHistory();
-  });
-  addField("kind", "history.kind", kind);
-
   const payment = el("select");
   payment.appendChild(el("option", t("history.any"), { value: "" }));
   for (const value of HISTORY_PAYMENT_TYPES) {
@@ -386,7 +372,6 @@ function filterBar() {
       policyNumber: "",
       blancNumber: "",
       carNumber: "",
-      kind: "",
       payment: "",
       annulled: false,
     });
@@ -448,12 +433,21 @@ function render() {
 // `type` and `width` are for the Excel export (renderer/HistoryPage.js ->
 // src/xlsx.js): the day goes into the file as a real date and the price as a real
 // number, so the column can be added up in Excel.
+//
+// `FromClientRequest` is the server's flag for what a policy answers - a request
+// this broker sent from the client, or a policy the office wrote without one (an
+// emailed enquiry). The column (`history.columns.source`) prints those two words,
+// and a server that sends no flag leaves the cell to the table's own dash.
 const HISTORY_COLUMNS = [
   { key: "CreationDate", labelKey: "history.columns.date", type: "date", width: 12 },
   { key: "PolicyNumber", labelKey: "history.columns.policy", width: 20 },
   { key: "BlancNumber", labelKey: "history.columns.blanc", number: true, width: 12 },
   { key: "CarNumber", labelKey: "history.columns.car", width: 15 },
-  { key: "Kind", labelKey: "history.columns.kind", width: 24 },
+  {
+    key: "FromClientRequest",
+    labelKey: "history.columns.source",
+    width: 14,
+  },
   {
     key: "Price",
     labelKey: "history.columns.price",
@@ -493,8 +487,10 @@ function historyCellText(column, row) {
   switch (column.key) {
     case "CreationDate":
       return formatHistoryDay(value);
-    case "Kind":
-      return t(historyKindKey(value));
+    case "FromClientRequest": {
+      const source = historyRowSource(row);
+      return source ? t(historySourceKey(source)) : "";
+    }
     case "Price":
       return formatEuro(value, getLang());
     case "PaymentType":
@@ -688,8 +684,10 @@ function historyExportValue(column, row) {
       // (historyDay() would read an empty value as 1970-01-01.)
       if (value === null || value === undefined || value === "") return "";
       return historyDay(value);
-    case "Kind":
-      return t(historyKindKey(value));
+    case "FromClientRequest": {
+      const source = historyRowSource(row);
+      return source ? t(historySourceKey(source)) : "";
+    }
     case "PaymentType":
       return t(historyPaymentKey(value));
     case "Annulled":

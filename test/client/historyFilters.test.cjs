@@ -22,20 +22,17 @@ vm.runInContext(
   ) +
     // Top-level `const`s of a classic script are not properties of the global
     // object, so they are exported explicitly for the test.
-    "\nthis.__HA = { HISTORY_PAGE_LIMIT, HISTORY_KINDS, HISTORY_PAYMENT_TYPES, HISTORY_SORT_KEYS };",
+    "\nthis.__HA = { HISTORY_PAGE_LIMIT, HISTORY_PAYMENT_TYPES, HISTORY_SORT_KEYS };",
   CTX,
   { filename: "historyFilters.js" }
 );
-const {
-  HISTORY_PAGE_LIMIT,
-  HISTORY_KINDS,
-  HISTORY_PAYMENT_TYPES,
-} = CTX.__HA;
+const { HISTORY_PAGE_LIMIT, HISTORY_PAYMENT_TYPES } = CTX.__HA;
 const {
   defaultHistoryRange,
   validateHistoryFilters,
   buildHistoryQuery,
-  historyKindKey,
+  historyRowSource,
+  historySourceKey,
   historyPaymentKey,
   sortHistoryRows,
   historyRowAnnulled,
@@ -68,7 +65,6 @@ const EMPTY = {
   policyNumber: "",
   blancNumber: "",
   carNumber: "",
-  kind: "",
   payment: "",
   annulled: false,
 };
@@ -99,10 +95,10 @@ check("a reversed range is refused", () => {
 
 check("only the filters that are filled in are sent", () => {
   const query = buildHistoryQuery(
-    { ...EMPTY, dateFrom: "2026-12-01", dateTo: "2026-12-08", kind: "border" },
+    { ...EMPTY, dateFrom: "2026-12-01", dateTo: "2026-12-08", payment: "Broker" },
     { limit: 200 }
   );
-  eq(query, "?dateFrom=2026-12-01&dateTo=2026-12-08&kind=border&limit=200");
+  eq(query, "?dateFrom=2026-12-01&dateTo=2026-12-08&payment=Broker&limit=200");
 });
 
 check("a single day replaces the range", () => {
@@ -128,14 +124,24 @@ check("the page size has a default and a cap", () => {
   eq(HISTORY_PAGE_LIMIT, 500);
 });
 
-check("kinds and payments map to translation keys", () => {
-  eq(historyKindKey("border"), "history.kind.border");
-  eq(historyKindKey("MEDICAL"), "history.kind.medical");
-  eq(historyKindKey("hollow"), "history.kind.other");
+check("payments and sources map to translation keys", () => {
   eq(historyPaymentKey("Cash"), "history.payment.Cash");
   eq(historyPaymentKey("cheque"), "history.payment.other");
-  eq(HISTORY_KINDS.length, 3);
+  eq(historySourceKey("client"), "history.source.client");
+  eq(historySourceKey("EMAIL"), "history.source.email");
+  eq(historySourceKey("something"), "history.source.email");
   eq(HISTORY_PAYMENT_TYPES.length, 3);
+});
+
+check("a policy is a client request only when the server says so", () => {
+  // The flag is the server's (1/0): 1 when the policy answers a request this
+  // broker sent from the client, 0 when the office wrote it without one, and
+  // nothing at all when the server is too old to send it.
+  eq(historyRowSource({ FromClientRequest: 1 }), "client");
+  eq(historyRowSource({ FromClientRequest: "1" }), "client");
+  eq(historyRowSource({ FromClientRequest: 0 }), "email");
+  eq(historyRowSource({}), "", "an older server sends no flag - the cell keeps its dash");
+  eq(historyRowSource(null), "");
 });
 
 check("sorting keeps the newest first by default and never mutates the input", () => {
@@ -184,11 +190,14 @@ check("the author goes with everything else, and is encoded", () => {
       dateFrom: "2026-12-01",
       dateTo: "2026-12-08",
       author: "Ivan P.",
-      kind: "border",
+      payment: "Broker",
     },
     { limit: 10 }
   );
-  eq(query, "?dateFrom=2026-12-01&dateTo=2026-12-08&author=Ivan%20P.&kind=border&limit=10");
+  eq(
+    query,
+    "?dateFrom=2026-12-01&dateTo=2026-12-08&author=Ivan%20P.&payment=Broker&limit=10"
+  );
 });
 
 check("the suggestions only ever hold the accounts the server allowed", () => {
@@ -215,7 +224,6 @@ check("THE SCOPE: no query can name a broker", () => {
       policyNumber: "123",
       blancNumber: "174505",
       carNumber: "CB1234AB",
-      kind: "border",
       payment: "Broker",
       annulled: true,
     },
@@ -230,7 +238,6 @@ check("THE SCOPE: no query can name a broker", () => {
     "policyNumber",
     "blancNumber",
     "carNumber",
-    "kind",
     "payment",
     "annulled",
     "limit",

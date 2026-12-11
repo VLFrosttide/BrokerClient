@@ -14,16 +14,20 @@
 // The response also carries `authors` - the logins of THIS broker that ordered a
 // policy - which is what the field offers as suggestions; the list is read with
 // the session's broker id, so another broker's accounts can never appear in it.
+//
+// The same link answers the SOURCE of a policy, which the table shows instead of
+// the office's product kind: a policy that answers a request this broker sent from
+// the client, or one the office wrote without a request (an emailed enquiry). The
+// server flags each row with `FromClientRequest`; nothing here guesses it.
 
 const HISTORY_PAGE_LIMIT = 500;
-
-// The products a broker can sell (InsuranceKinds.js on the server). "hollow" is
-// an office-only kind and is not offered here.
-const HISTORY_KINDS = ["border", "medical", "civil"];
 
 // The payment types an office policy can carry. A broker's own sales are
 // "Broker"; the other two exist on policies the office wrote for the broker.
 const HISTORY_PAYMENT_TYPES = ["Cash", "Card", "Broker"];
+
+// What a policy answers, as the table prints it (see historyRowSource).
+const HISTORY_SOURCES = ["client", "email"];
 
 const HISTORY_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,7 +37,7 @@ const HISTORY_SORT_KEYS = [
   "PolicyNumber",
   "BlancNumber",
   "CarNumber",
-  "Kind",
+  "FromClientRequest",
   "Price",
   "PaymentType",
   "Annulled",
@@ -141,7 +145,6 @@ function buildHistoryQuery(filters, options) {
   add("policyNumber", values.policyNumber);
   add("blancNumber", values.blancNumber);
   add("carNumber", values.carNumber);
-  add("kind", values.kind);
   add("payment", values.payment);
   if (values.annulled === true) parts.push("annulled=1");
 
@@ -155,10 +158,31 @@ function buildHistoryQuery(filters, options) {
   return `?${parts.join("&")}`;
 }
 
-/** The i18n key of a policy kind ("border" -> "history.kind.border"). */
-function historyKindKey(kind) {
-  const value = historyText(kind).toLowerCase();
-  return `history.kind.${HISTORY_KINDS.includes(value) ? value : "other"}`;
+/**
+ * What a policy answers: "client" when it is the policy of a request this broker
+ * sent from the client, "email" for a policy the office wrote without one (an
+ * enquiry that came in by email), and "" when the server did not say - an older
+ * server sends no flag at all, and a cell that cannot know keeps its dash instead
+ * of guessing.
+ *
+ * The answer is the server's: GET /client/insurances flags every row with
+ * `FromClientRequest`, read with the session's broker, because only the server can
+ * join a policy to the request it answers (the blanc number the office stores on
+ * the request is the link).
+ *
+ * @param {Object} row  A policy as the server returns it.
+ * @returns {"client"|"email"|""}
+ */
+function historyRowSource(row) {
+  const flag = row ? row.FromClientRequest : undefined;
+  if (flag === undefined || flag === null || flag === "") return "";
+  return Number(flag) === 1 ? "client" : "email";
+}
+
+/** The i18n key of a policy's source ("client" -> "history.source.client"). */
+function historySourceKey(value) {
+  const text = historyText(value).toLowerCase();
+  return `history.source.${HISTORY_SOURCES.includes(text) ? text : "email"}`;
 }
 
 /** The i18n key of a payment type ("Cash" -> "history.payment.Cash"). */

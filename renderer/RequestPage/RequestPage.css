@@ -73,15 +73,13 @@
 /* --- The broker's own words ---------------------------------------------- */
 /* The LAST box on the form, under the files, where the employee client puts its
    own reply: the rule above it separates the note to the office from the fields
-   that make up the request. */
+   that make up the request. The box carries no caption of its own - the label
+   and the placeholder are all it needs. */
 
 .form-message {
   margin-top: 18px;
   padding-top: 16px;
   border-top: 1px solid rgba(60, 78, 116, 0.4);
-}
-.form-message .form-hint {
-  margin: 8px 0 0;
 }
 .field textarea {
   min-height: 92px;
@@ -294,35 +292,37 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Compact form: fits a normal window without scrolling.
-   Tighter rows, and the fields in two columns like the employee client.
+   One screen: the form fits a normal window without scrolling.
+   The page gives back the room the shared frame spends on padding (#Content) and
+   the form itself is tightened, so a broker fills it in and sends it without a
+   scrollbar. A window squeezed smaller than that still scrolls - the Send button
+   must never be out of reach.
    --------------------------------------------------------------------------- */
 
+#Content {
+  padding: 16px 24px 16px;
+}
+
 .request-form .form-hint {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   font-size: 11.5px;
 }
 .request-form .required-hint {
-  margin-top: -2px;
+  margin: 0 0 6px;
 }
 .request-form .form-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 12px;
+  gap: 7px 12px;
 }
 .request-form .form-files-block,
 .request-form .form-message {
-  margin-top: 12px;
+  margin-top: 9px;
 }
 .request-form .form-message {
-  padding-top: 12px;
-}
-/* The caption under the box, never pushed away from it (the compact .form-hint
-   rule above would otherwise win on the message block too). */
-.request-form .form-message .form-hint {
-  margin: 6px 0 0;
+  padding-top: 7px;
 }
 .request-form .field {
-  gap: 4px;
+  gap: 3px;
 }
 .request-form .field label {
   font-size: 11.5px;
@@ -330,64 +330,77 @@
 .request-form input,
 .request-form select,
 .request-form textarea {
-  padding: 7px 9px;
+  padding: 5px 9px;
   border-radius: 9px;
   font-size: 12.5px;
 }
+/* The message box is the one field that could eat the screen: it keeps the height
+   the rest of the form leaves it, and it still grows when the broker drags it. */
 .request-form .field textarea {
-  min-height: 76px;
+  height: 50px;
+  min-height: 50px;
 }
 .request-form .date-field > button.date-field-toggle,
 .request-form .date-field > button.date-field-clear {
-  width: 28px;
-  height: 32px;
-  border-radius: 9px;
+  width: 26px;
+  height: 28px;
+  border-radius: 8px;
   font-size: 12px;
 }
 .request-form .subject-preview {
-  margin-top: 10px;
-  padding: 7px 10px;
-  font-size: 12px;
+  margin-top: 8px;
+  padding: 6px 10px;
+  font-size: 11.5px;
 }
 
-/* A compact drop area: same target, half the height. */
+/* A one-line drop area: icon, "drop files here", and the rule beside it - the
+   three stacked lines of the roomier version cost a field's worth of height.
+   Files, once there are any, take the block over: the list needs the room. */
 .request-form .drop-area {
-  margin-top: 4px;
-  padding: 12px;
-  border-radius: 12px;
+  margin-top: 3px;
+  padding: 7px 12px;
+  border-radius: 10px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
-  gap: 2px;
+  gap: 9px;
+  text-align: left;
 }
 .request-form .drop-area.has-files {
+  flex-direction: column;
   align-items: stretch;
-  justify-content: flex-start;
+  gap: 5px;
 }
 .request-form .drop-icon {
-  width: 30px;
-  height: 30px;
-  margin-bottom: 6px;
-  border-radius: 9px;
+  width: 26px;
+  height: 26px;
+  margin: 0;
+  border-radius: 8px;
 }
 .request-form .drop-icon svg {
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
 }
 .request-form .drop-title {
-  font-size: 12.5px;
+  font-size: 12px;
 }
 .request-form .drop-hint {
-  margin-top: 2px;
-  font-size: 11px;
+  margin: 0 0 0 auto;
+  font-size: 10.5px;
+  text-align: right;
 }
 .request-form .form-files {
-  gap: 6px;
+  gap: 5px;
+}
+/* The list of attachments stops growing after two rows and scrolls inside
+   itself: five files must not push the Send button off the screen. */
+.request-form .drop-area.has-files .form-files {
+  max-height: 56px;
+  overflow-y: auto;
 }
 .request-form .form-files li {
-  padding: 5px 8px;
-  border-radius: 9px;
+  padding: 4px 8px;
+  border-radius: 8px;
   font-size: 11.5px;
   gap: 7px;
 }
@@ -400,12 +413,18 @@
   width: 15px;
   height: 15px;
 }
+/* An error line only takes room when it has something to say. */
+.request-form .form-error {
+  margin: 8px 0 0;
+  min-height: 0;
+  font-size: 12px;
+}
 .request-form .form-actions {
-  margin-top: 12px;
-  padding-top: 12px;
+  margin-top: 8px;
+  padding-top: 8px;
 }
 .request-form .form-actions button {
-  padding: 9px 16px;
+  padding: 8px 16px;
 }
 
 /* A window too narrow for two columns (the app starts far wider, but a form
