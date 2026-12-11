@@ -90,6 +90,19 @@ a document wrapped in a `data:` URL, a binary blob named `.txt` - is refused wit
 a message on the document, because such a job does not fail: it comes out as a
 white sheet while the client reports success.
 
+A **picture** (a scan the office attached) is not handed to the printer as the
+file itself. Chromium lays a bare image out as a web page: the browser's own body
+margin shifts it down and right, and the picture is sized by the off-screen print
+window instead of the paper - a 300 dpi A4 scan (2480x3508) measured on
+Electron 45.5.0 came out ~9 x 13 inches on an 8.5 x 11 sheet, cut at the right and
+bottom edges with the rest on a second sheet. That is the "the document is
+offset and the page is cut" report. The image is printed from a page of its own
+(`src/printSheet.js`) instead: no browser margin, the picture shrunk - never
+stretched, never cropped - to fit the printable area, centred, and the job asks
+for exactly that area (`margins.printableArea`). The same scan then prints as one
+sheet, 520x736 pt inside the 556x736 pt the printer can reach. PDFs are untouched
+and keep the viewer's own settings.
+
 Every step of every job is appended to `userData/logs/network.log` under the
 `print` channel - the printer chosen, how long the document took to open and for
 the viewer to report it, and whether the printer confirmed the job. That file is

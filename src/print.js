@@ -22,6 +22,14 @@
 // named confidently, nothing is passed and Chromium prints on the system
 // default, which is the same printer.
 //
+// WHAT is printed: a PDF goes through the viewer as it is. An IMAGE (a scan the
+// office attached) does not: Chromium lays a bare image file out as a WEB PAGE -
+// shifted by the browser's own margin and sized by the off-screen print window
+// rather than the paper, which printed a 300 dpi A4 scan ~9x13 INCHES on an
+// 8.5x11 sheet: offset, cut at the right and bottom edges, the rest on a second
+// sheet. The image is printed from a page of our own (src/printSheet.js) that
+// fits it to the printable area, and the job asks for exactly that area.
+//
 // Every step is bounded (load, printer lookup, the job itself) and every print
 // writes a line per step to the client's log (userData/logs/network.log,
 // channel "print"), so "it says sent but nothing comes out" can be answered
@@ -45,7 +53,13 @@ import {
   defaultPrinterName,
   parseWindowsDefaultPrinter,
 } from "./printerName.js";
-import { decodeDocument, documentProblem } from "./documentBytes.js";
+import {
+  decodeDocument,
+  documentFormat,
+  documentProblem,
+  isImageFormat,
+} from "./documentBytes.js";
+import { imageSheet } from "./printSheet.js";
 
 const LOAD_TIMEOUT_MS = 15000;
 const PRINTERS_TIMEOUT_MS = 5000;
@@ -87,12 +101,17 @@ const CONTENT_PROBE = `(async () => {
     });
   }
   const images = Array.from(document.images || []);
-  await Promise.all(images.map((image) => (image.complete
-    ? null
-    : new Promise((resolve) => {
+  await Promise.all(images.map(async (image) => {
+    if (!image.complete) {
+      await new Promise((resolve) => {
         image.addEventListener("load", resolve, { once: true });
         image.addEventListener("error", resolve, { once: true });
-      }))));
+      });
+    }
+    // Loaded is not decoded: a 300 dpi scan is ~25 MB of pixels, and printing
+    // before that work is done is how an image page comes out blank.
+    if (typeof image.decode === "function") await image.decode().catch(() => {});
+  }));
   if (document.fonts && document.fonts.ready) await document.fonts.ready;
   return true;
 })()`;
@@ -105,6 +124,23 @@ const MIME_EXTENSIONS = {
   "image/webp": ".webp",
   "image/gif": ".gif",
   "text/plain": ".txt",
+};
+
+// The extension for what the bytes ARE (src/documentBytes.js), not for what the
+// office called them. Chromium picks the reader from the extension of a `file:`
+// document, so a JPEG saved as `scan.png` has to be written as `.jpg` - named
+// after its label it opens as a broken image and prints blank.
+const FORMAT_EXTENSIONS = {
+  pdf: ".pdf",
+  png: ".png",
+  jpeg: ".jpg",
+  gif: ".gif",
+  webp: ".webp",
+  bmp: ".bmp",
+  tiff: ".tif",
+  ico: ".ico",
+  svg: ".svg",
+  text: ".txt",
 };
 
 // Characters Windows refuses in a file name, plus anything that could walk out
@@ -178,12 +214,14 @@ function readWindowsDefaultPrinter() {
  *
  * @param {Electron.WebContents} webContents
  * @param {(message: string) => void} log
+ * @param {Object} [extra] Settings the document itself needs (an image page asks
+ *   for the printable area; a PDF is left to the viewer's own defaults).
  * @returns {Promise<{options: Object, printer: string}>} `printer` is "" when
  *   no default could be identified and Chromium's own default is used.
  * @throws when this machine has no printer at all (`code: "no-printer"`).
  */
-async function printTarget(webContents, log) {
-  const base = { silent: true, printBackground: true };
+async function printTarget(webContents, log, extra = {}) {
+  const base = Object.assign({ silent: true, printBackground: true }, extra);
 
   let printers;
   try {
@@ -346,7 +384,6 @@ export async function printDocument(file, options = {}) {
 
   const filename = safeFileName(file && file.filename, file && file.mimeType);
   const mimeType = (file && file.mimeType) || "";
-  const isPdf = /\.pdf$/i.test(filename);
 
   // The bytes are checked before they are written: a payload that is not what
   // its name says (an error page saved as policy.pdf, a `data:` URL decoded as
@@ -361,13 +398,33 @@ export async function printDocument(file, options = {}) {
     throw err;
   }
 
+  // What the printer will be looking at: a PDF through the viewer, an image on a
+  // page of its own (see the note at the top of this file), anything else as the
+  // document Chromium makes of it.
+  const format = documentFormat(bytes);
+  const isPdf = format === "pdf";
+  const isImage = isImageFormat(format);
+
   const tempDir = path.join(app.getPath("temp"), "broker-print");
   fs.mkdirSync(tempDir, { recursive: true });
-  const tempFile = path.join(
-    tempDir,
-    `${Date.now()}-${Math.random().toString(16).slice(2)}-${filename}`
-  );
+  // The file name is ours: a stamp plus the extension for what the bytes are.
+  // The page an image is printed from has to name it in a URL, and the office's
+  // file names are neither safe in one nor a reliable hint at the format.
+  const stamp = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const extension = FORMAT_EXTENSIONS[format] || path.extname(filename) || ".bin";
+  const tempFile = path.join(tempDir, `${stamp}-document${extension}`);
   fs.writeFileSync(tempFile, bytes);
+  const tempFiles = [tempFile];
+
+  // An image file printed as it is comes out offset, cut and spilling onto a
+  // second sheet: Chromium lays it out as a web page sized by this window.
+  let pageFile = tempFile;
+  if (isImage) {
+    pageFile = path.join(tempDir, `${stamp}-sheet.html`);
+    fs.writeFileSync(pageFile, imageSheet(path.basename(tempFile)), "utf8");
+    tempFiles.push(pageFile);
+    log(`Printing "${filename}" as an image, scaled to the sheet.`);
+  }
 
   const printWin = new BrowserWindow({
     show: false,
@@ -386,17 +443,19 @@ export async function printDocument(file, options = {}) {
   });
 
   /**
-   * Drop the temp file and close the window.
+   * Drop the temp files and close the window.
    *
    * @param {number} [keepWindowFor] ms to keep the window alive: a job that was
    *   handed over without a report gets this grace so the spooler is not cut
    *   off while it is still resolving the pages.
    */
   const cleanup = (keepWindowFor = 0) => {
-    try {
-      fs.unlinkSync(tempFile);
-    } catch {
-      // already gone
+    for (const temp of tempFiles) {
+      try {
+        fs.unlinkSync(temp);
+      } catch {
+        // already gone
+      }
     }
     const closeWindow = () => {
       try {
@@ -417,7 +476,7 @@ export async function printDocument(file, options = {}) {
     const startedAt = Date.now();
     try {
       await withTimeout(
-        printWin.loadFile(tempFile),
+        printWin.loadFile(pageFile),
         LOAD_TIMEOUT_MS,
         `the document did not open within ${LOAD_TIMEOUT_MS} ms`
       );
@@ -434,7 +493,15 @@ export async function printDocument(file, options = {}) {
       throw err;
     }
 
-    const target = await printTarget(printWin.webContents, log);
+    // An image page is laid out against the paper, so the job has to hand the
+    // printer the sheet edge: the printable area, and no guessed margins on top
+    // of the sheet's own. A PDF keeps the viewer's defaults it was always
+    // printed with.
+    const target = await printTarget(
+      printWin.webContents,
+      log,
+      isImage ? { margins: { marginType: "printableArea" } } : {}
+    );
 
     /** @type {{confirmed: boolean}} */
     const outcome = await new Promise((resolve, reject) => {

@@ -86,6 +86,25 @@ export function documentFormat(bytes) {
   return odd / sample.length > 0.1 ? "binary" : "text";
 }
 
+// The formats that are a picture: printed on a page of their own, scaled to the
+// sheet (src/printSheet.js), because Chromium lays a bare image out as a web
+// page sized by the print window - offset, cut, and spilling onto a second sheet.
+const IMAGE_FORMATS = new Set([
+  "png",
+  "jpeg",
+  "gif",
+  "webp",
+  "bmp",
+  "tiff",
+  "ico",
+  "svg",
+]);
+
+/** Is `format` (from documentFormat) an image this client prints? */
+export function isImageFormat(format) {
+  return IMAGE_FORMATS.has(String(format || "").toLowerCase());
+}
+
 /** What the file name and MIME type say the document should be. */
 export function expectedFormat(mimeType, filename) {
   const mime = String(mimeType || "").toLowerCase();
@@ -113,7 +132,7 @@ export function documentProblem(bytes, file = {}) {
   if (expected === "pdf" && actual !== "pdf") {
     return `the file is not a PDF (${actual || "unrecognised content"})`;
   }
-  if (expected === "image" && !["png", "jpeg", "gif", "webp", "bmp", "tiff", "ico", "svg"].includes(actual)) {
+  if (expected === "image" && !isImageFormat(actual)) {
     return `the file is not an image this client can print (${actual || "unrecognised content"})`;
   }
   if (expected === "text" && actual !== "text") {

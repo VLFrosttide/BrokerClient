@@ -59,7 +59,8 @@ function ok(value, label) {
 }
 
 async function main() {
-  const { decodeDocument, documentFormat, documentProblem, expectedFormat } = await import(MODULE);
+  const { decodeDocument, documentFormat, documentProblem, expectedFormat, isImageFormat } =
+    await import(MODULE);
 
   check("base64 becomes the original bytes", () => {
     const bytes = decodeDocument(PDF.toString("base64"));
@@ -94,6 +95,19 @@ async function main() {
     eq(documentFormat(TEXT), "text");
     eq(documentFormat(BINARY), "binary");
     eq(documentFormat(Buffer.from([0x50, 0x4b, 0x03, 0x04])), "binary", "a zip");
+  });
+
+  check("a picture is told apart from the paperwork", () => {
+    // Only a picture is printed on a page of its own (src/printSheet.js): a PDF
+    // goes through the viewer, text is laid out by Chromium.
+    ["png", "jpeg", "gif", "webp", "bmp", "tiff", "ico", "svg"].forEach((format) =>
+      eq(isImageFormat(format), true, format)
+    );
+    ["pdf", "text", "binary", "", "PNG"].forEach((format) =>
+      eq(isImageFormat(format), format === "PNG", `${JSON.stringify(format)}`)
+    );
+    eq(isImageFormat(null), false, "null");
+    eq(isImageFormat(undefined), false, "undefined");
   });
 
   check("what the name and MIME type promise", () => {
