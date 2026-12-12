@@ -1,0 +1,184 @@
+/* The Settings tab: the print zoom of this machine and the diagnostics file.
+   The shell (header, #Content, buttons) is app.css; only the cards are here. */
+
+#Content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-bottom: 32px;
+}
+
+/* ---------------------------------------------------------------------------
+   Cards
+   --------------------------------------------------------------------------- */
+
+.settings-card {
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22);
+}
+
+.settings-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+.settings-card-hint {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.settings-card-body {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* A row: what it is on the left, what it says in the middle, why on the right. */
+.settings-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 170px) minmax(120px, auto) 1fr auto;
+  align-items: baseline;
+  gap: 6px 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+}
+.settings-label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: var(--muted);
+}
+.settings-value {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+/* "Not set" and "no printer" are not values; they are gaps the broker may want
+   to close, so they read in the warning colour rather than like an answer. */
+.settings-value.is-missing {
+  color: #ffd27d;
+}
+.settings-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.settings-action {
+  justify-self: end;
+}
+
+/* ---------------------------------------------------------------------------
+   Diagnostics
+   --------------------------------------------------------------------------- */
+
+.settings-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.settings-diagnostics {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+}
+.settings-diagnostic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 7px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  font-size: 12.5px;
+}
+.settings-diagnostic-name {
+  font-family: "Cascadia Mono", Consolas, monospace;
+  color: var(--text);
+  word-break: break-all;
+}
+.settings-diagnostic-detail {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-path {
+  margin: 0;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------------------------------------------------------------------------
+   Errors: always visible, always with a reason
+   --------------------------------------------------------------------------- */
+
+.settings-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 0 0 16px;
+  padding: 11px 13px;
+  border: 1px solid rgba(255, 107, 107, 0.55);
+  border-radius: 9px;
+  background: rgba(255, 107, 107, 0.12);
+  color: #ffc9c9;
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+.settings-card-body .settings-error {
+  margin: 0;
+}
+.settings-error-icon {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.settings-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 34px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  border: 1px dashed var(--panel-border);
+  border-radius: 10px;
+}
+.settings-empty p {
+  margin: 0;
+}
+.settings-empty.error {
+  color: #ffb4af;
+  border-color: rgba(229, 83, 75, 0.5);
+}
+
+@media (max-width: 720px) {
+  .settings-row {
+    grid-template-columns: 1fr;
+  }
+  .settings-action {
+    justify-self: start;
+  }
+}

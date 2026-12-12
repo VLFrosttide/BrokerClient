@@ -135,10 +135,10 @@ async function main() {
     // src/pdfFit.js, with the paper from src/paperSize.js.
     ok(/from "\.\/pdfFit\.js"/.test(PRINT_SOURCE), "the fitter is never used");
     ok(/from "\.\/paperSize\.js"/.test(PRINT_SOURCE), "the printer's paper is never read");
-    ok(/fitPdfToPaper\(bytes, paper\)/.test(PRINT_SOURCE), "the document is not fitted");
+    ok(/fitPdfToPaper\(\s*bytes,\s*paper/.test(PRINT_SOURCE), "the document is not fitted");
     ok(/paperFor\(target\.printer\)/.test(PRINT_SOURCE), "the paper does not come from the printer");
     ok(
-      PRINT_SOURCE.indexOf("fitPdfToPaper(bytes, paper)") < PRINT_SOURCE.indexOf("loadFile(pageFile)"),
+      PRINT_SOURCE.search(/fitPdfToPaper\(\s*bytes/) < PRINT_SOURCE.indexOf("loadFile(pageFile)"),
       "the document is fitted after it was opened, which is too late"
     );
     ok(/printable = fitted\.bytes/.test(PRINT_SOURCE), "the fitted bytes are thrown away");

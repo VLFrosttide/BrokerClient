@@ -1,0 +1,204 @@
+/* The print zoom setup window: the document's content on a blank sheet of the
+   printer's paper, with the zoom under the broker's hand.
+   The dark chrome is the app's own (app.css variables); the sheet is the one
+   white thing on the screen, because that is what the printer will fill. */
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+#ZoomApp {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  /* Nothing in this window is text to be read or copied: it is a sheet being
+     lined up. Selecting it would only fight the drag. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ---------------------------------------------------------------------------
+   The bar: title, slider, Save / Cancel
+   --------------------------------------------------------------------------- */
+
+.zoom-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 12px 18px;
+  background: var(--glass-strong);
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.zoom-heading {
+  min-width: 180px;
+  flex: 1 1 220px;
+}
+.zoom-heading h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+}
+.zoom-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  /* A long file name must not push the slider off the bar. */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.zoom-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 320px;
+}
+.zoom-controls label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.zoom-controls input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 160px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.zoom-value {
+  min-width: 54px;
+  text-align: right;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+/* Where the page sits on the sheet: "Отместване: +2 %, −1 %", or "Центрирано". */
+.zoom-offset {
+  min-width: 132px;
+  text-align: right;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.zoom-offset.is-centred {
+  color: var(--muted);
+}
+
+.zoom-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* ---------------------------------------------------------------------------
+   The error bar: every failure is said here, in the window
+   --------------------------------------------------------------------------- */
+
+.zoom-error {
+  flex: 0 0 auto;
+  margin: 10px 18px 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 107, 107, 0.6);
+  border-radius: 8px;
+  background: rgba(255, 107, 107, 0.12);
+  color: #ffc9c9;
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.zoom-error[hidden] {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+   The sheet: a white A4 (or the printer's paper) with the preview in it
+   --------------------------------------------------------------------------- */
+
+.zoom-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px 18px;
+  overflow: auto;
+  /* The whole stage is the drag surface, not just the strip around the sheet:
+     a broker pushes the page where they are looking, which is the middle of it. */
+  cursor: grab;
+  touch-action: none;
+}
+.zoom-stage.is-dragging {
+  cursor: grabbing;
+}
+.zoom-stage:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -6px;
+}
+
+/* The paper is drawn at its own proportions (set from the printer's paper by
+   ZoomPage.js) and as large as the window allows, so what the broker sees is
+   the sheet edge, not a floating page. It is also the DRAG surface: the page
+   under it is moved to line a form up, and the sheet clips whatever runs past
+   its edge - exactly what the printer does. */
+.zoom-sheet {
+  position: relative;
+  flex: 0 1 auto;
+  width: min(100%, 620px);
+  aspect-ratio: 210 / 297;
+  max-height: 100%;
+  background: #ffffff;
+  border: 1px solid #00000022;
+  border-radius: 2px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Absolutely positioned so the drag/zoom transform moves the page inside the
+   sheet instead of the sheet itself; overflow: hidden above is what cuts the
+   edges. It also refuses the pointer: the PDF viewer inside would otherwise
+   swallow every drag (only the strip around it could be grabbed) and let its text
+   be selected - neither is wanted in a window that lines a page up.
+
+   HIDDEN, not faded: a new preview shows the same page in the same place (the
+   transform on the visible frame already matches it), so the swap is a cut
+   between two identical pictures - invisible. Fading them into each other, on
+   the other hand, superimposes a scaled copy over a crisp one for as long as the
+   fade lasts, and that ghosting is the flicker a broker sees after a zoom. */
+.zoom-sheet iframe {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #ffffff;
+  will-change: transform;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0;
+}
+.zoom-sheet iframe.is-visible {
+  opacity: 1;
+}
+
+.zoom-hint {
+  margin: 0;
+  max-width: 640px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}

@@ -63,6 +63,8 @@ import {
 import { imageSheet } from "./printSheet.js";
 import { paperFor } from "./paperSize.js";
 import { fitPdfToPaper } from "./pdfFit.js";
+import { printTypeKey, printPlacementFor, PRINT_ZOOM_LABEL } from "./printZoom.js";
+import { suggestedZoom } from "./printPreview.js";
 
 const LOAD_TIMEOUT_MS = 15000;
 const PRINTERS_TIMEOUT_MS = 5000;
@@ -183,6 +185,15 @@ function mm(points) {
   return Math.round((Number(points) || 0) / (72 / 25.4));
 }
 
+/** ", moved +2 % across and -1 % up" for the log, or "" for a centred page. */
+function describeOffset(offset) {
+  const dx = Number(offset && offset.dx) || 0;
+  const dy = Number(offset && offset.dy) || 0;
+  if (!dx && !dy) return "";
+  const signed = (value) => `${value > 0 ? "+" : ""}${value} %`;
+  return `, moved ${signed(dx)} across and ${signed(dy)} up`;
+}
+
 /** Reject with `message` if `promise` has not settled within `ms`. */
 function withTimeout(promise, ms, message) {
   return new Promise((resolve, reject) => {
@@ -291,6 +302,42 @@ async function printTarget(webContents, log, extra = {}) {
   };
 }
 
+/**
+ * What this machine prints on, for the Settings tab and the diagnostics bundle
+ * (src/main.js): the default printer this client would choose, the paper and
+ * printable area it read from the driver, and the printers that are installed.
+ *
+ * Never throws and never takes longer than the printer lookup: a profile without
+ * a printer must still be able to show its settings.
+ *
+ * @param {Electron.WebContents} [webContents]  where to list the printers from.
+ * @returns {Promise<{printer: string, paper: object|null, printers: string[]}>}
+ */
+export async function describePrinter(webContents) {
+  const info = { printer: "", paper: null, printers: [] };
+  try {
+    const printers = await withTimeout(
+      listPrinters(webContents),
+      PRINTERS_TIMEOUT_MS,
+      "Listing the printers took too long"
+    );
+    info.printers = printers.map((printer) => printer.name || printer.displayName);
+    // The same answer the print path uses, so the Settings tab says what the
+    // paperwork will do - not what a second guess would do.
+    info.printer = defaultPrinterName(printers, await readWindowsDefaultPrinter());
+  } catch {
+    // No printer, or no window to ask: the caller shows the gap.
+  }
+  if (info.printer) {
+    try {
+      info.paper = await paperFor(info.printer);
+    } catch {
+      // the fallback paper is not worth reporting
+    }
+  }
+  return info;
+}
+
 /** The PDF viewer's frame in this window, once it exists. */
 function pdfViewerFrame(webContents) {
   try {
@@ -387,8 +434,11 @@ async function waitForPrintableContent(webContents, isPdf, log) {
  * Print one document silently on the default printer.
  *
  * @param {{filename: string, mimeType?: string, base64: string}} file
- * @param {{tag?: string, log?: (message: string) => void}} [options]
+ * @param {{tag?: string, log?: (message: string) => void, skipZoom?: boolean}} [options]
  *   `log` receives one line per step; src/main.js writes them to the client log.
+ *   `skipZoom` prints a calibrated series the old way, without asking for a zoom
+ *   (used when the zoom window could not be shown for a document, so a damaged
+ *   file is still printed instead of blocking the broker).
  * @returns {Promise<{printer: string, confirmed: boolean, filename: string}>}
  *   `printer` is "" when Chromium's own default was used, and `confirmed` says
  *   whether the printer acknowledged the job (see the note on #47272 above).
@@ -412,6 +462,10 @@ export async function printDocument(file, options = {}) {
 
   const filename = safeFileName(file && file.filename, file && file.mimeType);
   const mimeType = (file && file.mimeType) || "";
+
+  // The zoom store (src/printZoom.js): read fresh on every job, never cached, so
+  // that a reset in the Settings tab is honoured by the very next print.
+  const zoomFile = path.join(app.getPath("userData"), "print-zoom.json");
 
   // The bytes are checked before they are written: a payload that is not what
   // its name says (an error page saved as policy.pdf, a `data:` URL decoded as
@@ -510,18 +564,78 @@ export async function printDocument(file, options = {}) {
     // the very edge and then let the hardware cut the picture).
     const paper = isPdf || isImage ? await paperFor(target.printer) : null;
 
+    // The zoom a broker calibrated for this document's series (src/printZoom.js).
+    // It is read on EVERY job, so a reset in the Settings tab takes effect on the
+    // very next print. A series without a zoom is not printed at all: the job
+    // stops here and main.js asks the broker, on the document itself, because the
+    // automatic fit comes from the printer's driver - the one thing that differs
+    // between the office machine and the brokers' (the whole reason this exists).
+    const zoomKey = isPdf && !options.skipZoom ? printTypeKey(filename) : "";
+    let calibrated = null;
+    let offset = null;
+    if (zoomKey) {
+      const placement = printPlacementFor(zoomFile, zoomKey);
+      if (placement) {
+        calibrated = placement.zoom / 100;
+        offset = { dx: placement.dx, dy: placement.dy };
+        log(
+          `"${filename}" is ${PRINT_ZOOM_LABEL}; using the zoom set on this computer (${placement.zoom} %${describeOffset(
+            offset
+          )}).`
+        );
+      } else {
+        const suggested = await suggestedZoom(bytes, paper);
+        if (suggested === null) {
+          log(
+            `"${filename}" is ${PRINT_ZOOM_LABEL}, but the document could not be read for the zoom setup; printing it as it is.`
+          );
+        } else {
+          log(
+            `"${filename}" is ${PRINT_ZOOM_LABEL} and no zoom is set on this computer; asking for it before printing.`
+          );
+          const err = new Error(
+            `The print zoom for ${PRINT_ZOOM_LABEL} has not been set on this computer`
+          );
+          err.code = "zoom-required";
+          err.type = zoomKey;
+          err.suggestedZoom = suggested;
+          err.printer = target.printer;
+          err.paper = paper;
+          // The bytes are handed over so main.js can build the preview without
+          // decoding the payload a second time.
+          err.bytes = bytes;
+          throw err;
+        }
+      }
+    }
+
     if (isPdf) {
       // Chromium prints a PDF at 100 % with no margins (src/paperSize.js), so a
       // page whose ink is closer to its edge than the printer can print is cut.
       // The page is fitted to the paper here instead - and what Chromium then
-      // prints already fits.
-      const fitted = await fitPdfToPaper(bytes, paper);
+      // prints already fits. With a calibrated zoom the fitter draws the page at
+      // exactly that size and does not shrink it any further.
+      const fitted = await fitPdfToPaper(
+        bytes,
+        paper,
+        calibrated ? { scale: calibrated, offset } : {}
+      );
       if (fitted) {
         printable = fitted.bytes;
-        log(
-          `Fitted "${filename}" to the paper: ${mm(paper.widthPt)} x ${mm(paper.heightPt)} mm` +
-            ` (${Math.round(fitted.scale * 100)}% of the page), ${mm(paper.insetPt)} mm clear on every edge.`
-        );
+        if (calibrated) {
+          log(
+            `Printed "${filename}" at the zoom set on this computer: ${Math.round(
+              fitted.scale * 100
+            )} % of the page${describeOffset(offset)}, ${mm(paper.widthPt)} x ${mm(
+              paper.heightPt
+            )} mm sheet.`
+          );
+        } else {
+          log(
+            `Fitted "${filename}" to the paper: ${mm(paper.widthPt)} x ${mm(paper.heightPt)} mm` +
+              ` (${Math.round(fitted.scale * 100)}% of the page), ${mm(paper.insetPt)} mm clear on every edge.`
+          );
+        }
       } else {
         log(`Could not fit "${filename}" to the paper; printing it as it is.`);
       }

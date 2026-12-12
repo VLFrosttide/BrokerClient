@@ -16,15 +16,40 @@ import {
   powerMonitor,
   safeStorage,
   session,
+  shell,
 } from "electron";
 import path from "node:path";
 import fs from "node:fs";
+import os from "node:os";
 import https from "node:https";
 import dnsLookup from "node:dns";
 import electronUpdater from "electron-updater";
 import { API } from "./config.js";
-import { printDocument, clearPrintTemp } from "./print.js";
+import { printDocument, clearPrintTemp, describePrinter } from "./print.js";
 import { buildXlsx, exportFileName } from "./xlsx.js";
+import {
+  PRINT_ZOOM_TYPE,
+  clearPrintZoom,
+  printTypeLabel,
+  printZoomEntries,
+} from "./printZoom.js";
+import {
+  cancelZoom,
+  clearZoomTemp,
+  closeZoomSetup,
+  openZoomSetup,
+  previewZoom,
+  saveZoom,
+  zoomSetupState,
+} from "./zoomWindow.js";
+import {
+  buildDiagnostics,
+  createErrorDiary,
+  createRateLimiter,
+  listDiagnostics,
+  pruneDiagnostics,
+  writeDiagnostics,
+} from "./diagnostics.js";
 import {
   readRememberedLogin,
   writeRememberedLogin,
@@ -163,6 +188,31 @@ function appendLog(channel, message) {
   }
 }
 
+// A crash in THIS process is exactly when a bundle is worth having: the broker
+// will say "it closed by itself", and the tail of the log is all anybody has.
+// The bundle is written first, then the process ends the way it would have -
+// this is not a place to keep running in an unknown state.
+process.on("uncaughtException", (err) => {
+  const message = (err && (err.stack || err.message)) || String(err);
+  console.error("[App] uncaught exception:", err);
+  try {
+    ErrorDiary.remember({ code: "uncaught-exception", message });
+    writeDiagnosticsNow("uncaught-exception");
+  } catch {
+    // nothing more can be done from here
+  }
+  appendLog("window", `uncaught exception: ${message}`);
+  app.exit(1);
+});
+
+process.on("unhandledRejection", (reason) => {
+  const message = (reason && (reason.stack || reason.message)) || String(reason);
+  console.error("[App] unhandled rejection:", reason);
+  appendLog("window", `unhandled rejection: ${message}`);
+  ErrorDiary.remember({ code: "unhandled-rejection", message });
+  void collectDiagnostics("unhandled-rejection");
+});
+
 /**
  * Timed GET /ping from the main process: DNS, TCP, TLS and first-byte timings.
  * The login form shows the summary in the tooltip of a failed attempt, which is
@@ -247,6 +297,10 @@ function watchWindow(window) {
     const exitCode = details && details.exitCode ? ` (exit ${details.exitCode})` : "";
     console.error(`[Window] renderer stopped: ${reason}${exitCode}`);
     appendLog("window", `renderer stopped: ${reason}${exitCode}; loading the page again`);
+    ErrorDiary.remember({ code: "renderer-gone", message: `${reason}${exitCode}` });
+    // A dead renderer is a client problem the office will be asked about: keep a
+    // bundle so the answer does not depend on the broker remembering anything.
+    void collectDiagnostics(`window:${reason}`);
 
     if (window.isDestroyed()) return;
     if (Date.now() - lastRendererReloadAt < RENDERER_RELOAD_GAP_MS) {
@@ -282,6 +336,8 @@ function watchWindow(window) {
     if (!isMainFrame || code === -3) return; // -3: a navigation the app itself replaced
     console.error(`[Window] could not load ${url}: ${code} ${description}`);
     appendLog("window", `could not load ${url}: ${code} ${description}`);
+    ErrorDiary.remember({ code: "did-fail-load", message: `${code} ${description}`, url });
+    void collectDiagnostics(`window:did-fail-load:${code}`);
   });
 }
 
@@ -296,6 +352,8 @@ app.on("child-process-gone", (event, details) => {
   appendLog("window", `${type} process stopped: ${reason}`);
   if (type !== "GPU") return;
   gpuCrashes += 1;
+  ErrorDiary.remember({ code: "gpu-gone", message: reason });
+  void collectDiagnostics(`gpu:${reason}`);
   if (gpuCrashes < 2) return;
   recordSoftwareRendering(`the graphics process stopped twice (${reason})`);
 });
@@ -361,6 +419,313 @@ ipcMain.on("LoadPage", (event, page) => {
   win.loadFile(path.join(app.getAppPath(), target));
 });
 
+// ---------------------------------------------------------------------------
+// Diagnostics: the one file the office reads
+// ---------------------------------------------------------------------------
+// Every step of a print is already in userData/logs/network.log, but that file
+// sits three folders deep in the broker's profile. A bundle (src/diagnostics.js)
+// puts the log tail, the printer, the paper, the zoom and the last errors in ONE
+// JSON, and it is collected BY ITSELF when something fails - so support only has
+// to ask for "the newest diagnostics file", and the broker only has to open the
+// Settings tab, which shows where it is.
+
+const DiagnosticsDir = () => path.join(app.getPath("userData"), "logs", "diagnostics");
+
+// What went wrong before the bundle was made: a print fails, the broker calls an
+// hour later, and the bundle still explains it.
+const ErrorDiary = createErrorDiary(50);
+
+// A print loop, or a renderer that keeps dying, must not fill the disk: one
+// bundle per reason per ten minutes.
+const DiagnosticsLimiter = createRateLimiter({ gapMs: 10 * 60 * 1000 });
+
+// Who is using this machine, as the pages report it on load (common.js). Never a
+// password or a token - just the name, so the office knows whose bundle it is.
+let clientIdentity = { username: "", role: "" };
+
+/** The last `maxBytes` of the log (a log that has grown for months is not read whole). */
+function readLogTail(maxBytes = 1024 * 1024) {
+  try {
+    const file = LogFile();
+    const stat = fs.statSync(file);
+    const start = Math.max(0, stat.size - maxBytes);
+    const length = stat.size - start;
+    const handle = fs.openSync(file, "r");
+    try {
+      const buffer = Buffer.alloc(length);
+      fs.readSync(handle, buffer, 0, length, start);
+      return buffer.toString("utf8");
+    } finally {
+      fs.closeSync(handle);
+    }
+  } catch {
+    return "";
+  }
+}
+
+function timezoneName() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  } catch {
+    return "";
+  }
+}
+
+/** The release this window runs, and the runtimes under it. */
+function appFacts() {
+  return {
+    version: APP_VERSION,
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    packaged: app.isPackaged,
+  };
+}
+
+function osFacts() {
+  return {
+    platform: process.platform,
+    release: os.release(),
+    arch: process.arch,
+    locale: app.getLocale(),
+    timezone: timezoneName(),
+  };
+}
+
+/**
+ * Write one bundle right now - synchronously, because the crash handlers that
+ * use it may not get another turn of the event loop.
+ *
+ * @param {string} reason
+ * @param {Object} [printer]  { default, paper, installed } when it could be read
+ * @returns {string} the file's path
+ */
+function writeDiagnosticsNow(reason, printer) {
+  const report = buildDiagnostics({
+    reason,
+    logText: readLogTail(),
+    logFile: LogFile(),
+    app: appFacts(),
+    os: osFacts(),
+    session: clientIdentity,
+    printer: printer || {},
+    printZoom: Object.fromEntries(
+      printZoomEntries(ZoomFile()).entries.map((entry) => [
+        entry.key,
+        { zoom: entry.zoom, dx: entry.dx, dy: entry.dy },
+      ])
+    ),
+    errors: ErrorDiary.list(),
+  });
+  const file = writeDiagnostics(DiagnosticsDir(), report);
+  pruneDiagnostics(DiagnosticsDir(), 10);
+  appendLog("diagnostics", `collected (${reason}): ${file}`);
+  return file;
+}
+
+/**
+ * Write one bundle, reading the printer first (the driver's paper is half the
+ * story of a print that came out wrong).
+ *
+ * @param {string} reason  what asked for it ("print-failed:no-printer", "manual")
+ * @param {{force?: boolean}} [options]  the broker pressing the button is not
+ *   rate-limited; a failing job is.
+ * @returns {Promise<{ok: true, file: string} | {ok: false, error?: string, skipped?: boolean}>}
+ */
+async function collectDiagnostics(reason, options = {}) {
+  if (!options.force && !DiagnosticsLimiter.allow(reason)) return { ok: false, skipped: true };
+  try {
+    const info = await describePrinter(win && !win.isDestroyed() ? win.webContents : null);
+    const file = writeDiagnosticsNow(reason, {
+      default: info.printer,
+      paper: info.paper,
+      installed: info.printers,
+    });
+    return { ok: true, file };
+  } catch (err) {
+    const message = (err && err.message) || String(err);
+    console.error("[Diagnostics] could not collect:", err);
+    appendLog("diagnostics", `could not collect (${reason}): ${message}`);
+    return { ok: false, error: message };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Printing: the zoom a broker calibrates, and the answer the page waits for
+// ---------------------------------------------------------------------------
+// A document of a calibrated series (src/printZoom.js) is not printed until this
+// machine knows the zoom it should be printed at: the first print SHOWS it, and
+// the broker sets the number on the document itself (renderer/ZoomPage). The job
+// then waits here, keyed by the id the page sent, and is printed - and reported
+// back to that page - the moment the zoom is saved.
+
+const ZoomFile = () => path.join(app.getPath("userData"), "print-zoom.json");
+
+const pendingZoomJobs = new Map();
+
+/** Tell the page that asked how the zoomed print ended (renderer/requestPrint.js). */
+function sendPrintResult(sender, payload) {
+  try {
+    if (sender && !sender.isDestroyed()) sender.send("PrintResult", payload);
+  } catch {
+    // the page is gone; the log still has the outcome
+  }
+}
+
+/**
+ * The zoom was saved (or the window was closed without saving): print every job
+ * that was waiting for it and report each one to the page that asked.
+ */
+async function printZoomedJobs(saved, logPrint) {
+  const jobs = Array.from(pendingZoomJobs.values());
+  pendingZoomJobs.clear();
+  for (const job of jobs) {
+    if (!saved) {
+      logPrint(`The print zoom was not set; "${job.filename}" was not printed.`);
+      sendPrintResult(job.sender, {
+        printId: job.printId,
+        ok: false,
+        code: "zoom-cancelled",
+        error: "The print zoom was not set",
+      });
+      continue;
+    }
+    try {
+      const result = await printDocument(job.file, { tag: "[PrintDocument]", log: logPrint });
+      sendPrintResult(job.sender, {
+        printId: job.printId,
+        ok: true,
+        printer: result.printer,
+        confirmed: result.confirmed,
+      });
+    } catch (err) {
+      const code = (err && err.code) || null;
+      const error = (err && err.message) || String(err);
+      logPrint(`Print failed after the zoom was set[${code || "error"}]: ${error}`);
+      ErrorDiary.remember({ code: code || "print-failed", message: error, file: job.filename });
+      void collectDiagnostics(`print-failed:${code || "error"}`);
+      sendPrintResult(job.sender, { printId: job.printId, ok: false, code, error });
+    }
+  }
+}
+
+/**
+ * Show the document over a blank sheet and ask for the zoom, instead of printing
+ * a page nobody has checked.
+ *
+ * A document that cannot be shown (damaged, encrypted) is printed exactly as the
+ * client always did: asking for a zoom nobody can see would only block it.
+ */
+async function askForZoom(event, file, err, printId, logPrint) {
+  const label = printTypeLabel(err.type) || err.type;
+  const paper = err.paper || {};
+  logPrint(
+    `Zoom setup for ${label}: starting at ${err.suggestedZoom || "?"} %` +
+      ` (paper ${Math.round(paper.widthPt || 0)} x ${Math.round(paper.heightPt || 0)} pt).`
+  );
+  const opened = await openZoomSetup({
+    owner: win && !win.isDestroyed() ? win : null,
+    key: err.type,
+    label,
+    filename: (file && file.filename) || "",
+    bytes: err.bytes,
+    paper: err.paper,
+    zoom: err.suggestedZoom,
+    onResult: (result) => {
+      void printZoomedJobs(result.saved, logPrint);
+    },
+  });
+
+  if (!opened.ok) {
+    logPrint(
+      `The zoom of ${label} could not be shown (${opened.error}); printing "${
+        (file && file.filename) || ""
+      }" as it is.`
+    );
+    ErrorDiary.remember({ code: "zoom-preview-failed", message: opened.error, type: label });
+    void collectDiagnostics("zoom-preview-failed");
+    try {
+      const result = await printDocument(file, {
+        tag: "[PrintDocument]",
+        log: logPrint,
+        skipZoom: true,
+      });
+      return { ok: true, printer: result.printer, confirmed: result.confirmed };
+    } catch (next) {
+      return printFailure(next, logPrint);
+    }
+  }
+
+  pendingZoomJobs.set(printId || `${Date.now()}`, {
+    printId,
+    sender: event.sender,
+    file,
+    filename: (file && file.filename) || "",
+  });
+  return {
+    ok: false,
+    code: "zoom-required",
+    type: label,
+    suggestedZoom: err.suggestedZoom,
+  };
+}
+
+/** One place for a failed job: log it, remember it, and answer the page. */
+function printFailure(err, logPrint) {
+  const code = (err && err.code) || null;
+  const error = (err && err.message) || String(err);
+  logPrint(`Print failed[${code || "error"}]: ${error}`);
+  ErrorDiary.remember({ code: code || "error", message: error });
+  void collectDiagnostics(`print-failed:${code || "error"}`);
+  return { ok: false, code, error };
+}
+
+/**
+ * A development hook, in the style of BROKER_UPDATE_DEMO:
+ *
+ *   $env:BROKER_ZOOM_DEMO = "C:\path\to\BG_02_FI....pdf"; npm start
+ *
+ * prints that file through the real path on start, so the zoom setup window can
+ * be looked at without a broker request behind it. It is the real job: with a
+ * zoom already calibrated it prints, so reset it in the Settings tab first.
+ */
+async function openZoomDemo() {
+  const file = String(process.env.BROKER_ZOOM_DEMO || "");
+  if (!file || app.isPackaged) return;
+  const logPrint = (message) => appendLog("print", message);
+  let payload;
+  try {
+    payload = {
+      filename: path.basename(file),
+      mimeType: "application/pdf",
+      base64: fs.readFileSync(file).toString("base64"),
+      printId: "zoom-demo",
+    };
+  } catch (err) {
+    logPrint(`zoom demo: could not read ${file}: ${(err && err.message) || err}`);
+    return;
+  }
+  logPrint(`zoom demo: printing ${payload.filename} through the real path`);
+  try {
+    const result = await printDocument(payload, { tag: "[ZoomDemo]", log: logPrint });
+    logPrint(`zoom demo: printed on "${result.printer || "the system default"}" (a zoom was already set)`);
+    return;
+  } catch (err) {
+    if (!err || err.code !== "zoom-required") {
+      logPrint(`zoom demo failed[${(err && err.code) || "error"}]: ${(err && err.message) || err}`);
+      return;
+    }
+    const answer = await askForZoom(
+      { sender: win && win.webContents },
+      payload,
+      err,
+      "zoom-demo",
+      logPrint
+    );
+    logPrint(`zoom demo: ${answer.code || answer.printer || "opened"}`);
+  }
+}
+
 // Silent printing of one document (see src/print.js).
 //
 // The printer that took the job, and whether it confirmed it, go back to the
@@ -370,14 +735,21 @@ ipcMain.on("LoadPage", (event, page) => {
 // broker reports that nothing came out.
 ipcMain.handle("PrintDocument", async (event, file) => {
   const logPrint = (message) => appendLog("print", message);
+  const printId = String((file && file.printId) || "");
   try {
     const result = await printDocument(file, { tag: "[PrintDocument]", log: logPrint });
     return { ok: true, printer: result.printer, confirmed: result.confirmed };
   } catch (err) {
-    const code = (err && err.code) || null;
-    const error = (err && err.message) || String(err);
-    logPrint(`Print failed[${code || "error"}]: ${error}`);
-    return { ok: false, code, error };
+    // A calibrated series without a zoom on this machine: the document is not
+    // printed, it is SHOWN (renderer/ZoomPage) and printed when the broker saves.
+    if (err && err.code === "zoom-required") {
+      try {
+        return await askForZoom(event, file, err, printId, logPrint);
+      } catch (next) {
+        return printFailure(next, logPrint);
+      }
+    }
+    return printFailure(err, logPrint);
   }
 });
 
@@ -481,6 +853,95 @@ ipcMain.handle("ForgetRememberedLogin", () => {
   return result;
 });
 
+// ---------------------------------------------------------------------------
+// Settings tab: the print zoom of this machine, and the diagnostics file
+// ---------------------------------------------------------------------------
+
+ipcMain.handle("PrintSettings", async () => {
+  try {
+    const { entries, problem } = printZoomEntries(ZoomFile());
+    const printer = await describePrinter(win && !win.isDestroyed() ? win.webContents : null);
+    const dir = DiagnosticsDir();
+    return {
+      ok: true,
+      // The series that can be calibrated today; a series with no zoom yet still
+      // has to appear, so the page can say it is not set.
+      types: [{ key: PRINT_ZOOM_TYPE, label: printTypeLabel(PRINT_ZOOM_TYPE) }],
+      zooms: entries,
+      problem,
+      printer: printer.printer,
+      paper: printer.paper,
+      diagnostics: { dir, files: listDiagnostics(dir, 10) },
+    };
+  } catch (err) {
+    const message = (err && err.message) || String(err);
+    appendLog("print", `settings could not be read: ${message}`);
+    return { ok: false, error: message };
+  }
+});
+
+// Resetting is not destructive to anything but a number: the next print of that
+// series asks for the zoom again (the store is read on every job, never cached).
+ipcMain.handle("PrintZoomReset", (event, key) => {
+  const target = String(key || "");
+  const result = clearPrintZoom(ZoomFile(), target);
+  if (!result.ok) {
+    appendLog("print", `zoom reset failed: ${result.error}`);
+    ErrorDiary.remember({ code: "zoom-reset-failed", message: result.error });
+    return { ok: false, error: result.error };
+  }
+  appendLog("print", `zoom reset: ${result.removed.join(", ") || "nothing was set"}`);
+  return { ok: true, removed: result.removed };
+});
+
+ipcMain.handle("DiagnosticsCollect", () => collectDiagnostics("manual", { force: true }));
+
+ipcMain.handle("DiagnosticsReveal", async () => {
+  try {
+    const dir = DiagnosticsDir();
+    fs.mkdirSync(dir, { recursive: true });
+    const newest = listDiagnostics(dir, 1)[0];
+    if (newest) shell.showItemInFolder(newest.file);
+    else await shell.openPath(dir);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || String(err) };
+  }
+});
+
+// Who is using this computer (common.js sends it once a page has a session), so a
+// bundle says whose machine it came from - a name, never a password or a token.
+ipcMain.on("ClientIdentify", (event, identity) => {
+  const data = identity && typeof identity === "object" ? identity : {};
+  clientIdentity = {
+    username: String(data.username || ""),
+    role: String(data.role || ""),
+  };
+});
+
+// The zoom setup window (renderer/ZoomPage). Only that window may use them - the
+// session check in src/zoomWindow.js refuses a broker page that calls them.
+ipcMain.handle("ZoomSetup", (event) => zoomSetupState(event.sender));
+ipcMain.handle("ZoomPreview", (event, layout) => previewZoom(event.sender, layout));
+
+ipcMain.handle("ZoomSave", (event, layout) => {
+  const result = saveZoom(event.sender, layout, ZoomFile());
+  if (!result.ok) {
+    appendLog("print", `zoom could not be saved: ${result.error}`);
+    ErrorDiary.remember({ code: "zoom-save-failed", message: result.error });
+    void collectDiagnostics("zoom-save-failed");
+    return result;
+  }
+  appendLog(
+    "print",
+    `zoom saved: ${result.zoom} %` +
+      (result.dx || result.dy ? ` (offset ${result.dx} %, ${result.dy} %)` : "")
+  );
+  return result;
+});
+
+ipcMain.handle("ZoomCancel", (event) => cancelZoom(event.sender));
+
 ipcMain.on("ClientLog", (event, channel, message) => {
   appendLog(String(channel || "client"), String(message || ""));
 });
@@ -500,10 +961,15 @@ app.whenReady().then(() => {
   }
 
   clearPrintTemp();
+  // The zoom window's preview files, if a run was killed with the window open.
+  clearZoomTemp();
   // A published release installs itself in the background; the strip on every
   // page reports the download (see SetupAutoUpdater above).
   SetupAutoUpdater();
   createWindow();
+
+  // BROKER_ZOOM_DEMO: look at the zoom setup window without a request behind it.
+  setImmediate(() => void openZoomDemo());
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -730,5 +1196,11 @@ const SetupAutoUpdater = () => {
 
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
+});
+
+// A setup window left open must not keep the process alive, and its temp preview
+// must not be left behind.
+app.on("before-quit", () => {
+  closeZoomSetup();
 });
 

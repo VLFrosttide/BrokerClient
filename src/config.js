@@ -57,6 +57,9 @@ export const ALLOWED_PAGES = [
   // What the office sent to this broker account (Requests/Notifications.js on
   // the server, renderer/NotificationsPage).
   "renderer/NotificationsPage/NotificationsPage.html",
+  // This computer's own settings: the print zoom of a document series and the
+  // diagnostics file (renderer/SettingsPage, src/printZoom.js, src/diagnostics.js).
+  "renderer/SettingsPage/SettingsPage.html",
   "renderer/RequestPage/RequestPage.html",
 ];
 

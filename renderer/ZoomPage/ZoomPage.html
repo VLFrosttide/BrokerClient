@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="bg">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Content-Security-Policy for a file:// page, which gets no headers.
+         frame-src file: is what lets the preview PDF (a temp file written by the
+         main process) be shown in the sheet. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; frame-src file:; object-src 'none'"
+    />
+    <title data-i18n="zoom.title">Мащаб на печата</title>
+    <link rel="stylesheet" href="../app.css" />
+    <link rel="stylesheet" href="ZoomPage.css" />
+  </head>
+  <body>
+    <div id="ZoomApp">
+      <header class="zoom-bar">
+        <div class="zoom-heading">
+          <h1 data-i18n="zoom.title">Мащаб на печата</h1>
+          <p id="ZoomSub" class="zoom-sub"></p>
+        </div>
+        <div class="zoom-controls">
+          <label for="ZoomRange" data-i18n="zoom.level">Мащаб</label>
+          <input id="ZoomRange" type="range" min="50" max="150" step="1" value="100" />
+          <output id="ZoomValue" class="zoom-value">100 %</output>
+          <output id="ZoomOffset" class="zoom-offset is-centred"></output>
+        </div>
+        <div class="zoom-actions">
+          <!-- Back to the middle of the sheet: the document is draggable, and a
+               drag that went wrong must be undoable in one click. -->
+          <button id="ZoomCenter" class="secondary small" type="button" data-i18n="zoom.center">
+            Центрирай
+          </button>
+          <button id="ZoomCancel" class="ghost" type="button" data-i18n="cancel">Отказ</button>
+          <button id="ZoomSave" class="primary" type="button" data-i18n="zoom.save">
+            Запази
+          </button>
+        </div>
+      </header>
+
+      <!-- Every failure this window can have (the preview could not be rebuilt,
+           the zoom could not be saved) is said here, in the window, with the
+           reason - never only in a console. -->
+      <div id="ZoomError" class="zoom-error" role="alert" hidden></div>
+
+      <main class="zoom-stage" id="ZoomStage" tabindex="0">
+        <div id="ZoomSheet" class="zoom-sheet" aria-busy="true">
+          <!-- Two frames, one visible. The PDF viewer paints a blank page while it
+               loads a document, and that blank is what a broker sees as the window
+               blinking on every change: the next preview is loaded into the hidden
+               frame and swapped in only once it is ready. -->
+          <iframe id="ZoomPreview" class="zoom-page is-visible" title="A4"></iframe>
+          <iframe id="ZoomPreviewNext" class="zoom-page" title="A4"></iframe>
+        </div>
+        <p id="ZoomHint" class="zoom-hint"></p>
+      </main>
+    </div>
+
+    <script src="../common.js" defer></script>
+    <script src="ZoomPage.js" defer></script>
+  </body>
+</html>

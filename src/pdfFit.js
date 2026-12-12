@@ -26,6 +26,23 @@
 // file) is not an error: the caller prints the original document exactly as it
 // always did.
 
+// The automatic fit never enlarges a page (fitPlan below). A CALIBRATED zoom may
+// - the broker can print a page at 150 % on purpose - but not without a limit:
+// this is the guard behind the store's own ceiling.
+export const MAX_PLACE_SCALE = 2;
+
+/**
+ * The sheet a page is printed on: the printer's paper, turned round for a
+ * landscape page (the printer feeds the long side across).
+ */
+export function sheetFor(page, paper) {
+  const landscape = page.width > page.height;
+  return {
+    widthPt: landscape ? paper.heightPt : paper.widthPt,
+    heightPt: landscape ? paper.widthPt : paper.heightPt,
+  };
+}
+
 /**
  * Where one page goes on the paper.
  *
@@ -38,22 +55,51 @@
  */
 export function fitPlan(page, paper) {
   const inset = Math.max(0, paper.insetPt || 0);
-  const landscape = page.width > page.height;
-  // The paper is reported the way it sits in the tray; a landscape page needs a
-  // landscape sheet, and the printer rotates the paper it feeds.
-  const widthPt = landscape ? paper.heightPt : paper.widthPt;
-  const heightPt = landscape ? paper.widthPt : paper.heightPt;
+  const sheet = sheetFor(page, paper);
 
-  const boxWidth = Math.max(1, widthPt - 2 * inset);
-  const boxHeight = Math.max(1, heightPt - 2 * inset);
+  const boxWidth = Math.max(1, sheet.widthPt - 2 * inset);
+  const boxHeight = Math.max(1, sheet.heightPt - 2 * inset);
   const scale = Math.min(1, boxWidth / page.width, boxHeight / page.height);
 
   return {
-    widthPt,
-    heightPt,
+    widthPt: sheet.widthPt,
+    heightPt: sheet.heightPt,
     scale,
-    x: (widthPt - page.width * scale) / 2,
-    y: (heightPt - page.height * scale) / 2,
+    x: (sheet.widthPt - page.width * scale) / 2,
+    y: (sheet.heightPt - page.height * scale) / 2,
+  };
+}
+
+/**
+ * Where one page goes when the broker has set the scale and the position
+ * themselves.
+ *
+ * This is the calibrated zoom (src/printZoom.js): the page is drawn at exactly
+ * that fraction of its own size, centred, and then moved by `offset` - a
+ * percentage of the SHEET, so the placement keeps its meaning if the driver
+ * later reports a different paper size. There is no shrink towards the printable
+ * border: the border is what the broker was calibrating against, and the
+ * printer's own report of it differs from machine to machine (which is the bug
+ * this feature exists for). Above 100 % the page therefore runs past the sheet
+ * and is cut by it - exactly what the preview window shows.
+ *
+ * @param {{width: number, height: number}} page
+ * @param {{widthPt: number, heightPt: number}} paper
+ * @param {number} scale  0.05 - MAX_PLACE_SCALE
+ * @param {{dx?: number, dy?: number}} [offset]  percent of the sheet; +dx right,
+ *   +dy up (the direction the page is drawn in)
+ */
+export function placePlan(page, paper, scale, offset) {
+  const sheet = sheetFor(page, paper);
+  const value = Math.min(MAX_PLACE_SCALE, Math.max(0.05, Number(scale) || 1));
+  const dx = Number(offset && offset.dx) || 0;
+  const dy = Number(offset && offset.dy) || 0;
+  return {
+    widthPt: sheet.widthPt,
+    heightPt: sheet.heightPt,
+    scale: value,
+    x: (sheet.widthPt - page.width * value) / 2 + (dx / 100) * sheet.widthPt,
+    y: (sheet.heightPt - page.height * value) / 2 + (dy / 100) * sheet.heightPt,
   };
 }
 
@@ -73,16 +119,25 @@ function hasContent(page) {
 }
 
 /**
- * The same document, with every page fitted onto `paper`.
+ * The same document, with every page placed onto `paper`.
  *
  * @param {Buffer} bytes
  * @param {{widthPt: number, heightPt: number, insetPt: number}} paper
+ * @param {{scale?: number, offset?: {dx?: number, dy?: number}}} [options]
+ *   `scale` is the zoom the broker calibrated for this document's series
+ *   (0.5-1.5): the page is then drawn at exactly that size instead of being
+ *   shrunk towards the printable border, and moved by `offset` (percent of the
+ *   sheet). Without it the automatic fit is used, exactly as before.
  * @returns {Promise<{bytes: Buffer, pages: number, scale: number}|null>} null when
  *   the document cannot be rewritten (damaged, encrypted, no pages) - the caller
  *   then prints the original.
  */
-export async function fitPdfToPaper(bytes, paper) {
+export async function fitPdfToPaper(bytes, paper, options = {}) {
   if (!bytes || !bytes.length) return null;
+  const fixed = Number(options.scale);
+  const calibrated =
+    Number.isFinite(fixed) && fixed > 0 && fixed <= MAX_PLACE_SCALE ? fixed : null;
+  const offset = options.offset || null;
   try {
     const { PDFDocument } = await import("pdf-lib");
     const source = await PDFDocument.load(bytes, {
@@ -100,7 +155,8 @@ export async function fitPdfToPaper(bytes, paper) {
       // The page's size is enough to place it, whether or not it has content: a
       // blank back side must not turn into a missing sheet.
       const sourcePage = source.getPage(index);
-      const plan = fitPlan(sourcePage.getSize(), paper);
+      const size = sourcePage.getSize();
+      const plan = calibrated ? placePlan(size, paper, calibrated, offset) : fitPlan(size, paper);
       smallest = Math.min(smallest, plan.scale);
       const target = output.addPage([plan.widthPt, plan.heightPt]);
       if (!hasContent(sourcePage)) continue;

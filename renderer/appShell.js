@@ -15,6 +15,7 @@ const BROKER_PAGES = {
   history: "renderer/HistoryPage/HistoryPage.html",
   bills: "renderer/BillsPage/BillsPage.html",
   notifications: "renderer/NotificationsPage/NotificationsPage.html",
+  settings: "renderer/SettingsPage/SettingsPage.html",
 };
 
 // The tabs, in the order they are drawn. `prices: true` marks the tabs that only
@@ -40,6 +41,14 @@ const BROKER_NAV_ITEMS = [
     labelKey: "nav.notifications",
     page: BROKER_PAGES.notifications,
     badge: true,
+  },
+  // This computer's own settings: the print zoom of a document series and the
+  // diagnostics file (renderer/SettingsPage). Last, because it is not something
+  // a broker works in - it is where they go when printing needs looking at.
+  {
+    key: "settings",
+    labelKey: "nav.settings",
+    page: BROKER_PAGES.settings,
   },
 ];
 

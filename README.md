@@ -135,6 +135,90 @@ the viewer to report it, and whether the printer confirmed the job. That file is
 what answers "the client says it printed but nothing came out" on the broker's own
 machine.
 
+## Print zoom (BG/02/FI)
+
+The automatic fit above is derived from the printer's **driver**, so the same
+policy came out at a different size on the office machine and on the brokers'
+machines - the "the zoom is wrong on my computer but right on yours" report. A
+document of a **calibrated series** is therefore not printed until the broker's
+own machine knows the zoom it should use:
+
+* The series is recognised from the file name. The office names the file after
+  the document's own number (`BG/02/FI26200420` → `BG_02_FI26200420.pdf`), and
+  `src/printZoom.js` matches `BG_02_FI` written with underscores, dashes,
+  spaces, slashes or none at all. No particular file is special-cased.
+* The **first** print of such a document does not print. It opens a window
+  (`renderer/ZoomPage`, `src/zoomWindow.js`) that shows the document's content -
+  text and graphics only, the page box itself is not drawn - over a blank sheet
+  of the printer's paper, with a **50-150 %** slider. The slider starts on the
+  value the automatic fit would have used, so a broker who finds it right only
+  presses Save. Above 100 % the page runs past the sheet and is cut there, which
+  is exactly what the preview shows and what the printer does with it.
+* The page can also be **dragged** anywhere on the paper to move it off the centre
+  of the sheet (a form is not always centred), with a **Re-center** button for a
+  drag that went wrong and arrow keys for a nudge. The drag is pure CSS on the
+  preview, so it is instant and never redraws anything; a change of **zoom** is
+  applied to the screen at once the same way (a CSS scale of the page on the
+  sheet) and only re-rendered crisply in the background into a second, hidden
+  frame. That frame is swapped in once the viewer has actually drawn it - and it
+  is **swapped, not faded**, because the two pictures are the same page in the
+  same place and a fade would ghost one over the other. Nothing in the window is
+  selectable or scrollable: it is a sheet being lined up, not a document being
+  read. The offset is a percentage of the *sheet*, so it keeps its meaning if the
+  driver later reports a different paper size. The preview is built by
+  `src/printPreview.js` (pages embedded as Form XObjects, so it stays vector).
+* Save writes `userData/print-zoom.json`
+  (`{ "BG_02_FI": { "zoom": 96, "dx": 2.5, "dy": -1 } }`), and **every** later
+  print of that series uses it instead of the automatic fit (`src/pdfFit.js` →
+  `placePlan`): the page is drawn at exactly that fraction of its own size,
+  centred and moved by the offset, with no further shrink. The store is read on
+  every job, never cached. A file from before the offset existed (a plain zoom)
+  still reads, as a centred page.
+* The waiting job prints as soon as the zoom is saved; closing the window
+  without saving prints nothing and leaves the document owed (its row says so).
+  The main process reports the outcome to the page that asked
+  (`PrintResult`), so the row turns green and an approved request can finish
+  exactly as it does for a normal print.
+* **Settings** (`renderer/SettingsPage`, the fifth tab) shows the printer, the
+  paper the client read and the calibration of each series - the zoom, and where
+  the page was moved to - with **Reset**. Resetting forgets both numbers, so the
+  next print of that series asks again. The native menu bar stays hidden
+  (`Menu.setApplicationMenu(null)`) - this is the only place the calibration is
+  managed.
+* A document the client cannot preview (damaged, encrypted) is printed the way
+  it always was, and the log says why: asking for a zoom nobody can see would
+  only block the broker.
+
+Every step is logged under `print` in `network.log` ("asking for it before
+printing", "zoom saved: 96 %", "using the zoom set on this computer (96 %)",
+"zoom reset: BG_02_FI").
+
+## Diagnostics
+
+`userData/logs/network.log` answers "it prints wrong / nothing came out / it went
+white", but it sits three folders deep in the broker's profile. So the client
+also writes a **bundle** (`src/diagnostics.js`,
+`userData/logs/diagnostics/client-diagnostics-<timestamp>.json`): the log tail,
+the release and runtimes, the OS, the default printer with the paper the client
+read from its driver, the installed printers, the stored print zoom, and the
+last errors the client recorded. It never contains the token, the password,
+`login.json` or any document's bytes - only the file name of a failed document.
+
+Bundles are collected **automatically** when something goes wrong: a failed
+print, a renderer that dies, a failed page load, a GPU process that stops, and an
+uncaught exception (written before the process exits). They are rate limited to
+one per reason per ten minutes and the newest ten are kept, so a loop cannot fill
+the disk. The **Settings** tab shows the newest bundles, collects one on demand
+("Collect diagnostics now") and opens the folder, so support only has to ask for
+"the newest diagnostics file".
+
+`BROKER_ZOOM_DEMO` prints a given PDF through the real path on start, which is
+how the zoom window is looked at without a broker request behind it:
+
+```powershell
+$env:BROKER_ZOOM_DEMO = "C:\path\to\BG_02_FI26200420.pdf"; npm start
+```
+
 ## A white window
 
 A window with no page paints nothing, which is exactly what a broker describes as
@@ -171,8 +255,8 @@ The window title is `Broker Client v<version>`, built in `src/main.js` from
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Main process: the window and its navigation allow-list, the IPC bridge, silent printing, the `.xlsx` export, the encrypted login record |
-| `renderer/` | `LoginPage/`, `RegisterPage/`, `RequestsPage/`, `RequestPage/`, `HistoryPage/`, `BillsPage/`, `NotificationsPage/`, plus the shared scripts (`common.js`, `appShell.js`, `dateField.js`, `money.js`, ...) and the pure helpers |
+| `src/` | Main process: the window and its navigation allow-list, the IPC bridge, silent printing, the print zoom and its setup window (`printZoom.js`, `printPreview.js`, `zoomWindow.js`), the diagnostics bundle (`diagnostics.js`), the `.xlsx` export, the encrypted login record |
+| `renderer/` | `LoginPage/`, `RegisterPage/`, `RequestsPage/`, `RequestPage/`, `HistoryPage/`, `BillsPage/`, `NotificationsPage/`, `SettingsPage/` and the zoom setup window (`ZoomPage/`), plus the shared scripts (`common.js`, `appShell.js`, `dateField.js`, `money.js`, ...) and the pure helpers |
 | `test/client/` | The Node test suite |
 | `dist/` | Build output (not committed) |
 

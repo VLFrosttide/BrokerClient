@@ -31,6 +31,29 @@ contextBridge.exposeInMainWorld("bridge", {
   // file: { filename, mimeType, base64 }
   PrintDocument: (file) => ipcRenderer.invoke("PrintDocument", file),
 
+  // The outcome of a print that was waiting for the broker to set the zoom
+  // (see src/printZoom.js): main.js sends it once the document really printed.
+  // payload: { printId, ok, printer, confirmed, error }
+  OnPrintResult: (callback) => {
+    const listener = (event, payload) => callback(payload);
+    ipcRenderer.on("PrintResult", listener);
+    return () => ipcRenderer.removeListener("PrintResult", listener);
+  },
+
+  // The Settings tab: what this computer has calibrated for printing, and the
+  // diagnostics file (src/printZoom.js, src/diagnostics.js).
+  PrintSettings: () => ipcRenderer.invoke("PrintSettings"),
+  PrintZoomReset: (key) => ipcRenderer.invoke("PrintZoomReset", key),
+  DiagnosticsCollect: () => ipcRenderer.invoke("DiagnosticsCollect"),
+  DiagnosticsReveal: () => ipcRenderer.invoke("DiagnosticsReveal"),
+
+  // The zoom setup window (renderer/ZoomPage). The main process refuses these
+  // from any other window, so a broker page cannot write a zoom by hand.
+  ZoomSetup: () => ipcRenderer.invoke("ZoomSetup"),
+  ZoomPreview: (percent) => ipcRenderer.invoke("ZoomPreview", percent),
+  ZoomSave: (percent) => ipcRenderer.invoke("ZoomSave", percent),
+  ZoomCancel: () => ipcRenderer.invoke("ZoomCancel"),
+
   // "Excel export" on the History tab: the table the page is showing, saved as
   // an .xlsx the main process builds and writes (src/xlsx.js). The reply is
   // { ok: true, path } / { ok: false, canceled: true } / { ok: false, error }.
@@ -64,4 +87,12 @@ contextBridge.exposeInMainWorld("bridge", {
   // Append one line to userData/logs/network.log.
   LogEvent: (channel, message) =>
     ipcRenderer.send("ClientLog", String(channel || "client"), String(message || "")),
+
+  // Who is using this window, so a diagnostics bundle (src/diagnostics.js) says
+  // whose computer it came from. A name and a role - never a password or a token.
+  Identify: (username, role) =>
+    ipcRenderer.send("ClientIdentify", {
+      username: String(username || ""),
+      role: String(role || ""),
+    }),
 });

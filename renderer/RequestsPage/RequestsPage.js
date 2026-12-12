@@ -169,6 +169,13 @@ function startAutoRefresh() {
   }, REFRESH_MS);
 }
 
+// A print that was waiting for the print zoom (src/printZoom.js) has finished:
+// other documents of the same series may have been waiting for the same number,
+// so the automatic print pass runs again instead of waiting for the next refresh.
+window.addEventListener("broker:print-settled", () => {
+  void autoPrintPendingDocuments();
+});
+
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     void loadRequests({ silent: true });

@@ -27,6 +27,88 @@ const PRINT_ANSWER_TIMEOUT_MS = 90000;
 // file twice.
 const printingNow = new Set();
 
+// Prints that are waiting for the broker to set the zoom (src/printZoom.js): the
+// main process answers the print call with "zoom-required", shows the document,
+// and sends the real outcome later. Keeping the row here means that outcome lands
+// on the document that asked for it (see finishZoomPrint below).
+const zoomPrints = new Map();
+
+// Documents whose zoom the broker chose NOT to set (they closed the window).
+// The automatic pass must not reopen that window every minute; a click on the
+// document row still tries again, because that is the broker asking.
+const zoomCancelled = new Set();
+
+let printResultWatched = false;
+
+function watchPrintResults() {
+  if (printResultWatched) return;
+  if (!window.bridge || typeof window.bridge.OnPrintResult !== "function") return;
+  printResultWatched = true;
+  window.bridge.OnPrintResult((payload) => {
+    void finishZoomPrint(payload);
+  });
+}
+
+/** Is this document already waiting for the zoom to be set? */
+function zoomWaitingFor(key) {
+  for (const entry of zoomPrints.values()) {
+    if (documentPrintKey(entry.request.id, entry.document.id) === key) return true;
+  }
+  return false;
+}
+
+/**
+ * The document that was waiting for the zoom has been printed (or not): paint
+ * the row, mark it - and let the request finish when this was the last file.
+ *
+ * @param {{printId: string, ok: boolean, printer?: string, code?: string, error?: string}} payload
+ */
+async function finishZoomPrint(payload) {
+  const printId = payload && payload.printId;
+  const entry = printId ? zoomPrints.get(printId) : null;
+  if (!entry) return;
+  zoomPrints.delete(printId);
+
+  const { request, document, row, stateNode, options } = entry;
+  if (payload.ok) {
+    if (stateNode) {
+      stateNode.className = "doc-state is-printed";
+      stateNode.textContent = t("requests.printed");
+      stateNode.title = payload.printer || "";
+    }
+    markPrinted(request.id, document.id);
+    if (!options.automatic) toast(t("requests.printed"), "success");
+    // The last office file of an approved request moves it to Finished, exactly
+    // as a normal print does.
+    await maybeFinishApprovedRequest(request, { silent: Boolean(options.automatic) });
+  } else {
+    const reason =
+      payload.code === "zoom-cancelled"
+        ? t("requests.zoomCancelled")
+        : fmt(t("requests.printFailed"), {
+            reason: payload.error || t("serverError"),
+          });
+    if (payload.code === "zoom-cancelled") {
+      zoomCancelled.add(documentPrintKey(request.id, document.id));
+    }
+    if (stateNode) {
+      stateNode.className = "doc-state is-failed";
+      stateNode.textContent = t("requests.printFailed").replace("{reason}", "").trim();
+      stateNode.title = reason;
+    }
+    if (!options.automatic) toast(reason, "error");
+  }
+
+  // Other documents of the series may have been waiting for the same zoom: the
+  // pages re-run their automatic print pass instead of waiting for the next
+  // refresh.
+  try {
+    window.dispatchEvent(new Event("broker:print-settled"));
+  } catch {
+    // no DOM: nothing to tell
+  }
+}
+
 function readPrintedSet() {
   try {
     const parsed = JSON.parse(localStorage.getItem(PRINTED_KEY) || "[]");
@@ -127,6 +209,9 @@ function requestPrint(payload) {
 async function printRequestDocument(request, document, row, stateNode, options = {}) {
   const key = documentPrintKey(request.id, document.id);
   if (printingNow.has(key)) return false;
+  // Already waiting for the broker to set the zoom: clicking again must not
+  // queue the same document a second time.
+  if (zoomWaitingFor(key)) return false;
   printingNow.add(key);
   if (row) row.disabled = true;
   if (stateNode) {
@@ -142,11 +227,27 @@ async function printRequestDocument(request, document, row, stateNode, options =
     if (!window.bridge || typeof window.bridge.PrintDocument !== "function") {
       throw new Error("Printing is not available in this build");
     }
+    watchPrintResults();
+    // The id ties this row to the answer the main process may send later, when
+    // the document had to wait for the broker to set the zoom.
+    const printId = `print-${Date.now()}-${Math.random().toString(16).slice(2)}`;
     const result = await requestPrint({
       filename: file.filename || document.filename,
       mimeType: file.mimeType || document.mimeType,
       base64: file.base64,
+      printId,
     });
+    if (result && result.code === "zoom-required") {
+      // NOT a failure: the window that opened is the job. The row says what is
+      // happening and stays out of "printed" until the real outcome arrives.
+      if (stateNode) {
+        stateNode.className = "doc-state is-zoom";
+        stateNode.textContent = t("requests.zoomRequiredShort");
+        stateNode.title = t("requests.zoomRequired");
+      }
+      zoomPrints.set(printId, { request, document, row, stateNode, options });
+      return false;
+    }
     if (!result || !result.ok) {
       const code = result && result.code;
       const reason =

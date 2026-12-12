@@ -176,6 +176,25 @@ button.small {
   padding: 5px 10px;
   font-size: 12px;
 }
+/* `.secondary`, `.ghost` and `.danger` paint their own background and colour, and
+   they are declared AFTER `button:disabled` above - so a button that cannot be
+   pressed went on looking exactly like one that can. The Settings tab's "Reset
+   zoom" is that case: with no zoom saved on this machine there is nothing to
+   reset, and it must look like it. This rule comes last and is more specific, so
+   it wins over all of them. */
+button:disabled,
+button.secondary:disabled,
+button.ghost:disabled,
+button.danger:disabled {
+  background: #1b2334;
+  color: #5f6b82;
+  border-color: #243049;
+  box-shadow: none;
+  opacity: 0.8;
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
 
 /* An icon inside a button (the "+" of New request). */
 .btn-icon {
@@ -1947,6 +1966,12 @@ button.link-button:hover {
 }
 .doc-state.is-failed {
   color: var(--danger);
+}
+/* Waiting for the broker to set the print zoom (src/printZoom.js): not a
+   failure, and not printed either - so it reads as a task, not an error. */
+.doc-state.is-zoom {
+  color: var(--warning);
+  font-weight: 600;
 }
 .doc-empty {
   margin: 10px 0 0;

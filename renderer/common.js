@@ -384,6 +384,10 @@ const I18N = {
     "requests.printing": "Printing…",
     "requests.printed": "Sent to the printer",
     "requests.printFailed": "Print failed: {reason}",
+    "requests.zoomRequired":
+      "Set the print zoom in the window that opened — the document prints when you save",
+    "requests.zoomRequiredShort": "Set the zoom",
+    "requests.zoomCancelled": "Not printed — the print zoom was not set",
     "requests.noPrinter":
       "No printer is available on this computer. Set a default printer and try again.",
     "requests.printNoAnswer":
@@ -416,6 +420,55 @@ const I18N = {
     "update.restartConfirmDraft":
       "The request you are writing has not been sent yet. Restarting now loses it — send the request first, or cancel and restart later.",
     "update.restartAnyway": "Restart and lose it",
+
+    // The Settings tab (renderer/SettingsPage): the print zoom of this machine,
+    // and the diagnostics file (src/printZoom.js, src/diagnostics.js).
+    "nav.settings": "Settings",
+    "settings.title": "Settings",
+    "settings.notAvailable": "The settings are not available in this build.",
+    "settings.loadFailed": "The settings could not be read: {reason}",
+    "settings.printTitle": "Printing",
+    "settings.printHint":
+      "Where this computer prints, and the zoom it uses for the documents whose series you have calibrated.",
+    "settings.printer": "Printer",
+    "settings.printerUnknown": "No printer found",
+    "settings.paper": "{width} × {height} mm paper",
+    "settings.zoomNotSet": "Not set",
+    "settings.zoomNotSetHint":
+      "It is asked the first time a {label} document is printed on this computer.",
+    "settings.zoomSetHint": "Used for every print of {label} on this computer.",
+    "settings.zoomSetHintMoved":
+      "Used for every print of {label} on this computer, moved {x} %, {y} % from the centre.",
+    "settings.zoomReset": "Reset zoom",
+    "settings.zoomResetConfirm":
+      "Reset the zoom of {label}? The next {label} print will ask for it again.",
+    "settings.zoomResetDone":
+      "The zoom of {label} was reset. The next print will ask for it again.",
+    "settings.zoomResetFailed": "The zoom could not be reset: {reason}",
+    "settings.zoomStoreProblem": "The saved zoom could not be read: {reason}",
+    "settings.diagTitle": "Diagnostics",
+    "settings.diagHint":
+      "One file with this computer's log, printer settings and zoom — never your password or your documents. It is written by itself when something fails; send the newest one to the office when printing goes wrong.",
+    "settings.diagCollect": "Collect diagnostics now",
+    "settings.diagCollected": "Diagnostics written: {file}",
+    "settings.diagFailed": "The diagnostics could not be collected: {reason}",
+    "settings.diagOpenFolder": "Show the folder",
+    "settings.diagEmpty": "No diagnostics have been collected yet.",
+
+    // The print zoom setup window (renderer/ZoomPage, src/zoomWindow.js).
+    "zoom.title": "Print zoom",
+    "zoom.subtitle": "{label} · {file}",
+    "zoom.level": "Zoom",
+    "zoom.hint":
+      "Set the zoom (50-150 %) and drag the page until it sits right on the sheet, then press Save. Both are used for every later print of {label} on this computer.",
+    "zoom.save": "Save",
+    "zoom.center": "Re-center",
+    "zoom.centred": "Centred",
+    "zoom.offset": "Offset {x} %, {y} %",
+    "zoom.previewFailed": "The preview could not be refreshed: {reason}",
+    "zoom.saveFailed": "The zoom could not be saved: {reason}",
+    "zoom.setupFailed": "The zoom window could not be prepared: {reason}",
+    "zoom.notAvailable": "Setting the print zoom is not available in this build.",
   },
 
   bg: {
@@ -774,6 +827,10 @@ const I18N = {
     "requests.printing": "Печат…",
     "requests.printed": "Изпратено към принтера",
     "requests.printFailed": "Печатът не успя: {reason}",
+    "requests.zoomRequired":
+      "Задайте мащаба в отворилия се прозорец — документът се печата, когато го запазите",
+    "requests.zoomRequiredShort": "Задайте мащаба",
+    "requests.zoomCancelled": "Не е отпечатано — мащабът не беше зададен",
     "requests.noPrinter":
       "На този компютър няма принтер. Задайте принтер по подразбиране и опитайте отново.",
     "requests.printNoAnswer":
@@ -806,6 +863,55 @@ const I18N = {
     "update.restartConfirmDraft":
       "Заявката, която пишете, още не е изпратена. Рестартирането сега ще я загуби — изпратете я първо или откажете и рестартирайте по-късно.",
     "update.restartAnyway": "Рестартирай и загуби",
+
+    // Разделът „Настройки“ (renderer/SettingsPage): мащабът за печат на този
+    // компютър и файлът с диагностика (src/printZoom.js, src/diagnostics.js).
+    "nav.settings": "Настройки",
+    "settings.title": "Настройки",
+    "settings.notAvailable": "Настройките не са налични в тази версия.",
+    "settings.loadFailed": "Настройките не можаха да бъдат прочетени: {reason}",
+    "settings.printTitle": "Печат",
+    "settings.printHint":
+      "Къде печата този компютър и с какъв мащаб печата документите, чийто мащаб е зададен.",
+    "settings.printer": "Принтер",
+    "settings.printerUnknown": "Не е намерен принтер",
+    "settings.paper": "Хартия {width} × {height} мм",
+    "settings.zoomNotSet": "Не е зададен",
+    "settings.zoomNotSetHint":
+      "Ще бъде поискан при първия печат на документ {label} на този компютър.",
+    "settings.zoomSetHint": "Използва се за всеки печат на {label} на този компютър.",
+    "settings.zoomSetHintMoved":
+      "Използва се за всеки печат на {label} на този компютър, отместено с {x} %, {y} % от центъра.",
+    "settings.zoomReset": "Нулирай мащаба",
+    "settings.zoomResetConfirm":
+      "Да се нулира ли мащабът на {label}? Следващият печат на {label} отново ще го поиска.",
+    "settings.zoomResetDone":
+      "Мащабът на {label} е нулиран. Следващият печат отново ще го поиска.",
+    "settings.zoomResetFailed": "Мащабът не можа да бъде нулиран: {reason}",
+    "settings.zoomStoreProblem": "Записаният мащаб не можа да бъде прочетен: {reason}",
+    "settings.diagTitle": "Диагностика",
+    "settings.diagHint":
+      "Един файл с дневника на този компютър, настройките на принтера и мащаба — никога паролата или документите ви. Записва се сам, когато нещо се обърка; изпратете най-новия на офиса, когато печатът не е наред.",
+    "settings.diagCollect": "Събери диагностика сега",
+    "settings.diagCollected": "Диагностиката е записана: {file}",
+    "settings.diagFailed": "Диагностиката не можа да бъде събрана: {reason}",
+    "settings.diagOpenFolder": "Покажи папката",
+    "settings.diagEmpty": "Още няма събрана диагностика.",
+
+    // Прозорецът за задаване на мащаба (renderer/ZoomPage, src/zoomWindow.js).
+    "zoom.title": "Мащаб на печата",
+    "zoom.subtitle": "{label} · {file}",
+    "zoom.level": "Мащаб",
+    "zoom.hint":
+      "Задайте мащаба (50–150 %) и плъзнете страницата, докато застане правилно върху листа, после натиснете „Запази“. И двете се използват за всеки следващ печат на {label} на този компютър.",
+    "zoom.save": "Запази",
+    "zoom.center": "Центрирай",
+    "zoom.centred": "Центрирано",
+    "zoom.offset": "Отместване {x} %, {y} %",
+    "zoom.previewFailed": "Прегледът не можа да се обнови: {reason}",
+    "zoom.saveFailed": "Мащабът не можа да бъде запазен: {reason}",
+    "zoom.setupFailed": "Прозорецът за мащаба не можа да бъде подготвен: {reason}",
+    "zoom.notAvailable": "Задаването на мащаб за печат не е налично в тази версия.",
   },
 
 
@@ -1165,6 +1271,10 @@ const I18N = {
     "requests.printing": "Yazdırılıyor…",
     "requests.printed": "Yazıcıya gönderildi",
     "requests.printFailed": "Yazdırma başarısız: {reason}",
+    "requests.zoomRequired":
+      "Ölçeği açılan pencerede ayarlayın — kaydettiğinizde belge yazdırılır",
+    "requests.zoomRequiredShort": "Ölçeği ayarlayın",
+    "requests.zoomCancelled": "Yazdırılmadı — yazdırma ölçeği ayarlanmadı",
     "requests.noPrinter":
       "Bu bilgisayarda yazıcı yok. Varsayılan bir yazıcı seçip tekrar deneyin.",
     "requests.printNoAnswer":
@@ -1197,6 +1307,55 @@ const I18N = {
     "update.restartConfirmDraft":
       "Yazdığınız talep henüz gönderilmedi. Şimdi yeniden başlatmak onu kaybeder — önce talebi gönderin ya da iptal edip daha sonra yeniden başlatın.",
     "update.restartAnyway": "Yeniden başlat ve kaybet",
+
+    // Ayarlar sekmesi (renderer/SettingsPage): bu bilgisayarın yazdırma ölçeği
+    // ve tanılama dosyası (src/printZoom.js, src/diagnostics.js).
+    "nav.settings": "Ayarlar",
+    "settings.title": "Ayarlar",
+    "settings.notAvailable": "Ayarlar bu sürümde kullanılamıyor.",
+    "settings.loadFailed": "Ayarlar okunamadı: {reason}",
+    "settings.printTitle": "Yazdırma",
+    "settings.printHint":
+      "Bu bilgisayarın nereye yazdırdığı ve ölçeği ayarlanmış belgeleri hangi oranda yazdırdığı.",
+    "settings.printer": "Yazıcı",
+    "settings.printerUnknown": "Yazıcı bulunamadı",
+    "settings.paper": "{width} × {height} mm kâğıt",
+    "settings.zoomNotSet": "Ayarlanmadı",
+    "settings.zoomNotSetHint":
+      "Bu bilgisayarda bir {label} belgesi ilk kez yazdırılırken sorulur.",
+    "settings.zoomSetHint": "Bu bilgisayarda {label} için her yazdırmada kullanılır.",
+    "settings.zoomSetHintMoved":
+      "Bu bilgisayarda {label} için her yazdırmada kullanılır; merkezden {x} %, {y} % kaydırılmış.",
+    "settings.zoomReset": "Ölçeği sıfırla",
+    "settings.zoomResetConfirm":
+      "{label} ölçeği sıfırlansın mı? Bir sonraki {label} yazdırması yeniden soracak.",
+    "settings.zoomResetDone":
+      "{label} ölçeği sıfırlandı. Bir sonraki yazdırma yeniden soracak.",
+    "settings.zoomResetFailed": "Ölçek sıfırlanamadı: {reason}",
+    "settings.zoomStoreProblem": "Kayıtlı ölçek okunamadı: {reason}",
+    "settings.diagTitle": "Tanılama",
+    "settings.diagHint":
+      "Bu bilgisayarın günlüğü, yazıcı ayarları ve ölçek tek dosyada — parolanız veya belgeleriniz asla. Bir sorun olduğunda kendiliğinden yazılır; yazdırma ters gittiğinde en yenisini ofise gönderin.",
+    "settings.diagCollect": "Şimdi tanılama topla",
+    "settings.diagCollected": "Tanılama yazıldı: {file}",
+    "settings.diagFailed": "Tanılama toplanamadı: {reason}",
+    "settings.diagOpenFolder": "Klasörü göster",
+    "settings.diagEmpty": "Henüz tanılama toplanmadı.",
+
+    // Yazdırma ölçeği penceresi (renderer/ZoomPage, src/zoomWindow.js).
+    "zoom.title": "Yazdırma ölçeği",
+    "zoom.subtitle": "{label} · {file}",
+    "zoom.level": "Ölçek",
+    "zoom.hint":
+      "Ölçeği ayarlayın (%50–150) ve sayfa kâğıda doğru oturana kadar sürükleyin, sonra Kaydet'e basın. İkisi de bu bilgisayarda {label} için her yazdırmada kullanılır.",
+    "zoom.save": "Kaydet",
+    "zoom.center": "Ortala",
+    "zoom.centred": "Ortalanmış",
+    "zoom.offset": "Kaydırma {x} %, {y} %",
+    "zoom.previewFailed": "Önizleme yenilenemedi: {reason}",
+    "zoom.saveFailed": "Ölçek kaydedilemedi: {reason}",
+    "zoom.setupFailed": "Ölçek penceresi hazırlanamadı: {reason}",
+    "zoom.notAvailable": "Yazdırma ölçeğini ayarlamak bu sürümde kullanılamıyor.",
   },
 };
 
@@ -1355,9 +1514,25 @@ function redirectToLogin(reasonKey) {
 }
 
 function requireLogin() {
-  if (isLoggedIn()) return true;
+  if (isLoggedIn()) {
+    identifyClient();
+    return true;
+  }
   redirectToLogin("sessionExpired");
   return false;
+}
+
+// Tell the main process who is using this window. It goes into a diagnostics
+// bundle, so the office knows whose computer the file came from - a name, never
+// the password or the token (the token never leaves this renderer).
+function identifyClient() {
+  try {
+    if (window.bridge && typeof window.bridge.Identify === "function") {
+      window.bridge.Identify(getUsername(), getRole());
+    }
+  } catch {
+    // the bundle simply says less
+  }
 }
 
 function logout() {

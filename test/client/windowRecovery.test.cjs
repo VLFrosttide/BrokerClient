@@ -44,8 +44,10 @@ function at(haystack, needle) {
 
 check("a page that dies is loaded again", () => {
   ok(/render-process-gone/.test(MAIN), "a dead renderer is not noticed at all");
+  // The handler also remembers the failure for the diagnostics bundle, so the
+  // window is 1600 characters rather than "the next statement".
   ok(
-    /render-process-gone[\s\S]{0,900}?loadFile\(path\.join\(app\.getAppPath\(\), currentPage\)\)/.test(MAIN),
+    /render-process-gone[\s\S]{0,1600}?loadFile\(path\.join\(app\.getAppPath\(\), currentPage\)\)/.test(MAIN),
     "the window is not loaded again after its renderer dies"
   );
 });
