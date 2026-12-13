@@ -448,51 +448,44 @@ function archivedNotice(info) {
 // The read-only view of a request
 // ---------------------------------------------------------------------------
 
-/** Client and vehicle, then the policy details - what the office was sent. */
+/** The request as the office got it: client info, car info, insurance details. */
 function readOnlyDetails(request) {
   const host = el("div", null, { class: "request-readonly" });
   const info = requestInfo(request);
   const fields = request.fields || {};
 
-  host.appendChild(el("h3", t("requests.fields.infoTitle")));
-  const infoList = el("dl", null, { class: "request-field-list" });
-  for (const definition of REQUEST_INFO_FIELDS) {
-    infoList.appendChild(el("dt", t(definition.labelKey)));
-    const value = info[definition.key];
-    const dd = el("dd", value || t("requests.fields.notProvided"));
-    if (!value) dd.classList.add("is-quiet");
-    infoList.appendChild(dd);
+  for (const group of REQUEST_FORM_GROUPS) {
+    host.appendChild(el("h3", t(group.labelKey)));
+    const list = el("dl", null, { class: "request-field-list" });
+    for (const definition of group.fields) {
+      list.appendChild(el("dt", t(definition.labelKey)));
+      let value = "";
+      if (group.key === "insurance") {
+        value = fields[definition.key];
+        if (definition.key === "startDate" && value) {
+          value = requestDayDisplay(value);
+        }
+      } else {
+        value = info[definition.key];
+      }
+      const filled = value !== null && value !== undefined && String(value).trim() !== "";
+      const dd = el("dd", filled ? String(value) : t("requests.fields.notProvided"));
+      if (!filled) dd.classList.add(group.optional ? "is-quiet" : "missing");
+      list.appendChild(dd);
+    }
+    // Older requests may still carry the two fields the form no longer asks for.
+    if (group.key === "insurance") {
+      for (const [key, value] of [
+        ["requests.fields.policyNumber", fields.policyNumber],
+        ["requests.fields.currency", fields.currency],
+      ]) {
+        if (!value) continue;
+        list.appendChild(el("dt", t(key)));
+        list.appendChild(el("dd", String(value)));
+      }
+    }
+    host.appendChild(list);
   }
-  host.appendChild(infoList);
-
-  const policyRows = [
-    ["requests.fields.carNumber", fields.carNumber],
-    ["requests.fields.blancNumber", fields.blancNumber],
-    ["requests.fields.vehicleType", fields.vehicleType],
-    [
-      "requests.fields.startDate",
-      fields.startDate ? requestDayDisplay(fields.startDate) : "",
-    ],
-    ["requests.fields.duration", fields.duration],
-  ];
-  // Older requests may still carry the two fields the form no longer asks for.
-  if (fields.policyNumber) {
-    policyRows.push(["requests.fields.policyNumber", fields.policyNumber]);
-  }
-  if (fields.currency) {
-    policyRows.push(["requests.fields.currency", fields.currency]);
-  }
-
-  host.appendChild(el("h3", t("requests.fields.title")));
-  const fieldList = el("dl", null, { class: "request-field-list" });
-  for (const [key, value] of policyRows) {
-    fieldList.appendChild(el("dt", t(key)));
-    const filled = value !== null && value !== undefined && value !== "";
-    const dd = el("dd", filled ? String(value) : t("requests.fields.notProvided"));
-    if (!filled) dd.classList.add("missing");
-    fieldList.appendChild(dd);
-  }
-  host.appendChild(fieldList);
   return host;
 }
 
@@ -991,7 +984,12 @@ function buildRequestForm(config) {
   function hasContent() {
     for (const definition of REQUEST_FIELDS) {
       const control = controls[definition.key];
-      if (control && String(control.value || "").trim() !== "") return true;
+      const value = control ? String(control.value || "").trim() : "";
+      if (!value) continue;
+      // A value the form started with (the country's Турция) is not work the
+      // broker did: a blank form must still leave without a confirmation.
+      if (definition.defaultValue && value === definition.defaultValue) continue;
+      return true;
     }
     if (pickedFiles.length > 0) return true;
     return removedIds.size > 0;
@@ -1002,7 +1000,10 @@ function buildRequestForm(config) {
     for (const definition of REQUEST_FIELDS) {
       const control = controls[definition.key];
       const value = values[definition.key];
-      if (control && value !== undefined && value !== null && value !== "") {
+      // An empty value is restored too: the broker may have cleared a field
+      // that starts filled (the country), and the old value coming back would
+      // be undoing their edit.
+      if (control && value !== undefined && value !== null) {
         control.value = value;
       }
     }
@@ -1019,7 +1020,8 @@ function buildRequestForm(config) {
     refreshSubject();
   }
 
-  function addField(definition, grid) {
+  function addField(definition, grid, options) {
+    const opts = options || {};
     const field = el("div", null, {
       class: `field${definition.required ? " is-required" : ""}`,
     });
@@ -1029,15 +1031,39 @@ function buildRequestForm(config) {
       label.appendChild(
         el("span", "*", { class: "required-mark", "aria-hidden": "true" })
       );
+    } else if (opts.markOptional) {
+      // "Optional" on its own, with the form's hint above saying what that
+      // buys: these are the facts that make the office's own form quicker.
+      label.appendChild(
+        el("span", t("requests.form.optionalMark"), { class: "optional-mark" })
+      );
     }
     field.appendChild(label);
 
     let control;
-    if (definition.type === "select") {
+    if (definition.type === "country") {
+      const countryOptions =
+        typeof definition.options === "function"
+          ? definition.options(typeof currentLang === "string" ? currentLang : "bg")
+          : definition.options;
+      control = createCountryField({
+        id,
+        options: countryOptions,
+        placeholder: t("requests.form.countryPlaceholder"),
+        noMatch: t("requests.form.countryNoMatch"),
+        toggleLabel: t("requests.form.countryToggle"),
+      });
+    } else if (definition.type === "select") {
       control = el("select", null, { id });
       control.appendChild(el("option", "—", { value: "" }));
-      for (const option of definition.options) {
-        control.appendChild(el("option", option, { value: option }));
+      const selectOptions =
+        typeof definition.options === "function"
+          ? definition.options(typeof currentLang === "string" ? currentLang : "bg")
+          : definition.options;
+      for (const option of selectOptions) {
+        const value = typeof option === "string" ? option : option.value;
+        const text = typeof option === "string" ? option : option.label || option.value;
+        control.appendChild(el("option", text, { value }));
       }
     } else if (definition.type === "date") {
       // The employee client's own calendar (renderer/dateField.js): dd/mm/yyyy
@@ -1103,20 +1129,29 @@ function buildRequestForm(config) {
 
   // --- The fields ----------------------------------------------------------
   // The employee client's add-insurance form, in the same order and the same
-  // shape: one grid of fields, the attachment drop area under it, and the words
-  // that go with them at the bottom. A broker and the employee answering them
-  // then look at the same request the same way.
+  // shape: a grid of fields per group, the attachment drop area under them, and
+  // the words that go with them at the bottom. A broker and the employee
+  // answering them then look at the same request the same way.
   form.appendChild(
     el("p", t("requests.form.requiredHint"), {
       class: "form-hint required-hint",
     })
   );
-  const fieldsGrid = el("div", null, { class: "form-grid" });
-  // Client and vehicle first, then the policy details: the same values the
-  // office form offers, so nothing has to be mapped there.
-  for (const definition of REQUEST_INFO_FIELDS) addField(definition, fieldsGrid);
-  for (const definition of REQUEST_POLICY_FIELDS) addField(definition, fieldsGrid);
-  form.appendChild(fieldsGrid);
+  // Client info, car info, then the insurance details: one section each, the
+  // same groups the read-only view uses. The optional groups say so on every
+  // field, so a broker knows what they can skip and what skipping costs.
+  for (const group of REQUEST_FORM_GROUPS) {
+    const section = el("fieldset", null, { class: "form-section" });
+    section.appendChild(
+      el("legend", t(group.labelKey), { class: "form-section-title" })
+    );
+    const grid = el("div", null, { class: "form-grid" });
+    for (const definition of group.fields) {
+      addField(definition, grid, { markOptional: group.optional });
+    }
+    section.appendChild(grid);
+    form.appendChild(section);
+  }
 
   // The subject is composed, never typed: show exactly what the office will see.
   const subjectPreview = el("p", null, {
@@ -1360,6 +1395,19 @@ function buildRequestForm(config) {
   form.appendChild(messageBlock);
   messageControl = controls[REQUEST_MESSAGE_FIELD.key] || null;
 
+  // A NEW request starts with the country most brokers insure in. A correction
+  // keeps exactly what the request says: an old request without a country must
+  // not silently gain one when it is sent again.
+  if (!editing) {
+    for (const definition of REQUEST_FIELDS) {
+      if (!definition.defaultValue) continue;
+      const control = controls[definition.key];
+      if (control && String(control.value || "").trim() === "") {
+        control.value = definition.defaultValue;
+      }
+    }
+  }
+
   // What the request already says, so correcting a rejection is an edit instead
   // of typing everything again. It runs HERE, once every control exists (the
   // message box is the last one built); the page may overwrite it afterwards, as
@@ -1452,10 +1500,15 @@ function buildRequestForm(config) {
     // change) must not pull the caret away from where the broker is.
     focusFirstEmpty() {
       if (editing) return;
-      const first = REQUEST_POLICY_FIELDS[0];
+      // The country starts filled, so "the first field" is not necessarily
+      // empty: find the first one that is, and put the caret there.
+      const first = REQUEST_FIELDS.find((definition) => {
+        if (definition.key === REQUEST_MESSAGE_FIELD.key) return false;
+        const control = controls[definition.key];
+        return control && String(control.value || "").trim() === "";
+      });
       const control = first ? controls[first.key] : null;
       if (!control || typeof control.focus !== "function") return;
-      if (String(control.value || "").trim() !== "") return;
       try {
         control.focus();
       } catch {

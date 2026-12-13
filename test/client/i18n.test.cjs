@@ -89,10 +89,12 @@ for (const status of ["pending", "approved", "rejected", "cancelled"]) {
   keys.add(`requests.status.${status}`);
 }
 for (const key of [
+  "country",
   "clientName",
   "address",
   "chassisNumber",
   "carBrand",
+  "carModel",
   "color",
   "carNumber",
   "blancNumber",

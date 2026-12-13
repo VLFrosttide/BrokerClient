@@ -19,6 +19,10 @@ const SOURCE = fs.readFileSync(
 // copied onto it explicitly (the functions are visible on their own).
 const EXPORTED = [
   "REQUEST_INFO_FIELDS",
+  "REQUEST_CLIENT_FIELDS",
+  "REQUEST_CAR_FIELDS",
+  "REQUEST_FORM_GROUPS",
+  "REQUEST_DEFAULT_COUNTRY",
   "REQUEST_POLICY_FIELDS",
   "REQUEST_FIELDS",
   "MIN_REQUEST_FILES",
@@ -35,6 +39,10 @@ vm.runInContext(
 );
 const {
   REQUEST_INFO_FIELDS,
+  REQUEST_CLIENT_FIELDS,
+  REQUEST_CAR_FIELDS,
+  REQUEST_FORM_GROUPS,
+  REQUEST_DEFAULT_COUNTRY,
   REQUEST_POLICY_FIELDS,
   REQUEST_FIELDS,
   MIN_REQUEST_FILES,
@@ -51,6 +59,7 @@ const {
   validateRequestValues,
   isAcceptedRequestFile,
   requestFileExtension,
+  requestCountryOptions,
 } = CTX;
 
 let passed = 0;
@@ -76,10 +85,12 @@ function ok(value, label) {
 }
 
 const VALUES = {
+  country: "Турция",
   clientName: "Иван Иванов",
   address: "София, ул. „Витоша“ 12",
   chassisNumber: "WVWZZZ1JZ3W386752",
   carBrand: "Volkswagen",
+  carModel: "Passat",
   color: "Черен",
   carNumber: "CB1234AB",
   blancNumber: "174505",
@@ -94,15 +105,50 @@ const FILES = [{ filename: "id.pdf", mimeType: "application/pdf", base64: "AA=="
 // 1) The model
 // ---------------------------------------------------------------------------
 
-check("the five client/vehicle fields are optional", () => {
+check("the seven client/vehicle fields are optional, in their groups", () => {
   eq(
     REQUEST_INFO_FIELDS.map((field) => field.key),
-    ["clientName", "address", "chassisNumber", "carBrand", "color"]
+    ["country", "clientName", "address", "chassisNumber", "carBrand", "carModel", "color"]
   );
   ok(
     REQUEST_INFO_FIELDS.every((field) => !field.required),
     "none of them is required"
   );
+  eq(
+    REQUEST_CLIENT_FIELDS.map((field) => field.key),
+    ["country", "clientName", "address"]
+  );
+  eq(
+    REQUEST_CAR_FIELDS.map((field) => field.key),
+    ["chassisNumber", "carBrand", "carModel", "color"]
+  );
+});
+
+check("every form field belongs to exactly one group", () => {
+  const grouped = REQUEST_FORM_GROUPS.flatMap((group) =>
+    group.fields.map((field) => field.key)
+  );
+  const expected = REQUEST_FIELDS.filter((field) => field.key !== "message").map(
+    (field) => field.key
+  );
+  eq(grouped.slice().sort(), expected.slice().sort());
+});
+
+check("the country starts as Turkey, in the Bulgarian spelling Bulins uses", () => {
+  const country = REQUEST_INFO_FIELDS.find((field) => field.key === "country");
+  ok(country, "the form has a country field");
+  eq(country.type, "country");
+  eq(country.defaultValue, "Турция");
+  eq(REQUEST_DEFAULT_COUNTRY, "Турция");
+  const bg = requestCountryOptions("bg");
+  ok(bg.length > 200, "the whole world is offered");
+  const turkey = bg.find((option) => option.code === "TR");
+  eq(turkey.value, "Турция", "the value is the Bulgarian name");
+  const en = requestCountryOptions("en");
+  const turkeyEn = en.find((option) => option.code === "TR");
+  eq(turkeyEn.value, "Турция", "the value stays Bulgarian in English too");
+  ok(turkeyEn.label.includes("Турция"), "the label still names the portal's spelling");
+  ok(turkeyEn.aliases.includes("Turkey"), "an English broker can type Turkey");
 });
 
 check("exactly car number, blanc, duration, vehicle type and date are required", () => {
@@ -168,6 +214,8 @@ check("the client info block uses the fixed English keys", () => {
       "Chassis number: WVWZZZ1JZ3W386752",
       "Car brand: Volkswagen",
       "Color: Черен",
+      "Country: Турция",
+      "Car model: Passat",
     ].join("\n")
   );
 });
@@ -200,6 +248,8 @@ check("the office can parse the facts back out of the body", () => {
     chassisNumber: "WVWZZZ1JZ3W386752",
     carBrand: "Volkswagen",
     color: "Черен",
+    country: "Турция",
+    carModel: "Passat",
   });
 });
 
@@ -210,6 +260,8 @@ check("a plain message parses to empty facts", () => {
     chassisNumber: "",
     carBrand: "",
     color: "",
+    country: "",
+    carModel: "",
   });
   eq(parseBrokerInfo(null).clientName, "");
 });
@@ -301,8 +353,10 @@ check("the payload sends the client facts both in the body and as keys", () => {
   eq(payload.clientName, "Иван Иванов");
   eq(payload.chassisNumber, "WVWZZZ1JZ3W386752");
   eq(payload.carBrand, "Volkswagen");
+  eq(payload.carModel, "Passat");
   eq(payload.color, "Черен");
   eq(payload.address, "София, ул. „Витоша“ 12");
+  eq(payload.country, "Турция");
 });
 
 check("a request with nothing optional still says something", () => {
@@ -323,7 +377,8 @@ check("the broker's facts win over the fallback", () => {
   eq(
     payload.body,
     "[Broker info]\nClient name: Иван Иванов\nAddress: София, ул. „Витоша“ 12\n" +
-      "Chassis number: WVWZZZ1JZ3W386752\nCar brand: Volkswagen\nColor: Черен"
+      "Chassis number: WVWZZZ1JZ3W386752\nCar brand: Volkswagen\nColor: Черен\n" +
+      "Country: Турция\nCar model: Passat"
   );
 });
 

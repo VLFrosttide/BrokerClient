@@ -3,10 +3,10 @@
    --------------------------------------------------------------------------- */
 
 /* --- The fields ---------------------------------------------------------- */
-/* One grid of fields, the way the employee client's add-insurance form lays them
-   out: two columns, the client and vehicle facts first, then the policy details.
-   There are no section cards - the form is read top to bottom like the office's
-   own. */
+/* One grid of fields per group, the way the employee client's add-insurance
+   form lays them out: the client facts, the car facts, then the policy details.
+   Each group is a section of its own (a <fieldset>), read top to bottom like
+   the office's own form. */
 
 .form-hint {
   margin: 0 0 12px;
@@ -40,6 +40,51 @@
   font-weight: 700;
   line-height: 1;
 }
+/* "Optional" beside a label: not required, but filling it in is what makes the
+   office's own form quicker. The hint above the fields says so in words. */
+.optional-mark {
+  padding: 0 6px;
+  border: 1px solid rgba(60, 78, 116, 0.55);
+  border-radius: 999px;
+  color: #8d99b5;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+/* The three sections of the form: client info, car info, insurance details. */
+.form-section {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.form-section + .form-section {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(60, 78, 116, 0.35);
+}
+.form-section-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 6px;
+  padding: 0;
+  color: #b9c6e4;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+.form-section-title::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--accent);
+}
 /* A field the last submit refused: red edge and a soft ring, never a jump. */
 .field.is-invalid input,
 .field.is-invalid select,
@@ -50,6 +95,93 @@
 }
 .field.is-invalid label {
   color: #ffb3b3;
+}
+/* The country picker: a text input with its list under it. The list lives on
+   <body> (renderer/countryField.js), so it can never be clipped by the form. */
+.country-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.country-field .country-input {
+  width: 100%;
+  padding-right: 30px;
+}
+.country-field .country-toggle {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1;
+  box-shadow: none;
+  transform: translateY(-50%);
+}
+.country-field .country-toggle:hover,
+.country-field .country-toggle:focus-visible {
+  border-color: var(--panel-border);
+  color: var(--text);
+  filter: none;
+  transform: translateY(-50%);
+}
+.field.is-invalid .country-field .country-input {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px rgba(255, 107, 107, 0.16);
+}
+.country-popup {
+  position: fixed;
+  z-index: 1200;
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+}
+.country-popup[hidden] {
+  display: none;
+}
+.country-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.country-option {
+  padding: 6px 8px;
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.country-option.is-active {
+  background: var(--accent-soft);
+}
+.country-option:hover {
+  background: var(--accent-soft);
+}
+.country-option[aria-selected="true"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.country-option[aria-selected="true"]::after {
+  content: "✓";
+  float: right;
+}
+.country-empty {
+  padding: 8px;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 /* What the office will see as the request's subject. */
@@ -313,6 +445,14 @@
 .request-form .form-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px 12px;
+}
+.request-form .form-section + .form-section {
+  margin-top: 7px;
+  padding-top: 6px;
+}
+.request-form .form-section-title {
+  margin-bottom: 4px;
+  font-size: 10.5px;
 }
 .request-form .form-files-block,
 .request-form .form-message {

@@ -24,6 +24,8 @@
 //        Chassis number: WVWZZZ1JZ3W386752
 //        Car brand: Volkswagen
 //        Color: Черен
+//        Country: Турция
+//        Car model: Corolla
 //
 //        <the broker's own words, when there are any>
 //
@@ -36,7 +38,131 @@
 
 // The required values are the ones an employee cannot safely invent: the policy
 // numbers and dates come from the blanc. Everything else only helps.
-const REQUEST_INFO_FIELDS = [
+// The countries are the ones the Bulins border form lists, in BULGARIAN: that
+// select is filled by matching the option's text, so the value the broker sends
+// has to be the Bulgarian name ("Турция", not "Turkey"). The names are not
+// translated here: the browser's own ICU data knows every ISO 3166-1 code, and
+// is asked for the Bulgarian name. A few names are overridden because Bulins
+// spells them the short way (САЩ, Великобритания, Холандия...).
+const REQUEST_COUNTRY_CODES = (
+  "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ " +
+  "BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR " +
+  "CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR " +
+  "GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU " +
+  "ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ " +
+  "LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ " +
+  "MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF " +
+  "PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI " +
+  "SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR " +
+  "TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW XK"
+).split(" ");
+
+const REQUEST_COUNTRY_NAME_OVERRIDES_BG = {
+  TR: "Турция",
+  US: "САЩ",
+  GB: "Великобритания",
+  NL: "Холандия",
+  MK: "Македония",
+};
+
+// What a broker may type instead of the Bulgarian name: the English and Turkish
+// spellings (ICU says "Türkiye" for Turkey today), and the short names Bulins
+// uses. The filter checks these too, so "turkey" finds Турция in an English UI.
+const REQUEST_COUNTRY_ALIASES = {
+  TR: ["Turkey", "Türkiye", "Turkiye"],
+  US: ["USA", "United States"],
+  GB: ["UK", "United Kingdom", "Britain", "England"],
+  NL: ["Netherlands", "Holland"],
+  MK: ["Macedonia", "North Macedonia"],
+  AE: ["UAE", "United Arab Emirates"],
+};
+
+// The visible name in a non-Bulgarian UI, where the browser's ICU wording is
+// not the one the brokers use ("Türkiye" for Turkey, for instance). The value
+// is not affected: it is always the Bulgarian name.
+const REQUEST_COUNTRY_LOCAL_OVERRIDES = {
+  en: {
+    TR: "Turkey",
+    US: "United States",
+    GB: "United Kingdom",
+    NL: "Netherlands",
+    MK: "North Macedonia",
+  },
+  tr: {
+    TR: "Türkiye",
+    US: "Amerika Birleşik Devletleri",
+    GB: "Birleşik Krallık",
+    NL: "Hollanda",
+    MK: "Kuzey Makedonya",
+  },
+};
+
+/** The Bulgarian name of an ISO 3166-1 region code. */
+function requestCountryNameBg(code) {
+  const key = String(code || "").toUpperCase();
+  if (REQUEST_COUNTRY_NAME_OVERRIDES_BG[key]) return REQUEST_COUNTRY_NAME_OVERRIDES_BG[key];
+  try {
+    const names = new Intl.DisplayNames(["bg"], { type: "region" });
+    return names.of(key) || key;
+  } catch {
+    return key;
+  }
+}
+
+/** The same region in the broker's language, for the visible option label. */
+function requestCountryName(code, lang) {
+  const key = String(code || "").toUpperCase();
+  const bulgarian = requestCountryNameBg(key);
+  const language = String(lang || "bg").toLowerCase();
+  if (language === "bg") return bulgarian;
+  const overrides = REQUEST_COUNTRY_LOCAL_OVERRIDES[language];
+  if (overrides && overrides[key]) return overrides[key];
+  try {
+    const names = new Intl.DisplayNames([language], { type: "region" });
+    return names.of(key) || bulgarian;
+  } catch {
+    return bulgarian;
+  }
+}
+
+/**
+ * The country options of the form: the value is always the Bulgarian name the
+ * Bulins select is matched against, the label is what the broker reads (the
+ * local name too, when it is not Bulgarian).
+ *
+ * @param {string} [lang]  The UI language ("bg", "en", "tr").
+ * @returns {Array<{code: string, value: string, label: string, aliases: string[]}>}
+ */
+function requestCountryOptions(lang) {
+  const language = String(lang || "bg").toLowerCase() || "bg";
+  return REQUEST_COUNTRY_CODES.map((code) => {
+    const value = requestCountryNameBg(code);
+    const local = requestCountryName(code, language);
+    return {
+      code,
+      value,
+      label: language === "bg" || local === value ? value : `${local} — ${value}`,
+      aliases: REQUEST_COUNTRY_ALIASES[code] || [],
+    };
+  }).sort((a, b) => a.value.localeCompare(b.value, "bg"));
+}
+
+// The broker's country starts as the one most of them insure: Turkey, as the
+// Bulins form spells it.
+const REQUEST_DEFAULT_COUNTRY = requestCountryNameBg("TR");
+
+// Client and car first, then the insurance details: each group is its own
+// section on the form (see REQUEST_FORM_GROUPS below). Everything in the first
+// two groups is optional - it is what makes the office's own form quicker to
+// fill in, not something the request cannot be sent without.
+const REQUEST_CLIENT_FIELDS = [
+  {
+    key: "country",
+    labelKey: "requests.fields.country",
+    type: "country",
+    options: requestCountryOptions,
+    defaultValue: REQUEST_DEFAULT_COUNTRY,
+  },
   {
     key: "clientName",
     labelKey: "requests.fields.clientName",
@@ -49,6 +175,9 @@ const REQUEST_INFO_FIELDS = [
     maxLength: 120,
     autocomplete: "street-address",
   },
+];
+
+const REQUEST_CAR_FIELDS = [
   {
     key: "chassisNumber",
     labelKey: "requests.fields.chassisNumber",
@@ -62,12 +191,20 @@ const REQUEST_INFO_FIELDS = [
     autocomplete: "off",
   },
   {
+    key: "carModel",
+    labelKey: "requests.fields.carModel",
+    maxLength: 50,
+    autocomplete: "off",
+  },
+  {
     key: "color",
     labelKey: "requests.fields.color",
     maxLength: 30,
     autocomplete: "off",
   },
 ];
+
+const REQUEST_INFO_FIELDS = REQUEST_CLIENT_FIELDS.concat(REQUEST_CAR_FIELDS);
 
 const REQUEST_DURATIONS = ["15 дена", "1 месец", "3 месеца"];
 const REQUEST_VEHICLE_TYPES = ["Automobile", "Motor", "Bus", "Trailer"];
@@ -128,6 +265,30 @@ const REQUEST_FIELDS = REQUEST_INFO_FIELDS.concat(
   REQUEST_POLICY_FIELDS,
   [REQUEST_MESSAGE_FIELD]
 );
+
+// How the form is laid out: the two optional groups first, the required policy
+// details last. The read-only view of a request uses the same groups, so what
+// the broker typed and what the office reads are grouped alike.
+const REQUEST_FORM_GROUPS = [
+  {
+    key: "client",
+    labelKey: "requests.groups.client",
+    optional: true,
+    fields: REQUEST_CLIENT_FIELDS,
+  },
+  {
+    key: "car",
+    labelKey: "requests.groups.car",
+    optional: true,
+    fields: REQUEST_CAR_FIELDS,
+  },
+  {
+    key: "insurance",
+    labelKey: "requests.groups.insurance",
+    optional: false,
+    fields: REQUEST_POLICY_FIELDS,
+  },
+];
 
 // A request without at least one attached file cannot be acted on: the office
 // needs the document it is asked to issue.
@@ -195,6 +356,11 @@ const REQUEST_INFO_KEYS = [
   ["chassisNumber", "Chassis number"],
   ["carBrand", "Car brand"],
   ["color", "Color"],
+  // Appended, never inserted: the office parser stops at the first label it
+  // does not know, so a client from before these fields still reads the five
+  // facts above.
+  ["country", "Country"],
+  ["carModel", "Car model"],
 ];
 
 // The subject the server still expects, composed from the required values so an

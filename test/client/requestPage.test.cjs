@@ -20,6 +20,12 @@ const SOURCE = fs
     "utf8"
   )
   .replace(/\r\n/g, "\n");
+const HTML = fs
+  .readFileSync(
+    path.join(ROOT, "renderer", "RequestPage", "RequestPage.html"),
+    "utf8"
+  )
+  .replace(/\r\n/g, "\n");
 
 let passed = 0;
 let failed = 0;
@@ -200,6 +206,37 @@ check("the form lets the broker write a message with the request", () => {
     body.includes("messageControl.value = values.message"),
     "and a re-render keeps what is in the box, even when it was cleared"
   );
+});
+
+check("the form is split into client, car and insurance sections", () => {
+  const body = functionBody("buildRequestForm");
+  ok(body.includes("REQUEST_FORM_GROUPS"), "the groups come from the form model");
+  ok(body.includes('el("fieldset"'), "each group is a fieldset");
+  ok(body.includes("form-section-title"), "with its own heading");
+  ok(body.includes("markOptional"), "the optional groups say which fields they are");
+});
+
+check("the country field is a filterable picker with a default", () => {
+  const body = functionBody("buildRequestForm");
+  ok(body.includes('definition.type === "country"'), "a country control of its own");
+  ok(body.includes("createCountryField("), "built by the picker");
+  ok(body.includes("definition.options"), "the options come from the form model");
+  ok(
+    /if \(!editing\)[\s\S]{0,400}defaultValue/.test(body),
+    "the default is applied to a new request only"
+  );
+  ok(
+    /value !== undefined && value !== null\)/.test(body),
+    "an empty value is restored on a re-render too"
+  );
+  ok(
+    /hasContent\(\)[\s\S]{0,700}defaultValue/.test(body),
+    "the default is not unsaved work"
+  );
+});
+
+check("the page loads the country picker", () => {
+  ok(HTML.includes('src="../countryField.js"'), "countryField.js is linked");
 });
 
 check("the attachments: kept, removable, and new ones added", () => {
