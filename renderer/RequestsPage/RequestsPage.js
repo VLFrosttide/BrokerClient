@@ -18,7 +18,7 @@ const HeaderSub = document.getElementById("HeaderSub");
 const Nav = document.getElementById("Nav");
 const LogoutButton = document.getElementById("LogoutButton");
 const LangSwitchHost = document.getElementById("LangSwitch");
-const AutoPrintInput = document.getElementById("AutoPrintInput");
+const RequestModeButton = document.getElementById("RequestModeButton");
 
 if (!requireLogin()) {
   throw new Error("Not logged in");
@@ -27,7 +27,6 @@ if (!requireLogin()) {
 const username = getUsername();
 
 const REQUEST_PAGE = "renderer/RequestPage/RequestPage.html";
-const AUTO_PRINT_KEY = "autoPrintApproved";
 const VIEW_STORAGE_KEY = "requestsView";
 const REFRESH_MS = 60000;
 
@@ -88,13 +87,7 @@ function renderHeader() {
     render();
   });
   LangSwitchHost.replaceChildren(langSwitch.node);
-
-  AutoPrintInput.checked = autoPrintEnabled();
-  const label = AutoPrintInput.closest(".auto-print");
-  if (label) {
-    label.title = t("requests.autoPrintHint");
-    label.classList.toggle("on", AutoPrintInput.checked);
-  }
+  renderModeButton();
 }
 
 function renderNav() {
@@ -105,26 +98,36 @@ function renderNav() {
 
 LogoutButton.addEventListener("click", () => logout());
 
-AutoPrintInput.addEventListener("change", () => {
-  try {
-    localStorage.setItem(AUTO_PRINT_KEY, AutoPrintInput.checked ? "1" : "0");
-  } catch {
-    // storage blocked: the switch still works for this session
+/** Draw the mode switch with the mode a NEW request will start in. */
+function renderModeButton() {
+  if (!RequestModeButton) return;
+  const current = readRequestMode();
+  RequestModeButton.title = t("requests.mode.hint");
+  RequestModeButton.setAttribute("aria-label", t("requests.mode.hint"));
+  for (const option of RequestModeButton.querySelectorAll(".request-mode-option")) {
+    const mode = option.getAttribute("data-mode");
+    option.textContent = t(
+      mode === "standard" ? "requests.mode.standard" : "requests.mode.express"
+    );
+    option.classList.toggle("is-active", mode === current);
   }
-  const label = AutoPrintInput.closest(".auto-print");
-  if (label) label.classList.toggle("on", AutoPrintInput.checked);
-  if (AutoPrintInput.checked) {
-    toast(t("requests.autoPrintHint"));
-    void autoPrintPendingDocuments();
-  }
-});
+}
 
-function autoPrintEnabled() {
-  try {
-    return localStorage.getItem(AUTO_PRINT_KEY) === "1";
-  } catch {
-    return false;
-  }
+function toggleRequestMode() {
+  const next = readRequestMode() === "standard" ? "express" : "standard";
+  storeRequestMode(next);
+  renderModeButton();
+  toast(
+    t(
+      next === "standard"
+        ? "requests.mode.switchedStandard"
+        : "requests.mode.switchedExpress"
+    )
+  );
+}
+
+if (RequestModeButton) {
+  RequestModeButton.addEventListener("click", toggleRequestMode);
 }
 
 // ---------------------------------------------------------------------------
@@ -246,10 +249,8 @@ function render() {
 
   Content.replaceChildren(toolbar, layout);
 
-  // Keep the auto-print switch in step with what is stored.
-  AutoPrintInput.checked = autoPrintEnabled();
-  const label = AutoPrintInput.closest(".auto-print");
-  if (label) label.classList.toggle("on", AutoPrintInput.checked);
+  // Keep the mode switch in step with what is stored.
+  renderModeButton();
 }
 
 /** The number the heading chip shows for the tab that is open. */
@@ -583,6 +584,10 @@ function requestCard(request, shownIds) {
   // The status only: the office's words are the note below, and a card that
   // carries both would repeat itself and take a line more than it has to.
   top.appendChild(requestStatusBadges(request, { office: false }));
+  // How it was sent: Express or Standard. It explains why some cards carry the
+  // full vehicle facts and others only the policy.
+  const modeBadge = requestModeBadge(request);
+  if (modeBadge) top.appendChild(modeBadge);
   // A claimed request is marked where the broker looks first. The card stays in
   // the awaiting block, but the pill says an employee has picked it up.
   if (officeWorking) {

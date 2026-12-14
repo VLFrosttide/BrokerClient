@@ -32,12 +32,15 @@
           </div>
           <nav id="Nav" class="nav-pills"></nav>
           <div class="header-actions">
-            <!-- Automatic printing of the files of an approved request. Lives on
-                 this computer (localStorage), like the printer itself. -->
-            <label class="auto-print" title="">
-              <input id="AutoPrintInput" type="checkbox" />
-              <span data-i18n="requests.autoPrint">Автоматичен печат</span>
-            </label>
+            <!-- The default for a NEW request: Express asks for the vehicle
+                 details the office needs to finish it at once, Standard asks
+                 only for the policy and the files. The mode a request was sent
+                 with is shown on its card. -->
+            <button id="RequestModeButton" class="request-mode-toggle" type="button">
+              <span class="request-mode-option" data-mode="express"></span>
+              <span class="request-mode-swap" aria-hidden="true">⇄</span>
+              <span class="request-mode-option" data-mode="standard"></span>
+            </button>
             <div id="LangSwitch"></div>
             <button id="LogoutButton" class="ghost" type="button" data-i18n="logout">
               Изход

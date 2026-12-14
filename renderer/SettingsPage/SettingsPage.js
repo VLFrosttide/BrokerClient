@@ -278,6 +278,43 @@ function diagnosticsSection() {
   return card;
 }
 
+function requestsSection() {
+  const { card, body } = section(
+    "settings.requestsTitle",
+    "settings.requestsHint"
+  );
+  const line = el("div", null, { class: "settings-switch-row" });
+  const text = el("div", null, { class: "settings-switch-text" });
+  text.appendChild(el("span", t("settings.autoPrint"), { class: "settings-label" }));
+  text.appendChild(
+    el("span", t("settings.autoPrintHint"), { class: "settings-note" })
+  );
+  line.appendChild(text);
+
+  const input = el("input", null, {
+    type: "checkbox",
+    id: "AutoPrintSetting",
+  });
+  input.checked = autoPrintEnabled();
+  input.addEventListener("change", () => {
+    setAutoPrintEnabled(input.checked);
+    toast(
+      t(input.checked ? "settings.autoPrintOn" : "settings.autoPrintOff"),
+      "success"
+    );
+    render();
+  });
+  const toggle = el("label", null, {
+    class: "settings-switch",
+    for: "AutoPrintSetting",
+  });
+  toggle.appendChild(input);
+  toggle.appendChild(el("span", null, { class: "settings-switch-track" }));
+  line.appendChild(toggle);
+  body.appendChild(line);
+  return card;
+}
+
 function render() {
   renderHeader();
   renderNav();
@@ -297,6 +334,7 @@ function render() {
   }
 
   if (state.actionError) Content.appendChild(errorNotice(state.actionError));
+  Content.appendChild(requestsSection());
   Content.appendChild(printSection());
   Content.appendChild(diagnosticsSection());
 }

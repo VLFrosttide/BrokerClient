@@ -343,6 +343,34 @@ const I18N = {
     "requests.fields.startDate": "Start date",
     "requests.fields.currency": "Currency",
     "requests.fields.notProvided": "not provided",
+    // The vehicle facts the Bulins form asks for. The labels mirror the portal's
+    // own so an employee reads the same words on both screens.
+    "requests.fields.engineNumber": "Engine number",
+    "requests.fields.carBrandOther": "Other car brand",
+    "requests.fields.carModelOther": "Other car model",
+    "requests.fields.vehicleTypeVolume": "Vehicle type by volume / weight / seats",
+    "requests.fields.engineCapacity": "Engine capacity",
+    "requests.fields.coupe": "Body type (coupe)",
+    "requests.fields.vehicleKind": "Vehicle kind",
+    "requests.fields.seats": "Number of seats",
+    "requests.fields.doors": "Number of doors",
+    "requests.fields.alarm": "Alarm",
+    // The two request modes.
+    "requests.mode.title": "Request mode",
+    "requests.mode.express": "Express request",
+    "requests.mode.expressHint": "faster processing",
+    "requests.mode.expressShort": "Express",
+    "requests.mode.standard": "Standard request",
+    "requests.mode.standardHint": "slower processing",
+    "requests.mode.standardShort": "Standard",
+    "requests.mode.hint":
+      "Express asks for the vehicle details the office needs, so the request is processed first. Standard asks only for the policy details and the files, and takes longer.",
+    "requests.mode.switchedExpress": "New requests will be sent as Express.",
+    "requests.mode.switchedStandard": "New requests will be sent as Standard.",
+    "requests.mode.dropCarTitle": "Switch to Standard?",
+    "requests.mode.dropCarConfirm":
+      "The client and vehicle details you filled in will not be sent. The office will have to ask for them, which takes longer.",
+    "requests.mode.dropCar": "Switch to Standard",
     "requests.subjectTemplate":
       "Duration: {duration}, Starting Date: {startDate}, Blanc Number: {blancNumber}",
 
@@ -355,6 +383,19 @@ const I18N = {
     "requests.form.countryPlaceholder": "Choose or type a country…",
     "requests.form.countryNoMatch": "No country matches.",
     "requests.form.countryToggle": "Show countries",
+    "requests.form.chooseMakeFirst": "Choose a make first.",
+    "requests.form.carBrandPlaceholder": "Choose or type a make…",
+    "requests.form.carBrandNoMatch": "No make matches.",
+    "requests.form.carBrandToggle": "Show makes",
+    "requests.form.carModelPlaceholder": "Choose a make first…",
+    "requests.form.carModelNoMatch": "No model matches.",
+    "requests.form.carModelToggle": "Show models",
+    "requests.form.colourPlaceholder": "Choose or type a colour…",
+    "requests.form.colourNoMatch": "No colour matches.",
+    "requests.form.colourToggle": "Show colours",
+    "requests.form.otherPlaceholder": "Type the exact name…",
+    "requests.form.positiveNumber":
+      "“{field}” must be a positive whole number.",
     "requests.form.blancInvalid":
       "The Blanc number must be a positive whole number.",
     "requests.form.filesRequired": "Attach at least one file.",
@@ -403,9 +444,6 @@ const I18N = {
     "requests.printNoAnswer":
       "The printer did not answer. Check that it is switched on and connected, then try again.",
     "requests.printUnreadable": "This file cannot be printed: {reason}",
-    "requests.autoPrint": "Print approved files automatically",
-    "requests.autoPrintHint":
-      "New documents are printed as soon as a request is approved.",
 
     // Auto-update banner (renderUpdateBanner below).
     "update.downloading": "Downloading update {version}… {percent}%",
@@ -437,6 +475,14 @@ const I18N = {
     "settings.title": "Settings",
     "settings.notAvailable": "The settings are not available in this build.",
     "settings.loadFailed": "The settings could not be read: {reason}",
+    "settings.requestsTitle": "Requests",
+    "settings.requestsHint":
+      "How this computer handles the files of the requests the office approves.",
+    "settings.autoPrint": "Print approved files automatically",
+    "settings.autoPrintHint":
+      "New documents are printed as soon as a request is approved.",
+    "settings.autoPrintOn": "Approved files will be printed automatically.",
+    "settings.autoPrintOff": "Approved files will not be printed automatically.",
     "settings.printTitle": "Printing",
     "settings.printHint":
       "Where this computer prints, and the zoom it uses for the documents whose series you have calibrated.",
@@ -795,6 +841,34 @@ const I18N = {
     "requests.fields.startDate": "Начална дата",
     "requests.fields.currency": "Валута",
     "requests.fields.notProvided": "не е подадено",
+    // Данните за автомобила, които формулярът на Bulins иска. Етикетите
+    // повтарят тези на портала, за да чете служителят едни и същи думи.
+    "requests.fields.engineNumber": "Номер на двигател",
+    "requests.fields.carBrandOther": "Друга марка (извън списъка)",
+    "requests.fields.carModelOther": "Друг модел (извън списъка)",
+    "requests.fields.vehicleTypeVolume": "Вид МПС по обем/тонаж/места",
+    "requests.fields.engineCapacity": "Обем на двигателя",
+    "requests.fields.coupe": "Купе",
+    "requests.fields.vehicleKind": "Вид МПС",
+    "requests.fields.seats": "Брой места",
+    "requests.fields.doors": "Брой врати",
+    "requests.fields.alarm": "Аларма",
+    // Двата режима на заявката.
+    "requests.mode.title": "Режим на заявката",
+    "requests.mode.express": "Експресна заявка",
+    "requests.mode.expressHint": "по-бърза обработка",
+    "requests.mode.expressShort": "Експресна",
+    "requests.mode.standard": "Обикновена заявка",
+    "requests.mode.standardHint": "по-бавна обработка",
+    "requests.mode.standardShort": "Обикновена",
+    "requests.mode.hint":
+      "Експресната заявка изисква данните за автомобила, от които офисът се нуждае, затова се обработва първа. Обикновената иска само данните за полицата и файловете и отнема повече време.",
+    "requests.mode.switchedExpress": "Новите заявки ще се изпращат като експресни.",
+    "requests.mode.switchedStandard": "Новите заявки ще се изпращат като обикновени.",
+    "requests.mode.dropCarTitle": "Да се премине ли към обикновена заявка?",
+    "requests.mode.dropCarConfirm":
+      "Попълнените данни за клиента и автомобила няма да бъдат изпратени. Офисът ще трябва да ги поиска, което отнема повече време.",
+    "requests.mode.dropCar": "Премини към обикновена",
     "requests.subjectTemplate":
       "Срок: {duration}, Начална дата: {startDate}, Бланка номер: {blancNumber}",
 
@@ -807,6 +881,19 @@ const I18N = {
     "requests.form.countryPlaceholder": "Изберете или напишете държава…",
     "requests.form.countryNoMatch": "Няма съвпадаща държава.",
     "requests.form.countryToggle": "Покажи държавите",
+    "requests.form.chooseMakeFirst": "Първо изберете марка.",
+    "requests.form.carBrandPlaceholder": "Изберете или напишете марка…",
+    "requests.form.carBrandNoMatch": "Няма съвпадаща марка.",
+    "requests.form.carBrandToggle": "Покажи марките",
+    "requests.form.carModelPlaceholder": "Първо изберете марка…",
+    "requests.form.carModelNoMatch": "Няма съвпадащ модел.",
+    "requests.form.carModelToggle": "Покажи моделите",
+    "requests.form.colourPlaceholder": "Изберете или напишете цвят…",
+    "requests.form.colourNoMatch": "Няма съвпадащ цвят.",
+    "requests.form.colourToggle": "Покажи цветовете",
+    "requests.form.otherPlaceholder": "Напишете точното име…",
+    "requests.form.positiveNumber":
+      "„{field}“ трябва да е положително цяло число.",
     "requests.form.blancInvalid":
       "Бланка номер трябва да е положително цяло число.",
     "requests.form.filesRequired": "Прикачете поне един файл.",
@@ -856,9 +943,6 @@ const I18N = {
     "requests.printNoAnswer":
       "Принтерът не отговори. Проверете дали е включен и свързан, и опитайте отново.",
     "requests.printUnreadable": "Този файл не може да бъде отпечатан: {reason}",
-    "requests.autoPrint": "Автоматичен печат на одобрените файлове",
-    "requests.autoPrintHint":
-      "Новите документи се печатат веднага щом заявката бъде одобрена.",
 
     // Банер за автоматична актуализация (виж renderUpdateBanner по-долу).
     "update.downloading": "Изтегля се актуализация {version}… {percent}%",
@@ -890,6 +974,14 @@ const I18N = {
     "settings.title": "Настройки",
     "settings.notAvailable": "Настройките не са налични в тази версия.",
     "settings.loadFailed": "Настройките не можаха да бъдат прочетени: {reason}",
+    "settings.requestsTitle": "Заявки",
+    "settings.requestsHint":
+      "Как този компютър се справя с файловете на заявките, които офисът одобрява.",
+    "settings.autoPrint": "Автоматичен печат на одобрените файлове",
+    "settings.autoPrintHint":
+      "Новите документи се печатат веднага щом заявката бъде одобрена.",
+    "settings.autoPrintOn": "Одобрените файлове ще се печатат автоматично.",
+    "settings.autoPrintOff": "Одобрените файлове няма да се печатат автоматично.",
     "settings.printTitle": "Печат",
     "settings.printHint":
       "Къде печата този компютър и с какъв мащаб печата документите, чийто мащаб е зададен.",
@@ -1250,6 +1342,32 @@ const I18N = {
     "requests.fields.startDate": "Başlangıç tarihi",
     "requests.fields.currency": "Para birimi",
     "requests.fields.notProvided": "verilmedi",
+    "requests.fields.engineNumber": "Motor numarası",
+    "requests.fields.carBrandOther": "Diğer marka (liste dışı)",
+    "requests.fields.carModelOther": "Diğer model (liste dışı)",
+    "requests.fields.vehicleTypeVolume":
+      "Hacim/tonaj/koltuk sayısına göre araç türü",
+    "requests.fields.engineCapacity": "Motor hacmi",
+    "requests.fields.coupe": "Kasa tipi",
+    "requests.fields.vehicleKind": "Araç türü",
+    "requests.fields.seats": "Koltuk sayısı",
+    "requests.fields.doors": "Kapı sayısı",
+    "requests.fields.alarm": "Alarm",
+    "requests.mode.title": "Talep modu",
+    "requests.mode.express": "Ekspres talep",
+    "requests.mode.expressHint": "daha hızlı işlem",
+    "requests.mode.expressShort": "Ekspres",
+    "requests.mode.standard": "Standart talep",
+    "requests.mode.standardHint": "daha yavaş işlem",
+    "requests.mode.standardShort": "Standart",
+    "requests.mode.hint":
+      "Ekspres talep, ofisin ihtiyaç duyduğu araç bilgilerini ister ve önce işlenir. Standart talep yalnızca poliçe bilgilerini ve dosyaları ister; işlem daha uzun sürer.",
+    "requests.mode.switchedExpress": "Yeni talepler Ekspres olarak gönderilecek.",
+    "requests.mode.switchedStandard": "Yeni talepler Standart olarak gönderilecek.",
+    "requests.mode.dropCarTitle": "Standart'a geçilsin mi?",
+    "requests.mode.dropCarConfirm":
+      "Girdiğiniz müşteri ve araç bilgileri gönderilmeyecek. Ofisin bunları istemesi gerekecek ve bu daha uzun sürer.",
+    "requests.mode.dropCar": "Standart'a geç",
     "requests.subjectTemplate":
       "Süre: {duration}, Başlangıç tarihi: {startDate}, Blank numarası: {blancNumber}",
 
@@ -1262,6 +1380,19 @@ const I18N = {
     "requests.form.countryPlaceholder": "Ülke seçin veya yazın…",
     "requests.form.countryNoMatch": "Eşleşen ülke yok.",
     "requests.form.countryToggle": "Ülkeleri göster",
+    "requests.form.chooseMakeFirst": "Önce marka seçin.",
+    "requests.form.carBrandPlaceholder": "Marka seçin veya yazın…",
+    "requests.form.carBrandNoMatch": "Eşleşen marka yok.",
+    "requests.form.carBrandToggle": "Markaları göster",
+    "requests.form.carModelPlaceholder": "Önce marka seçin…",
+    "requests.form.carModelNoMatch": "Eşleşen model yok.",
+    "requests.form.carModelToggle": "Modelleri göster",
+    "requests.form.colourPlaceholder": "Renk seçin veya yazın…",
+    "requests.form.colourNoMatch": "Eşleşen renk yok.",
+    "requests.form.colourToggle": "Renkleri göster",
+    "requests.form.otherPlaceholder": "Tam adı yazın…",
+    "requests.form.positiveNumber":
+      "„{field}“ pozitif bir tam sayı olmalıdır.",
     "requests.form.blancInvalid": "Blank numarası pozitif bir tam sayı olmalıdır.",
     "requests.form.filesRequired": "En az bir dosya ekleyin.",
     "requests.form.files": "Dosyalar",
@@ -1310,9 +1441,6 @@ const I18N = {
     "requests.printNoAnswer":
       "Yazıcı yanıt vermedi. Açık ve bağlı olduğundan emin olup tekrar deneyin.",
     "requests.printUnreadable": "Bu dosya yazdırılamıyor: {reason}",
-    "requests.autoPrint": "Onaylanan dosyaları otomatik yazdır",
-    "requests.autoPrintHint":
-      "Talep onaylanır onaylanmaz yeni belgeler yazdırılır.",
 
     // Auto-update banner (renderUpdateBanner below).
     "update.downloading": "Güncelleme {version} indiriliyor… {percent}%",
@@ -1344,6 +1472,14 @@ const I18N = {
     "settings.title": "Ayarlar",
     "settings.notAvailable": "Ayarlar bu sürümde kullanılamıyor.",
     "settings.loadFailed": "Ayarlar okunamadı: {reason}",
+    "settings.requestsTitle": "Talepler",
+    "settings.requestsHint":
+      "Bu bilgisayarın ofisin onayladığı taleplerin dosyalarını nasıl işlediği.",
+    "settings.autoPrint": "Onaylanan dosyaları otomatik yazdır",
+    "settings.autoPrintHint":
+      "Talep onaylanır onaylanmaz yeni belgeler yazdırılır.",
+    "settings.autoPrintOn": "Onaylanan dosyalar otomatik yazdırılacak.",
+    "settings.autoPrintOff": "Onaylanan dosyalar otomatik yazdırılmayacak.",
     "settings.printTitle": "Yazdırma",
     "settings.printHint":
       "Bu bilgisayarın nereye yazdırdığı ve ölçeği ayarlanmış belgeleri hangi oranda yazdırdığı.",
@@ -1485,6 +1621,59 @@ function isLoggedIn() {
   return Boolean(getToken());
 }
 
+// ---------------------------------------------------------------------------
+// Preferences that belong to this computer, not to the login
+// ---------------------------------------------------------------------------
+// They are kept across logout (clearSession below does not remove them): the
+// printer/auto-print belongs to the machine, and the request mode is the last
+// choice the broker made here. Both are read without ever throwing - a storage
+// that is full or blocked must not break a page.
+
+const AUTO_PRINT_KEY = "autoPrintApproved";
+const REQUEST_MODE_STORAGE_KEY = "requestMode";
+
+/** Whether approved files are printed automatically on this computer. */
+function autoPrintEnabled() {
+  try {
+    return localStorage.getItem(AUTO_PRINT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Remember the auto-print choice (the Settings tab writes it). */
+function setAutoPrintEnabled(enabled) {
+  try {
+    localStorage.setItem(AUTO_PRINT_KEY, enabled ? "1" : "0");
+  } catch {
+    // storage blocked: the switch still works for this session
+  }
+}
+
+/** The mode a new request starts in: "express" (default) or "standard". */
+function readRequestMode() {
+  try {
+    const value = String(localStorage.getItem(REQUEST_MODE_STORAGE_KEY) || "")
+      .trim()
+      .toLowerCase();
+    return value === "standard" ? "standard" : "express";
+  } catch {
+    return "express";
+  }
+}
+
+/** Remember the mode chosen on the board, or on a request's own form. */
+function storeRequestMode(mode) {
+  try {
+    localStorage.setItem(
+      REQUEST_MODE_STORAGE_KEY,
+      mode === "standard" ? "standard" : "express"
+    );
+  } catch {
+    // storage blocked: the form still switches for this session
+  }
+}
+
 function clearSession() {
   // The price-visibility cache is per ACCOUNT (see renderer/appShell.js): another
   // login must not inherit whether the Bills tab existed for this one.
@@ -1501,7 +1690,7 @@ function clearSession() {
   // and the Requests tab with their already-printed cards: HISTORY_STORAGE_KEY
   // (HistoryPage), PRINTED_KEY (requestPrint) and NOTIFICATION_BADGE_KEY
   // (appShell). Preferences that are not about a broker (lang,
-  // autoPrintApproved, the one-shot loginNotice) are kept.
+  // autoPrintApproved, requestMode, the one-shot loginNotice) are kept.
   //
   // Each key is removed on its own: a storage that refuses (full, or blocked by
   // the OS) must never make logging out throw.

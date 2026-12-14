@@ -77,6 +77,71 @@
   justify-self: end;
 }
 
+/* A setting that is a switch rather than a value (the auto-print choice). */
+.settings-switch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+}
+.settings-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.settings-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+.settings-switch input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  margin: 0;
+}
+.settings-switch-track {
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(139, 148, 158, 0.28);
+  border: 1px solid var(--panel-border);
+  position: relative;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.settings-switch-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #c9d1d9;
+  transition: transform 150ms ease, background 150ms ease;
+}
+.settings-switch input:checked + .settings-switch-track {
+  background: rgba(63, 185, 80, 0.28);
+  border-color: rgba(63, 185, 80, 0.55);
+}
+.settings-switch input:checked + .settings-switch-track::after {
+  transform: translateX(18px);
+  background: #a9efb9;
+}
+.settings-switch input:focus-visible + .settings-switch-track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* ---------------------------------------------------------------------------
    Diagnostics
    --------------------------------------------------------------------------- */

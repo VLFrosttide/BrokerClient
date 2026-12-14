@@ -362,6 +362,33 @@ check("a value can be set and cleared from outside", () => {
   eq(field.input.value, "");
 });
 
+check("the options can be replaced without rebuilding the field", () => {
+  const { dom, field, input } = makeField();
+  field.value = "Турция";
+  field.setOptions([
+    { value: "BMW", label: "BMW" },
+    { value: "Audi", label: "Audi" },
+  ]);
+  eq(field.value, "", "a value the new list does not contain is dropped");
+  input.dispatchEvent(new dom.Event("focus"));
+  eq(dom.document.querySelectorAll(".country-option").length, 2);
+  input.value = "aud";
+  input.dispatchEvent(new dom.Event("input", { bubbles: true }));
+  const row = dom.document.querySelectorAll(".country-option")[0];
+  row.dispatchEvent(new dom.Event("click", { bubbles: true }));
+  eq(field.value, "Audi");
+  eq(input.value, "Audi");
+
+  field.setOptions(
+    [
+      { value: "BMW", label: "BMW" },
+      { value: "Audi", label: "Audi" },
+    ],
+    { keepValue: true }
+  );
+  eq(field.value, "Audi", "keepValue survives a refreshed list");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;
 

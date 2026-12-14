@@ -48,6 +48,29 @@ function officeMessageText(request) {
     .trim();
 }
 
+/** A small chip naming that mode, for the card and the request page header. */
+function requestModeBadge(request) {
+  const info = request && request.body ? parseBrokerInfo(request.body) : {};
+  // A request from before the modes has no line: no chip rather than a guess.
+  if (!info.mode) return null;
+  const mode = normalizeRequestMode(info.mode);
+  const chip = el(
+    "span",
+    t(
+      mode === "standard"
+        ? "requests.mode.standardShort"
+        : "requests.mode.expressShort"
+    ),
+    { class: `request-mode-chip is-${mode}` }
+  );
+  chip.title = t(
+    mode === "standard"
+      ? "requests.mode.standardHint"
+      : "requests.mode.expressHint"
+  );
+  return chip;
+}
+
 /**
  * The badges of one request: the status (always), "Expired" when a rejection can
  * no longer be corrected, and the office's answer next to them - never instead

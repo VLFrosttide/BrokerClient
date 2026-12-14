@@ -22,12 +22,26 @@
 //        Client name: Иван Иванов
 //        Address: София, ул. „Витоша“ 12
 //        Chassis number: WVWZZZ1JZ3W386752
-//        Car brand: Volkswagen
-//        Color: Черен
+//        Car brand: BMW
+//        Color: ЧЕРЕН
 //        Country: Турция
-//        Car model: Corolla
+//        Car model: X1
+//        Engine number: ABC123
+//        Vehicle type by volume: Леки автомобили от 1601 см3 до 1800 см3
+//        Engine capacity: 1798
+//        Coupe: Седан
+//        Vehicle kind: Лек автомобил до 120 Kw
+//        Seats: 5
+//        Doors: 4
+//        Alarm: Да
+//        Mode: express
 //
 //        <the broker's own words, when there are any>
+//
+//      The mode is LAST and always present. Express writes the facts above (and
+//      requires the ones Bulins requires); Standard writes only the mode line, so
+//      an older office client - which stops at the first label it does not know -
+//      still reads every fact that comes before it.
 //
 //      The words come from the form's optional message box (REQUEST_MESSAGE_FIELD)
 //      and are written under the block, so the office reads them as the request's
@@ -151,10 +165,95 @@ function requestCountryOptions(lang) {
 // Bulins form spells it.
 const REQUEST_DEFAULT_COUNTRY = requestCountryNameBg("TR");
 
+// ---------------------------------------------------------------------------
+// The two request modes
+// ---------------------------------------------------------------------------
+// Express asks for everything the Bulins vehicle form needs, so the office can
+// issue the policy straight away. Standard asks only for the policy details and
+// the files; the office fills in the rest, which takes longer. The names are the
+// broker's language for the outcome, not for the amount of typing.
+const REQUEST_MODE_EXPRESS = "express";
+const REQUEST_MODE_STANDARD = "standard";
+const REQUEST_MODES = [REQUEST_MODE_EXPRESS, REQUEST_MODE_STANDARD];
+const DEFAULT_REQUEST_MODE = REQUEST_MODE_EXPRESS;
+
+/** "express" or "standard"; anything else (an old request) is express. */
+function normalizeRequestMode(value) {
+  const text = String(value === undefined || value === null ? "" : value)
+    .trim()
+    .toLowerCase();
+  return REQUEST_MODES.indexOf(text) !== -1 ? text : DEFAULT_REQUEST_MODE;
+}
+
+// ---------------------------------------------------------------------------
+// The vehicle options copied from the Bulins form
+// ---------------------------------------------------------------------------
+// renderer/requestVehicleData.js is generated from the portal itself. Values are
+// the portal's own option texts: the office's fill pass matches a Bulins select
+// by its text, so the broker must choose the exact words the portal shows
+// ("BMW", "ЧЕРЕН", "Лек автомобил до 120 Kw"), never a translation.
+const REQUEST_OTHER_MAKE = "Друга ...";
+const REQUEST_OTHER_MODEL = "Друг ...";
+const REQUEST_ALARM_YES = "Да";
+const REQUEST_ALARM_NO = "Не";
+
+function requestVehicleData() {
+  try {
+    return typeof REQUEST_VEHICLE_DATA === "object" && REQUEST_VEHICLE_DATA
+      ? REQUEST_VEHICLE_DATA
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function requestVehicleList(name) {
+  const data = requestVehicleData();
+  return data && Array.isArray(data[name]) ? data[name] : [];
+}
+
+function requestTextOptions(list) {
+  return (Array.isArray(list) ? list : []).map((text) => ({
+    value: String(text),
+    label: String(text),
+  }));
+}
+
+function requestMakeOptions() {
+  return requestTextOptions(requestVehicleList("makes"));
+}
+
+function requestColourOptions() {
+  return requestTextOptions(requestVehicleList("colours"));
+}
+
+function requestVolumeTypeOptions() {
+  return requestTextOptions(requestVehicleList("volumeTypes"));
+}
+
+function requestCoupeOptions() {
+  return requestTextOptions(requestVehicleList("coupes"));
+}
+
+function requestVehicleKindOptions() {
+  return requestTextOptions(requestVehicleList("vehicleKinds"));
+}
+
+/** The models Bulins offers for one make (empty until a make is chosen). */
+function requestCarModelOptions(make) {
+  const text = String(make === undefined || make === null ? "" : make).trim();
+  const data = requestVehicleData();
+  if (!text || !data || !data.models || !Array.isArray(data.models[text])) {
+    return [];
+  }
+  return requestTextOptions(data.models[text]);
+}
+
+
 // Client and car first, then the insurance details: each group is its own
-// section on the form (see REQUEST_FORM_GROUPS below). Everything in the first
-// two groups is optional - it is what makes the office's own form quicker to
-// fill in, not something the request cannot be sent without.
+// section on the form (see REQUEST_FORM_GROUPS below). Express asks for the facts
+// the Bulins form needs and requires the ones Bulins itself requires; Standard
+// shows only the insurance group, so a broker can send a request with less.
 const REQUEST_CLIENT_FIELDS = [
   {
     key: "country",
@@ -162,18 +261,21 @@ const REQUEST_CLIENT_FIELDS = [
     type: "country",
     options: requestCountryOptions,
     defaultValue: REQUEST_DEFAULT_COUNTRY,
+    requiredIn: [REQUEST_MODE_EXPRESS],
   },
   {
     key: "clientName",
     labelKey: "requests.fields.clientName",
     maxLength: 80,
     autocomplete: "name",
+    requiredIn: [REQUEST_MODE_EXPRESS],
   },
   {
     key: "address",
     labelKey: "requests.fields.address",
     maxLength: 120,
     autocomplete: "street-address",
+    requiredIn: [REQUEST_MODE_EXPRESS],
   },
 ];
 
@@ -183,28 +285,134 @@ const REQUEST_CAR_FIELDS = [
     labelKey: "requests.fields.chassisNumber",
     maxLength: 50,
     autocomplete: "off",
+    requiredIn: [REQUEST_MODE_EXPRESS],
+  },
+  {
+    key: "engineNumber",
+    labelKey: "requests.fields.engineNumber",
+    maxLength: 50,
+    autocomplete: "off",
   },
   {
     key: "carBrand",
     labelKey: "requests.fields.carBrand",
+    type: "searchable",
+    options: requestMakeOptions,
+    placeholderKey: "requests.form.carBrandPlaceholder",
+    noMatchKey: "requests.form.carBrandNoMatch",
+    toggleKey: "requests.form.carBrandToggle",
+    requiredIn: [REQUEST_MODE_EXPRESS],
+  },
+  {
+    key: "carBrandOther",
+    labelKey: "requests.fields.carBrandOther",
     maxLength: 50,
     autocomplete: "off",
+    placeholderKey: "requests.form.otherPlaceholder",
+    conditional: { key: "carBrand", value: REQUEST_OTHER_MAKE },
+    requiredIn: [REQUEST_MODE_EXPRESS],
   },
   {
     key: "carModel",
     labelKey: "requests.fields.carModel",
+    type: "searchable",
+    options: () => [],
+    placeholderKey: "requests.form.carModelPlaceholder",
+    noMatchKey: "requests.form.carModelNoMatch",
+    toggleKey: "requests.form.carModelToggle",
+    requiredIn: [REQUEST_MODE_EXPRESS],
+  },
+  {
+    key: "carModelOther",
+    labelKey: "requests.fields.carModelOther",
     maxLength: 50,
     autocomplete: "off",
+    placeholderKey: "requests.form.otherPlaceholder",
+    conditional: { key: "carModel", value: REQUEST_OTHER_MODEL },
+    requiredIn: [REQUEST_MODE_EXPRESS],
+  },
+  {
+    key: "vehicleTypeVolume",
+    labelKey: "requests.fields.vehicleTypeVolume",
+    type: "select",
+    options: requestVolumeTypeOptions,
+  },
+  {
+    key: "engineCapacity",
+    labelKey: "requests.fields.engineCapacity",
+    maxLength: 10,
+    inputMode: "numeric",
+    autocomplete: "off",
+    requiredIn: [REQUEST_MODE_EXPRESS],
+  },
+  {
+    key: "coupe",
+    labelKey: "requests.fields.coupe",
+    type: "select",
+    options: requestCoupeOptions,
+  },
+  {
+    key: "vehicleKind",
+    labelKey: "requests.fields.vehicleKind",
+    type: "select",
+    options: requestVehicleKindOptions,
+    requiredIn: [REQUEST_MODE_EXPRESS],
   },
   {
     key: "color",
     labelKey: "requests.fields.color",
-    maxLength: 30,
-    autocomplete: "off",
+    type: "searchable",
+    options: requestColourOptions,
+    placeholderKey: "requests.form.colourPlaceholder",
+    noMatchKey: "requests.form.colourNoMatch",
+    toggleKey: "requests.form.colourToggle",
+    requiredIn: [REQUEST_MODE_EXPRESS],
+  },
+  {
+    key: "seats",
+    labelKey: "requests.fields.seats",
+    type: "number",
+    numeric: true,
+    min: 1,
+    max: 99,
+    requiredIn: [REQUEST_MODE_EXPRESS],
+  },
+  {
+    key: "doors",
+    labelKey: "requests.fields.doors",
+    type: "number",
+    numeric: true,
+    min: 1,
+    max: 9,
+  },
+  {
+    key: "alarm",
+    labelKey: "requests.fields.alarm",
+    type: "select",
+    options: [REQUEST_ALARM_YES, REQUEST_ALARM_NO],
+    defaultValue: REQUEST_ALARM_YES,
+    requiredIn: [REQUEST_MODE_EXPRESS],
   },
 ];
 
 const REQUEST_INFO_FIELDS = REQUEST_CLIENT_FIELDS.concat(REQUEST_CAR_FIELDS);
+
+/** Whether a field's conditional sibling is on its "other" option. */
+function requestFieldConditionMet(field, values) {
+  const on = field && field.conditional;
+  if (!on) return true;
+  return requestFieldValue(values, on.key) === on.value;
+}
+
+/** Whether this field must be filled in for the given mode. */
+function requestFieldRequired(field, mode, values) {
+  if (!field) return false;
+  if (field.required) return true;
+  const modes = Array.isArray(field.requiredIn) ? field.requiredIn : [];
+  if (modes.indexOf(normalizeRequestMode(mode)) === -1) return false;
+  return requestFieldConditionMet(field, values);
+}
+
 
 const REQUEST_DURATIONS = ["15 дена", "1 месец", "3 месеца"];
 const REQUEST_VEHICLE_TYPES = ["Automobile", "Motor", "Bus", "Trailer"];
@@ -266,9 +474,10 @@ const REQUEST_FIELDS = REQUEST_INFO_FIELDS.concat(
   [REQUEST_MESSAGE_FIELD]
 );
 
-// How the form is laid out: the two optional groups first, the required policy
-// details last. The read-only view of a request uses the same groups, so what
-// the broker typed and what the office reads are grouped alike.
+// How the form is laid out: the client and car facts first, the policy details
+// last. Express shows all three groups; Standard shows only the insurance one.
+// The read-only view of a request uses the same groups (for its own mode), so
+// what the broker typed and what the office reads are grouped alike.
 const REQUEST_FORM_GROUPS = [
   {
     key: "client",
@@ -289,6 +498,15 @@ const REQUEST_FORM_GROUPS = [
     fields: REQUEST_POLICY_FIELDS,
   },
 ];
+
+/** The groups the form (and the read-only view) shows for a mode. */
+function requestGroupsForMode(mode) {
+  const current = normalizeRequestMode(mode);
+  if (current === REQUEST_MODE_STANDARD) {
+    return REQUEST_FORM_GROUPS.filter((group) => group.key === "insurance");
+  }
+  return REQUEST_FORM_GROUPS;
+}
 
 // A request without at least one attached file cannot be acted on: the office
 // needs the document it is asked to issue.
@@ -348,7 +566,10 @@ function isAcceptedRequestFile(file) {
   return REQUEST_IMAGE_FILE_EXTENSIONS.indexOf(extension) !== -1;
 }
 
-// Fixed on purpose: the office client matches these exact words.
+// Fixed on purpose: the office client matches these exact words. New facts are
+// APPENDED, never inserted: an older office client stops at the first label it
+// does not know, and must still read the seven facts before it. `mode` is last
+// for the same reason.
 const REQUEST_INFO_MARKER = "[Broker info]";
 const REQUEST_INFO_KEYS = [
   ["clientName", "Client name"],
@@ -356,11 +577,19 @@ const REQUEST_INFO_KEYS = [
   ["chassisNumber", "Chassis number"],
   ["carBrand", "Car brand"],
   ["color", "Color"],
-  // Appended, never inserted: the office parser stops at the first label it
-  // does not know, so a client from before these fields still reads the five
-  // facts above.
   ["country", "Country"],
   ["carModel", "Car model"],
+  ["engineNumber", "Engine number"],
+  ["carBrandOther", "Other car brand"],
+  ["carModelOther", "Other car model"],
+  ["vehicleTypeVolume", "Vehicle type by volume"],
+  ["engineCapacity", "Engine capacity"],
+  ["coupe", "Coupe"],
+  ["vehicleKind", "Vehicle kind"],
+  ["seats", "Seats"],
+  ["doors", "Doors"],
+  ["alarm", "Alarm"],
+  ["mode", "Mode"],
 ];
 
 // The subject the server still expects, composed from the required values so an
@@ -423,20 +652,29 @@ function buildRequestSubject(values) {
   return subject.slice(0, 150);
 }
 
-/** The labelled client/vehicle block, or "" when nothing was filled in. */
-function buildRequestInfoBlock(values) {
+/**
+ * The labelled client/vehicle block, plus the mode. The mode is always written,
+ * last, so the office knows how the request was made and an older office client
+ * (which stops at the first label it does not know) still reads every fact above
+ * it.
+ */
+function buildRequestInfoBlock(values, mode) {
+  const current = normalizeRequestMode(mode);
   const lines = [];
-  for (const [key, label] of REQUEST_INFO_KEYS) {
-    const value = requestFieldValue(values, key);
-    if (value) lines.push(`${label}: ${value}`);
+  if (current === REQUEST_MODE_EXPRESS) {
+    for (const [key, label] of REQUEST_INFO_KEYS) {
+      if (key === "mode") continue;
+      const value = requestFieldValue(values, key);
+      if (value) lines.push(`${label}: ${value}`);
+    }
   }
-  if (lines.length === 0) return "";
+  lines.push(`Mode: ${current}`);
   return [REQUEST_INFO_MARKER].concat(lines).join("\n");
 }
 
 /** The body: the info block, a blank line, then the broker's own message. */
-function buildRequestBody(values, message) {
-  const block = buildRequestInfoBlock(values);
+function buildRequestBody(values, message, mode) {
+  const block = buildRequestInfoBlock(values, mode);
   const text = String(message === undefined || message === null ? "" : message)
     .replace(/\r\n?/g, "\n")
     .trim();
@@ -525,14 +763,25 @@ function requestMessageText(body) {
  * What is still wrong with a form. Each error carries the field it belongs to
  * (so the page can outline it) and the i18n key that explains it.
  *
+ * Express requires the facts the Bulins form needs; Standard only requires the
+ * policy details and the files. The "other" make/model text is required exactly
+ * when its select is on the portal's "other" option.
+ *
  * @param {Object} values
  * @param {Array} documents  The files already picked.
+ * @param {string} [mode]  "express" or "standard".
  * @returns {Array<{key: string, messageKey: string, labelKey?: string}>}
  */
-function validateRequestValues(values, documents) {
+function validateRequestValues(values, documents, mode) {
+  const current = normalizeRequestMode(mode);
   const errors = [];
-  for (const field of REQUEST_POLICY_FIELDS) {
-    if (!field.required) continue;
+  const checked =
+    current === REQUEST_MODE_EXPRESS
+      ? REQUEST_INFO_FIELDS.concat(REQUEST_POLICY_FIELDS)
+      : REQUEST_POLICY_FIELDS;
+
+  for (const field of checked) {
+    if (!requestFieldRequired(field, current, values)) continue;
     if (requestFieldValue(values, field.key)) continue;
     errors.push({
       key: field.key,
@@ -550,6 +799,19 @@ function validateRequestValues(values, documents) {
     });
   }
 
+  for (const key of ["seats", "doors"]) {
+    const value = requestFieldValue(values, key);
+    if (!value) continue;
+    const number = Number(value);
+    if (!/^\d+$/.test(value) || number <= 0) {
+      errors.push({
+        key,
+        messageKey: "requests.form.positiveNumber",
+        labelKey: `requests.fields.${key}`,
+      });
+    }
+  }
+
   const files = Array.isArray(documents) ? documents.length : 0;
   if (files < MIN_REQUEST_FILES) {
     errors.push({ key: "documents", messageKey: "requests.form.filesRequired" });
@@ -561,6 +823,18 @@ function validateRequestValues(values, documents) {
     });
   }
   return errors;
+}
+
+/** The values with the "other" text dropped when its select is not on "other". */
+function requestCleanValues(values) {
+  const clean = Object.assign({}, values);
+  if (requestFieldValue(clean, "carBrand") !== REQUEST_OTHER_MAKE) {
+    clean.carBrandOther = "";
+  }
+  if (requestFieldValue(clean, "carModel") !== REQUEST_OTHER_MODEL) {
+    clean.carModelOther = "";
+  }
+  return clean;
 }
 
 /**
@@ -575,30 +849,34 @@ function validateRequestValues(values, documents) {
  * @param {Array<{filename: string, mimeType: string, base64: string}>} documents
  * @returns {Object}
  */
-function buildRequestPayload(values, documents) {
-  const subject = buildRequestSubject(values);
+function buildRequestPayload(values, documents, mode) {
+  const current = normalizeRequestMode(mode);
+  const clean = requestCleanValues(values);
+  const subject = buildRequestSubject(clean);
   const payload = {
     subject,
     // The broker's own words travel in the body, under the info block, so the
-    // office reads them as the request's opening message. When the body would be
-    // empty - no client/vehicle facts and nothing typed in the message box - the
-    // subject is sent instead, so the office never receives a request with
-    // nothing in it.
+    // office reads them as the request's opening message. The mode is always in
+    // the block, so the body can never be empty; the subject stays the fallback.
     body:
-      buildRequestBody(values, requestMessageValue(values)) || subject,
-    carNumber: requestFieldValue(values, "carNumber"),
-    blancNumber: Number(requestFieldValue(values, "blancNumber")),
-    duration: requestFieldValue(values, "duration"),
-    vehicleType: requestFieldValue(values, "vehicleType"),
-    startDate: requestFieldValue(values, "startDate"),
+      buildRequestBody(clean, requestMessageValue(clean), current) || subject,
+    mode: current,
+    carNumber: requestFieldValue(clean, "carNumber"),
+    blancNumber: Number(requestFieldValue(clean, "blancNumber")),
+    duration: requestFieldValue(clean, "duration"),
+    vehicleType: requestFieldValue(clean, "vehicleType"),
+    startDate: requestFieldValue(clean, "startDate"),
     documents: (Array.isArray(documents) ? documents : []).map((file) => ({
       filename: file.filename,
       mimeType: file.mimeType,
       base64: file.base64,
     })),
   };
-  for (const [key] of REQUEST_INFO_KEYS) {
-    payload[key] = requestFieldValue(values, key);
+  if (current === REQUEST_MODE_EXPRESS) {
+    for (const [key] of REQUEST_INFO_KEYS) {
+      if (key === "mode") continue;
+      payload[key] = requestFieldValue(clean, key);
+    }
   }
   return payload;
 }

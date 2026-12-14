@@ -11,6 +11,16 @@ const vm = require("vm");
 
 const CTX = { console };
 vm.createContext(CTX);
+// The generated lists are loaded first: requestFields.js reads them through the
+// guarded helpers, so the test runs the data the client ships.
+vm.runInContext(
+  fs.readFileSync(
+    path.join(__dirname, "..", "..", "renderer", "requestVehicleData.js"),
+    "utf8"
+  ),
+  CTX,
+  { filename: "requestVehicleData.js" }
+);
 const SOURCE = fs.readFileSync(
   path.join(__dirname, "..", "..", "renderer", "requestFields.js"),
   "utf8"
@@ -29,6 +39,14 @@ const EXPORTED = [
   "MAX_REQUEST_FILES",
   "REQUEST_INFO_MARKER",
   "REQUEST_FILE_ACCEPT",
+  "REQUEST_MODE_EXPRESS",
+  "REQUEST_MODE_STANDARD",
+  "REQUEST_MODES",
+  "DEFAULT_REQUEST_MODE",
+  "REQUEST_OTHER_MAKE",
+  "REQUEST_OTHER_MODEL",
+  "REQUEST_ALARM_YES",
+  "REQUEST_ALARM_NO",
 ];
 vm.runInContext(
   SOURCE +
@@ -49,6 +67,14 @@ const {
   MAX_REQUEST_FILES,
   REQUEST_INFO_MARKER,
   REQUEST_FILE_ACCEPT,
+  REQUEST_MODE_EXPRESS,
+  REQUEST_MODE_STANDARD,
+  REQUEST_MODES,
+  DEFAULT_REQUEST_MODE,
+  REQUEST_OTHER_MAKE,
+  REQUEST_OTHER_MODEL,
+  REQUEST_ALARM_YES,
+  REQUEST_ALARM_NO,
   buildRequestSubject,
   buildRequestInfoBlock,
   buildRequestBody,
@@ -60,6 +86,14 @@ const {
   isAcceptedRequestFile,
   requestFileExtension,
   requestCountryOptions,
+  requestFieldRequired,
+  requestGroupsForMode,
+  requestMakeOptions,
+  requestCarModelOptions,
+  requestColourOptions,
+  requestVolumeTypeOptions,
+  requestCoupeOptions,
+  requestVehicleKindOptions,
 } = CTX;
 
 let passed = 0;
@@ -89,9 +123,17 @@ const VALUES = {
   clientName: "Иван Иванов",
   address: "София, ул. „Витоша“ 12",
   chassisNumber: "WVWZZZ1JZ3W386752",
+  engineNumber: "ABC123456",
   carBrand: "Volkswagen",
   carModel: "Passat",
-  color: "Черен",
+  color: "ЧЕРЕН",
+  vehicleTypeVolume: "Леки автомобили от 1601 см3 до 1800 см3",
+  engineCapacity: "1798",
+  coupe: "Седан",
+  vehicleKind: "Лек автомобил до 120 Kw",
+  seats: "5",
+  doors: "4",
+  alarm: "Да",
   carNumber: "CB1234AB",
   blancNumber: "174505",
   duration: "1 месец",
@@ -99,20 +141,39 @@ const VALUES = {
   startDate: "2026-12-01",
   message: "Моля, издайте полицата.",
 };
+
+/** Every parsed fact, empty - what parseBrokerInfo returns for a plain body. */
+function emptyInfo() {
+  return parseBrokerInfo("");
+}
 const FILES = [{ filename: "id.pdf", mimeType: "application/pdf", base64: "AA==" }];
 
 // ---------------------------------------------------------------------------
 // 1) The model
 // ---------------------------------------------------------------------------
 
-check("the seven client/vehicle fields are optional, in their groups", () => {
+check("the client and vehicle fields are in their groups", () => {
   eq(
     REQUEST_INFO_FIELDS.map((field) => field.key),
-    ["country", "clientName", "address", "chassisNumber", "carBrand", "carModel", "color"]
-  );
-  ok(
-    REQUEST_INFO_FIELDS.every((field) => !field.required),
-    "none of them is required"
+    [
+      "country",
+      "clientName",
+      "address",
+      "chassisNumber",
+      "engineNumber",
+      "carBrand",
+      "carBrandOther",
+      "carModel",
+      "carModelOther",
+      "vehicleTypeVolume",
+      "engineCapacity",
+      "coupe",
+      "vehicleKind",
+      "color",
+      "seats",
+      "doors",
+      "alarm",
+    ]
   );
   eq(
     REQUEST_CLIENT_FIELDS.map((field) => field.key),
@@ -120,8 +181,101 @@ check("the seven client/vehicle fields are optional, in their groups", () => {
   );
   eq(
     REQUEST_CAR_FIELDS.map((field) => field.key),
-    ["chassisNumber", "carBrand", "carModel", "color"]
+    [
+      "chassisNumber",
+      "engineNumber",
+      "carBrand",
+      "carBrandOther",
+      "carModel",
+      "carModelOther",
+      "vehicleTypeVolume",
+      "engineCapacity",
+      "coupe",
+      "vehicleKind",
+      "color",
+      "seats",
+      "doors",
+      "alarm",
+    ]
   );
+});
+
+check("express requires the Bulins facts, standard requires none of them", () => {
+  const express = REQUEST_INFO_FIELDS.filter((field) =>
+    requestFieldRequired(field, REQUEST_MODE_EXPRESS, {})
+  ).map((field) => field.key);
+  eq(express, [
+    "country",
+    "clientName",
+    "address",
+    "chassisNumber",
+    "carBrand",
+    "carModel",
+    "engineCapacity",
+    "vehicleKind",
+    "color",
+    "seats",
+    "alarm",
+  ]);
+  eq(
+    REQUEST_INFO_FIELDS.filter((field) =>
+      requestFieldRequired(field, REQUEST_MODE_STANDARD, {})
+    ).length,
+    0,
+    "standard asks for nothing beyond the policy fields"
+  );
+  const otherBrand = REQUEST_INFO_FIELDS.find((field) => field.key === "carBrandOther");
+  const otherModel = REQUEST_INFO_FIELDS.find((field) => field.key === "carModelOther");
+  eq(requestFieldRequired(otherBrand, REQUEST_MODE_EXPRESS, { carBrand: "BMW" }), false);
+  eq(
+    requestFieldRequired(otherBrand, REQUEST_MODE_EXPRESS, {
+      carBrand: REQUEST_OTHER_MAKE,
+    }),
+    true
+  );
+  eq(
+    requestFieldRequired(otherModel, REQUEST_MODE_EXPRESS, {
+      carModel: REQUEST_OTHER_MODEL,
+    }),
+    true
+  );
+});
+
+check("the standard form shows only the insurance group", () => {
+  eq(
+    requestGroupsForMode(REQUEST_MODE_STANDARD).map((group) => group.key),
+    ["insurance"]
+  );
+  eq(
+    requestGroupsForMode(REQUEST_MODE_EXPRESS).map((group) => group.key),
+    ["client", "car", "insurance"]
+  );
+});
+
+check("the Bulins vehicle lists are bundled", () => {
+  eq(REQUEST_MODES, ["express", "standard"]);
+  eq(DEFAULT_REQUEST_MODE, "express");
+  ok(requestMakeOptions().length > 500, "every make");
+  ok(requestMakeOptions().some((option) => option.value === "BMW"), "BMW");
+  ok(
+    requestCarModelOptions("BMW").some((option) => option.value === "X1"),
+    "BMW models"
+  );
+  ok(
+    requestCarModelOptions("Toyota").some((option) => option.value === "Corolla"),
+    "Toyota models"
+  );
+  eq(
+    requestCarModelOptions("BMW").slice(-1)[0].value,
+    REQUEST_OTHER_MODEL,
+    "the model list ends with the portal's 'other' option"
+  );
+  eq(requestCarModelOptions("").length, 0, "no make, no models");
+  ok(requestColourOptions().length > 150, "the colours");
+  eq(requestVolumeTypeOptions().length, 25);
+  eq(requestCoupeOptions().length, 12);
+  eq(requestCoupeOptions()[0].value, "- няма -");
+  eq(requestVehicleKindOptions().length, 16);
 });
 
 check("every form field belongs to exactly one group", () => {
@@ -204,78 +358,118 @@ check("dates read dd/mm/yyyy, the way the calendar shows them", () => {
 // 3) The body the office reads
 // ---------------------------------------------------------------------------
 
-check("the client info block uses the fixed English keys", () => {
+check("the client info block uses the fixed English keys, then the mode", () => {
   eq(
-    buildRequestInfoBlock(VALUES),
+    buildRequestInfoBlock(VALUES, REQUEST_MODE_EXPRESS),
     [
       REQUEST_INFO_MARKER,
       "Client name: Иван Иванов",
       "Address: София, ул. „Витоша“ 12",
       "Chassis number: WVWZZZ1JZ3W386752",
       "Car brand: Volkswagen",
-      "Color: Черен",
+      "Color: ЧЕРЕН",
       "Country: Турция",
       "Car model: Passat",
+      "Engine number: ABC123456",
+      "Vehicle type by volume: Леки автомобили от 1601 см3 до 1800 см3",
+      "Engine capacity: 1798",
+      "Coupe: Седан",
+      "Vehicle kind: Лек автомобил до 120 Kw",
+      "Seats: 5",
+      "Doors: 4",
+      "Alarm: Да",
+      "Mode: express",
     ].join("\n")
   );
 });
 
 check("only the facts that were filled in are written", () => {
   eq(
-    buildRequestInfoBlock({ clientName: "Петър" }),
-    "[Broker info]\nClient name: Петър"
+    buildRequestInfoBlock({ clientName: "Петър" }, REQUEST_MODE_EXPRESS),
+    "[Broker info]\nClient name: Петър\nMode: express"
   );
-  eq(buildRequestInfoBlock({}), "");
+  eq(
+    buildRequestInfoBlock({}, REQUEST_MODE_EXPRESS),
+    "[Broker info]\nMode: express"
+  );
+  // Standard carries no client/vehicle facts at all, only the mode.
+  eq(
+    buildRequestInfoBlock(VALUES, REQUEST_MODE_STANDARD),
+    "[Broker info]\nMode: standard"
+  );
 });
 
 check("the body is the block, a blank line, then the message", () => {
   eq(
-    buildRequestBody({ clientName: "Петър" }, "Здравейте"),
-    "[Broker info]\nClient name: Петър\n\nЗдравейте"
+    buildRequestBody({ clientName: "Петър" }, "Здравейте", REQUEST_MODE_EXPRESS),
+    "[Broker info]\nClient name: Петър\nMode: express\n\nЗдравейте"
   );
 });
 
 check("a message without info (or info without a message) still works", () => {
-  eq(buildRequestBody({}, "Здравейте"), "Здравейте");
-  eq(buildRequestBody({ color: "Бял" }, ""), "[Broker info]\nColor: Бял");
-  eq(buildRequestBody({}, ""), "");
+  eq(
+    buildRequestBody({}, "Здравейте", REQUEST_MODE_EXPRESS),
+    "[Broker info]\nMode: express\n\nЗдравейте"
+  );
+  eq(
+    buildRequestBody({ color: "Бял" }, "", REQUEST_MODE_EXPRESS),
+    "[Broker info]\nColor: Бял\nMode: express"
+  );
+  eq(
+    buildRequestBody({}, "", REQUEST_MODE_STANDARD),
+    "[Broker info]\nMode: standard"
+  );
 });
 
 check("the office can parse the facts back out of the body", () => {
-  eq(parseBrokerInfo(buildRequestBody(VALUES, "text")), {
+  const expected = emptyInfo();
+  Object.assign(expected, {
     clientName: "Иван Иванов",
     address: "София, ул. „Витоша“ 12",
     chassisNumber: "WVWZZZ1JZ3W386752",
     carBrand: "Volkswagen",
-    color: "Черен",
+    color: "ЧЕРЕН",
     country: "Турция",
     carModel: "Passat",
+    engineNumber: "ABC123456",
+    vehicleTypeVolume: "Леки автомобили от 1601 см3 до 1800 см3",
+    engineCapacity: "1798",
+    coupe: "Седан",
+    vehicleKind: "Лек автомобил до 120 Kw",
+    seats: "5",
+    doors: "4",
+    alarm: "Да",
+    mode: "express",
   });
+  eq(
+    parseBrokerInfo(buildRequestBody(VALUES, "text", REQUEST_MODE_EXPRESS)),
+    expected
+  );
 });
 
 check("a plain message parses to empty facts", () => {
-  eq(parseBrokerInfo("Моля, издайте полицата."), {
-    clientName: "",
-    address: "",
-    chassisNumber: "",
-    carBrand: "",
-    color: "",
-    country: "",
-    carModel: "",
-  });
+  eq(parseBrokerInfo("Моля, издайте полицата."), emptyInfo());
+  eq(parseBrokerInfo(""), emptyInfo());
   eq(parseBrokerInfo(null).clientName, "");
 });
 
 check("the message is what is left after the block", () => {
-  eq(requestMessageText(buildRequestBody(VALUES, "Моля")), "Моля");
+  eq(
+    requestMessageText(buildRequestBody(VALUES, "Моля", REQUEST_MODE_EXPRESS)),
+    "Моля"
+  );
   eq(requestMessageText("Моля"), "Моля");
-  eq(requestMessageText(buildRequestBody(VALUES, "")), "");
+  eq(
+    requestMessageText(buildRequestBody(VALUES, "", REQUEST_MODE_EXPRESS)),
+    ""
+  );
 });
 
 check("the message keeps its line breaks", () => {
   const payload = buildRequestPayload(
     { ...VALUES, message: "Първи ред\n\nВтори ред" },
-    FILES
+    FILES,
+    REQUEST_MODE_EXPRESS
   );
   ok(payload.body.endsWith("Първи ред\n\nВтори ред"), "both lines travel");
   eq(requestMessageText(payload.body), "Първи ред\n\nВтори ред");
@@ -286,12 +480,38 @@ check("the message keeps its line breaks", () => {
 // 4) Validation
 // ---------------------------------------------------------------------------
 
-check("a complete form has no errors", () => {
-  eq(validateRequestValues(VALUES, FILES), []);
+check("a complete express form has no errors", () => {
+  eq(validateRequestValues(VALUES, FILES, REQUEST_MODE_EXPRESS), []);
+});
+
+check("a standard request needs only the policy details and files", () => {
+  const bare = {
+    carNumber: "CB1234AB",
+    blancNumber: "174505",
+    duration: "1 месец",
+    vehicleType: "Automobile",
+    startDate: "2026-12-01",
+  };
+  eq(validateRequestValues(bare, FILES, REQUEST_MODE_STANDARD), []);
+});
+
+check("express refuses a missing vehicle fact", () => {
+  const errors = validateRequestValues(
+    { ...VALUES, chassisNumber: "" },
+    FILES,
+    REQUEST_MODE_EXPRESS
+  );
+  eq(errors.map((error) => error.key), ["chassisNumber"]);
+  eq(errors[0].messageKey, "requests.form.required");
+  eq(errors[0].labelKey, "requests.fields.chassisNumber");
 });
 
 check("each required value that is missing is reported", () => {
-  const errors = validateRequestValues({ ...VALUES, startDate: "" }, FILES);
+  const errors = validateRequestValues(
+    { ...VALUES, startDate: "" },
+    FILES,
+    REQUEST_MODE_EXPRESS
+  );
   eq(errors.length, 1, "one error");
   eq(errors[0].key, "startDate");
   eq(errors[0].messageKey, "requests.form.required");
@@ -299,7 +519,11 @@ check("each required value that is missing is reported", () => {
 
 check("the blanc must be a positive whole number", () => {
   for (const bad of ["0", "-3", "12.5", "abc"]) {
-    const errors = validateRequestValues({ ...VALUES, blancNumber: bad }, FILES);
+    const errors = validateRequestValues(
+      { ...VALUES, blancNumber: bad },
+      FILES,
+      REQUEST_MODE_EXPRESS
+    );
     ok(
       errors.some((error) => error.messageKey === "requests.form.blancInvalid"),
       `"${bad}" must be refused`
@@ -308,58 +532,93 @@ check("the blanc must be a positive whole number", () => {
 });
 
 check("an empty blanc is reported as missing, not invalid", () => {
-  const errors = validateRequestValues({ ...VALUES, blancNumber: "" }, FILES);
-  eq(
-    errors.map((error) => error.messageKey),
-    ["requests.form.required"]
+  const errors = validateRequestValues(
+    { ...VALUES, blancNumber: "" },
+    FILES,
+    REQUEST_MODE_EXPRESS
   );
+  eq(errors.map((error) => error.messageKey), ["requests.form.required"]);
+});
+
+check("seats and doors must be positive whole numbers", () => {
+  for (const [key, bad] of [
+    ["seats", "0"],
+    ["seats", "abc"],
+    ["doors", "-1"],
+  ]) {
+    const errors = validateRequestValues(
+      { ...VALUES, [key]: bad },
+      FILES,
+      REQUEST_MODE_EXPRESS
+    );
+    ok(
+      errors.some(
+        (error) =>
+          error.key === key &&
+          error.messageKey === "requests.form.positiveNumber"
+      ),
+      `${key}="${bad}" must be refused`
+    );
+  }
+});
+
+check("the 'other' model text is required when the select is on 'other'", () => {
+  const errors = validateRequestValues(
+    { ...VALUES, carModel: REQUEST_OTHER_MODEL, carModelOther: "" },
+    FILES,
+    REQUEST_MODE_EXPRESS
+  );
+  eq(errors.map((error) => error.key), ["carModelOther"]);
 });
 
 check("a request without files is refused", () => {
-  const errors = validateRequestValues(VALUES, []);
-  eq(
-    errors.map((error) => error.key),
-    ["documents"]
-  );
+  const errors = validateRequestValues(VALUES, [], REQUEST_MODE_EXPRESS);
+  eq(errors.map((error) => error.key), ["documents"]);
   eq(errors[0].messageKey, "requests.form.filesRequired");
 });
 
 check("no more than five files", () => {
   const many = Array.from({ length: 6 }, () => FILES[0]);
-  const errors = validateRequestValues(VALUES, many);
-  eq(
-    errors.map((error) => error.messageKey),
-    ["requests.form.tooManyFiles"]
-  );
+  const errors = validateRequestValues(VALUES, many, REQUEST_MODE_EXPRESS);
+  eq(errors.map((error) => error.messageKey), ["requests.form.tooManyFiles"]);
 });
 
 // ---------------------------------------------------------------------------
 // 5) The payload
 // ---------------------------------------------------------------------------
 
-check("the payload carries the policy values the office form uses", () => {
-  const payload = buildRequestPayload(VALUES, FILES);
+check("the payload carries the policy values and the mode", () => {
+  const payload = buildRequestPayload(VALUES, FILES, REQUEST_MODE_EXPRESS);
   eq(payload.carNumber, "CB1234AB");
   eq(payload.blancNumber, 174505);
   eq(payload.duration, "1 месец");
   eq(payload.vehicleType, "Automobile");
   eq(payload.startDate, "2026-12-01");
+  eq(payload.mode, "express");
   ok(payload.subject.includes("Blanc Number: 174505"), "subject carries the blanc");
 });
 
 check("the payload sends the client facts both in the body and as keys", () => {
-  const payload = buildRequestPayload(VALUES, FILES);
+  const payload = buildRequestPayload(VALUES, FILES, REQUEST_MODE_EXPRESS);
   ok(payload.body.includes("Client name: Иван Иванов"), "the body carries the facts");
   eq(payload.clientName, "Иван Иванов");
   eq(payload.chassisNumber, "WVWZZZ1JZ3W386752");
   eq(payload.carBrand, "Volkswagen");
   eq(payload.carModel, "Passat");
-  eq(payload.color, "Черен");
+  eq(payload.color, "ЧЕРЕН");
   eq(payload.address, "София, ул. „Витоша“ 12");
   eq(payload.country, "Турция");
+  eq(payload.engineNumber, "ABC123456");
+  eq(payload.vehicleTypeVolume, "Леки автомобили от 1601 см3 до 1800 см3");
+  eq(payload.engineCapacity, "1798");
+  eq(payload.coupe, "Седан");
+  eq(payload.vehicleKind, "Лек автомобил до 120 Kw");
+  eq(payload.seats, "5");
+  eq(payload.doors, "4");
+  eq(payload.alarm, "Да");
 });
 
-check("a request with nothing optional still says something", () => {
+check("a standard payload carries only the policy, the files and the mode", () => {
   const bare = {
     carNumber: "CB1234AB",
     blancNumber: "174505",
@@ -367,29 +626,88 @@ check("a request with nothing optional still says something", () => {
     vehicleType: "Automobile",
     startDate: "2026-12-01",
   };
-  const payload = buildRequestPayload(bare, FILES);
-  eq(payload.body, payload.subject, "the subject is the body the office reads");
+  const payload = buildRequestPayload(bare, FILES, REQUEST_MODE_STANDARD);
+  eq(payload.mode, "standard");
+  eq(payload.body, "[Broker info]\nMode: standard");
+  for (const key of [
+    "clientName",
+    "address",
+    "chassisNumber",
+    "carBrand",
+    "carModel",
+    "color",
+    "alarm",
+  ]) {
+    ok(!(key in payload), `${key} must not be sent in Standard`);
+  }
+});
+
+check("the body always says which mode the request is", () => {
+  const bare = {
+    carNumber: "CB1234AB",
+    blancNumber: "174505",
+    duration: "1 месец",
+    vehicleType: "Automobile",
+    startDate: "2026-12-01",
+  };
+  const payload = buildRequestPayload(bare, FILES, REQUEST_MODE_EXPRESS);
+  eq(payload.body, "[Broker info]\nMode: express");
   ok(payload.body.length > 0, "never an empty request");
 });
 
-check("the broker's facts win over the fallback", () => {
-  const payload = buildRequestPayload({ ...VALUES, message: "" }, FILES);
-  eq(
-    payload.body,
-    "[Broker info]\nClient name: Иван Иванов\nAddress: София, ул. „Витоша“ 12\n" +
-      "Chassis number: WVWZZZ1JZ3W386752\nCar brand: Volkswagen\nColor: Черен\n" +
-      "Country: Турция\nCar model: Passat"
+check("the 'other' text is dropped when its select is not on 'other'", () => {
+  const normal = buildRequestPayload(
+    {
+      ...VALUES,
+      carBrand: "BMW",
+      carBrandOther: "Марка X",
+      carModel: "X1",
+      carModelOther: "Модел Y",
+    },
+    FILES,
+    REQUEST_MODE_EXPRESS
   );
+  eq(normal.carBrandOther, "");
+  eq(normal.carModelOther, "");
+
+  const other = buildRequestPayload(
+    {
+      ...VALUES,
+      carBrand: REQUEST_OTHER_MAKE,
+      carBrandOther: "Марка X",
+      carModel: REQUEST_OTHER_MODEL,
+      carModelOther: "Модел Y",
+    },
+    FILES,
+    REQUEST_MODE_EXPRESS
+  );
+  eq(other.carBrandOther, "Марка X");
+  eq(other.carModelOther, "Модел Y");
+});
+
+check("the broker's facts are the body the office reads", () => {
+  const payload = buildRequestPayload(
+    { ...VALUES, message: "" },
+    FILES,
+    REQUEST_MODE_EXPRESS
+  );
+  ok(payload.body.startsWith("[Broker info]\nClient name: Иван Иванов\n"));
+  ok(payload.body.includes("\nColor: ЧЕРЕН\n"));
+  ok(payload.body.endsWith("\nMode: express"));
 });
 
 check("the payload no longer sends the removed fields", () => {
-  const payload = buildRequestPayload(VALUES, FILES);
+  const payload = buildRequestPayload(VALUES, FILES, REQUEST_MODE_EXPRESS);
   ok(!("policyNumber" in payload), "no policy number");
   ok(!("currency" in payload), "no currency");
 });
 
 check("the payload carries the files without their local size", () => {
-  const payload = buildRequestPayload(VALUES, [{ ...FILES[0], size: 1234 }]);
+  const payload = buildRequestPayload(
+    VALUES,
+    [{ ...FILES[0], size: 1234 }],
+    REQUEST_MODE_EXPRESS
+  );
   eq(payload.documents, [
     { filename: "id.pdf", mimeType: "application/pdf", base64: "AA==" },
   ]);

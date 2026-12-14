@@ -33,6 +33,10 @@ const state = {
   // What saving sends: "pending" (PUT - the new details) or "resubmit" (the
   // rejection sent again); "" for a brand-new request.
   submitMode: "",
+  // The request's own length: "express" (all the Bulins facts) or "standard"
+  // (policy details and files only). A new request starts with the board's saved
+  // choice; an existing one keeps the mode it was sent with.
+  requestMode: DEFAULT_REQUEST_MODE,
   request: null,
   // The office holds the request (or took it while this page was open): what the
   // page is read-only for.
@@ -222,6 +226,104 @@ async function enterMode() {
 // Loading
 // ---------------------------------------------------------------------------
 
+/** An existing request keeps the mode it was sent with; an old one is express. */
+function applyRequestMode(request) {
+  const info = request ? parseBrokerInfo(request.body) : {};
+  state.requestMode = normalizeRequestMode(info.mode);
+}
+
+// ---------------------------------------------------------------------------
+// The mode switch
+// ---------------------------------------------------------------------------
+
+function requestModeName(mode) {
+  return t(
+    normalizeRequestMode(mode) === REQUEST_MODE_STANDARD
+      ? "requests.mode.standard"
+      : "requests.mode.express"
+  );
+}
+
+function requestModeHint(mode) {
+  return t(
+    normalizeRequestMode(mode) === REQUEST_MODE_STANDARD
+      ? "requests.mode.standardHint"
+      : "requests.mode.expressHint"
+  );
+}
+
+/** A small pill for a read-only request: which mode it was sent with. */
+function requestModeChip(mode) {
+  const current = normalizeRequestMode(mode);
+  const chip = el("span", requestModeName(current), {
+    class: `request-mode-chip is-${current}`,
+  });
+  chip.title = requestModeHint(current);
+  return chip;
+}
+
+/** Whether the form holds client/car facts that Standard would not send. */
+function hasModeData(values) {
+  if (!values) return false;
+  for (const field of REQUEST_CAR_FIELDS) {
+    if (String(values[field.key] || "").trim()) return true;
+  }
+  for (const field of REQUEST_CLIENT_FIELDS) {
+    const value = String(values[field.key] || "").trim();
+    if (!value) continue;
+    if (field.defaultValue && value === field.defaultValue) continue;
+    return true;
+  }
+  return false;
+}
+
+async function switchRequestMode(mode) {
+  const next = normalizeRequestMode(mode);
+  if (next === state.requestMode) return;
+  const values = mountedForm ? mountedForm.readValues() : null;
+  if (next === REQUEST_MODE_STANDARD && hasModeData(values)) {
+    const leave = await appConfirm(t("requests.mode.dropCarConfirm"), {
+      title: t("requests.mode.dropCarTitle"),
+      confirmLabel: t("requests.mode.dropCar"),
+      danger: true,
+    });
+    if (!leave) return;
+  }
+  state.requestMode = next;
+  storeRequestMode(next);
+  // A re-render keeps the policy values; the client/car ones simply have no
+  // fields to come back to in Standard, which is what the confirmation above
+  // was about.
+  render();
+}
+
+/** Both names, the active one highlighted; clicking one switches the form. */
+function requestModeSwitch() {
+  const host = el("div", null, {
+    class: "request-mode-switch",
+    role: "group",
+    "aria-label": t("requests.mode.title"),
+  });
+  for (const mode of REQUEST_MODES) {
+    const active = state.requestMode === mode;
+    const button = el("button", null, {
+      type: "button",
+      class: active ? "request-mode-option is-active" : "request-mode-option",
+      "aria-pressed": active ? "true" : "false",
+    });
+    button.dataset.mode = mode;
+    button.appendChild(
+      el("span", requestModeName(mode), { class: "request-mode-name" })
+    );
+    button.appendChild(
+      el("span", requestModeHint(mode), { class: "request-mode-hint" })
+    );
+    button.addEventListener("click", () => void switchRequestMode(mode));
+    host.appendChild(button);
+  }
+  return host;
+}
+
 async function loadRequest(id) {
   state.loading = true;
   state.error = "";
@@ -231,6 +333,7 @@ async function loadRequest(id) {
     const data = await api(`/client/requests/${id}`);
     state.request = data.request || null;
     if (!state.request) throw new Error(t("requests.gone"));
+    applyRequestMode(state.request);
     // Looking at it is reading it: the office's unread marker is cleared.
     if (state.request.unreadForBroker) {
       api(`/client/requests/${id}/seen`, { method: "POST" }).catch(() => {});
@@ -266,6 +369,7 @@ async function reloadRequest() {
       return;
     }
     state.request = data.request;
+    applyRequestMode(state.request);
     await enterMode();
   } catch (err) {
     if (err && err.status === 404) {
@@ -320,6 +424,14 @@ function render() {
   if (request) heading.appendChild(requestStatusBadges(request));
   head.appendChild(heading);
   head.appendChild(el("div", null, { class: "spacer" }));
+  if (
+    !state.loading &&
+    (state.mode === "new" || state.mode === "edit")
+  ) {
+    head.appendChild(requestModeSwitch());
+  } else if (request && !state.archived) {
+    head.appendChild(requestModeChip(state.requestMode));
+  }
 
   const body = el("div", null, { class: "request-page" });
   Content.replaceChildren(head, body);
@@ -357,6 +469,8 @@ function render() {
     const editingPending = state.mode === "edit" && state.submitMode === "pending";
     const form = buildRequestForm({
       request: state.mode === "edit" ? request : null,
+      // The form asks for what this mode requires (and shows only its groups).
+      mode: state.requestMode,
       // The form hands over the payload; a correction (or a pending edit) needs
       // the request it belongs to as well, so both are bound to it here.
       submit:
@@ -377,7 +491,7 @@ function render() {
     if (preserved) form.applyValues(preserved);
     form.focusFirstEmpty();
   } else {
-    body.appendChild(readOnlyDetails(request));
+    body.appendChild(readOnlyDetails(request, state.requestMode));
   }
 
   // --- The conversation ----------------------------------------------------
@@ -449,17 +563,19 @@ function archivedNotice(info) {
 // ---------------------------------------------------------------------------
 
 /** The request as the office got it: client info, car info, insurance details. */
-function readOnlyDetails(request) {
+function readOnlyDetails(request, mode) {
+  const current = normalizeRequestMode(mode);
   const host = el("div", null, { class: "request-readonly" });
   const info = requestInfo(request);
   const fields = request.fields || {};
 
-  for (const group of REQUEST_FORM_GROUPS) {
+  for (const group of requestGroupsForMode(current)) {
     host.appendChild(el("h3", t(group.labelKey)));
     const list = el("dl", null, { class: "request-field-list" });
     for (const definition of group.fields) {
       list.appendChild(el("dt", t(definition.labelKey)));
       let value = "";
+      const source = group.key === "insurance" ? fields : info;
       if (group.key === "insurance") {
         value = fields[definition.key];
         if (definition.key === "startDate" && value) {
@@ -470,7 +586,11 @@ function readOnlyDetails(request) {
       }
       const filled = value !== null && value !== undefined && String(value).trim() !== "";
       const dd = el("dd", filled ? String(value) : t("requests.fields.notProvided"));
-      if (!filled) dd.classList.add(group.optional ? "is-quiet" : "missing");
+      if (!filled) {
+        dd.classList.add(
+          requestFieldRequired(definition, current, source) ? "missing" : "is-quiet"
+        );
+      }
       list.appendChild(dd);
     }
     // Older requests may still carry the two fields the form no longer asks for.
@@ -923,6 +1043,7 @@ function handleFormDone(result) {
 function buildRequestForm(config) {
   const cfg = config || {};
   const editing = cfg.request && cfg.request.id ? cfg.request : null;
+  const mode = normalizeRequestMode(cfg.mode);
   // What the button says: "Send request" for a new one, "Send again" for a
   // corrected rejection, "Save changes" for a pending request being edited.
   const submitKey =
@@ -953,6 +1074,8 @@ function buildRequestForm(config) {
   const errorLine = el("p", null, { class: "form-error", role: "alert" });
   const fieldNodes = {};
   const controls = {};
+  const requiredMarks = {};
+  const optionalMarks = {};
   const pickedFiles = [];
   let dropArea = null;
   let fileCounter = null;
@@ -965,7 +1088,10 @@ function buildRequestForm(config) {
     const values = {};
     for (const definition of REQUEST_FIELDS) {
       const control = controls[definition.key];
-      values[definition.key] = control ? String(control.value || "").trim() : "";
+      // A field the mode does not show has no control: leaving it out (rather
+      // than storing "") lets the other mode keep its default (the country, the
+      // alarm) when the form is switched back.
+      if (control) values[definition.key] = String(control.value || "").trim();
     }
     return values;
   }
@@ -1006,6 +1132,10 @@ function buildRequestForm(config) {
       if (control && value !== undefined && value !== null) {
         control.value = value;
       }
+      // The model list belongs to the make: fill it before the model is set.
+      if (definition.key === "carBrand") {
+        syncVehicleFields({ keepValue: true });
+      }
     }
     // The message box is filled even when it is now empty: the broker may have
     // cleared it before switching language, and the old note coming back would
@@ -1017,27 +1147,36 @@ function buildRequestForm(config) {
     ) {
       messageControl.value = values.message;
     }
+    refreshConditionalFields();
+    refreshRequiredMarks();
     refreshSubject();
   }
 
   function addField(definition, grid, options) {
     const opts = options || {};
+    const required = requestFieldRequired(definition, mode, {});
     const field = el("div", null, {
-      class: `field${definition.required ? " is-required" : ""}`,
+      class: `field${required ? " is-required" : ""}`,
     });
     const id = `New-${definition.key}`;
     const label = el("label", t(definition.labelKey), { for: id });
-    if (definition.required) {
-      label.appendChild(
-        el("span", "*", { class: "required-mark", "aria-hidden": "true" })
-      );
-    } else if (opts.markOptional) {
+    const requiredMark = el("span", "*", {
+      class: "required-mark",
+      "aria-hidden": "true",
+    });
+    requiredMark.hidden = !required;
+    label.appendChild(requiredMark);
+    if (opts.markOptional) {
       // "Optional" on its own, with the form's hint above saying what that
       // buys: these are the facts that make the office's own form quicker.
-      label.appendChild(
-        el("span", t("requests.form.optionalMark"), { class: "optional-mark" })
-      );
+      const optionalMark = el("span", t("requests.form.optionalMark"), {
+        class: "optional-mark",
+      });
+      optionalMark.hidden = required;
+      optionalMarks[definition.key] = optionalMark;
+      label.appendChild(optionalMark);
     }
+    requiredMarks[definition.key] = requiredMark;
     field.appendChild(label);
 
     let control;
@@ -1053,6 +1192,18 @@ function buildRequestForm(config) {
         noMatch: t("requests.form.countryNoMatch"),
         toggleLabel: t("requests.form.countryToggle"),
       });
+    } else if (definition.type === "searchable") {
+      const list =
+        typeof definition.options === "function"
+          ? definition.options()
+          : definition.options;
+      control = createSearchableField({
+        id,
+        options: Array.isArray(list) ? list : [],
+        placeholder: definition.placeholderKey ? t(definition.placeholderKey) : "",
+        noMatch: definition.noMatchKey ? t(definition.noMatchKey) : "",
+        toggleLabel: definition.toggleKey ? t(definition.toggleKey) : "",
+      });
     } else if (definition.type === "select") {
       control = el("select", null, { id });
       control.appendChild(el("option", "—", { value: "" }));
@@ -1060,7 +1211,7 @@ function buildRequestForm(config) {
         typeof definition.options === "function"
           ? definition.options(typeof currentLang === "string" ? currentLang : "bg")
           : definition.options;
-      for (const option of selectOptions) {
+      for (const option of selectOptions || []) {
         const value = typeof option === "string" ? option : option.value;
         const text = typeof option === "string" ? option : option.label || option.value;
         control.appendChild(el("option", text, { value }));
@@ -1088,9 +1239,11 @@ function buildRequestForm(config) {
       if (definition.type === "number") {
         attrs.type = "number";
         attrs.inputmode = "numeric";
-        attrs.min = "1";
+        attrs.min = String(definition.min || 1);
+        if (definition.max) attrs.max = String(definition.max);
       } else {
         attrs.type = "text";
+        if (definition.inputMode) attrs.inputmode = definition.inputMode;
       }
       if (definition.maxLength) attrs.maxlength = String(definition.maxLength);
       control = el("input", null, attrs);
@@ -1100,6 +1253,83 @@ function buildRequestForm(config) {
     grid.appendChild(field);
     fieldNodes[definition.key] = field;
     controls[definition.key] = control;
+  }
+
+  /** Redraw the * / "optional" marks for what the mode (and the "other" choice) requires. */
+  function refreshRequiredMarks() {
+    const values = readValues();
+    for (const definition of REQUEST_FIELDS) {
+      const field = fieldNodes[definition.key];
+      if (!field) continue;
+      const required = requestFieldRequired(definition, mode, values);
+      field.classList.toggle("is-required", Boolean(required));
+      const mark = requiredMarks[definition.key];
+      if (mark) mark.hidden = !required;
+      const optional = optionalMarks[definition.key];
+      if (optional) optional.hidden = Boolean(required);
+    }
+  }
+
+  /** Show the free-text "other" input only while its select is on "other". */
+  function refreshConditionalFields() {
+    const values = readValues();
+    for (const definition of REQUEST_FIELDS) {
+      if (!definition.conditional) continue;
+      const field = fieldNodes[definition.key];
+      if (field) field.hidden = !requestFieldConditionMet(definition, values);
+    }
+  }
+
+  /**
+   * Keep Марка and Модел in step: a new make replaces the model list, a model
+   * change reveals/hides the free-text model, and both redraw the required marks.
+   *
+   * @param {{keepValue?: boolean}} [options]  keepValue for a re-render/correction.
+   */
+  function syncVehicleFields(options) {
+    const opts = options || {};
+    const brand = controls.carBrand;
+    const model = controls.carModel;
+    if (model && typeof model.setOptions === "function") {
+      const make = brand ? String(brand.value || "").trim() : "";
+      model.setOptions(requestCarModelOptions(make), {
+        keepValue: Boolean(opts.keepValue),
+      });
+    }
+    if (!opts.keepValue) {
+      const brandValue = brand ? String(brand.value || "").trim() : "";
+      if (brandValue !== REQUEST_OTHER_MAKE && controls.carBrandOther) {
+        controls.carBrandOther.value = "";
+      }
+      const modelValue = model ? String(model.value || "").trim() : "";
+      if (modelValue !== REQUEST_OTHER_MODEL && controls.carModelOther) {
+        controls.carModelOther.value = "";
+      }
+    }
+    refreshConditionalFields();
+    refreshRequiredMarks();
+  }
+
+  function wireVehicleFields() {
+    const brand = controls.carBrand;
+    if (brand) {
+      brand.addEventListener("change", () => {
+        if (controls.carBrandOther && brand.value !== REQUEST_OTHER_MAKE) {
+          controls.carBrandOther.value = "";
+        }
+        syncVehicleFields();
+      });
+    }
+    const model = controls.carModel;
+    if (model) {
+      model.addEventListener("change", () => {
+        if (controls.carModelOther && model.value !== REQUEST_OTHER_MODEL) {
+          controls.carModelOther.value = "";
+        }
+        refreshConditionalFields();
+        refreshRequiredMarks();
+      });
+    }
   }
 
   function setInvalid(key, invalid) {
@@ -1138,9 +1368,8 @@ function buildRequestForm(config) {
     })
   );
   // Client info, car info, then the insurance details: one section each, the
-  // same groups the read-only view uses. The optional groups say so on every
-  // field, so a broker knows what they can skip and what skipping costs.
-  for (const group of REQUEST_FORM_GROUPS) {
+  // same groups the read-only view uses. Standard shows only the insurance one.
+  for (const group of requestGroupsForMode(mode)) {
     const section = el("fieldset", null, { class: "form-section" });
     section.appendChild(
       el("legend", t(group.labelKey), { class: "form-section-title" })
@@ -1152,6 +1381,8 @@ function buildRequestForm(config) {
     section.appendChild(grid);
     form.appendChild(section);
   }
+  // Марка controls the model list; the "other" inputs follow their selects.
+  wireVehicleFields();
 
   // The subject is composed, never typed: show exactly what the office will see.
   const subjectPreview = el("p", null, {
@@ -1395,9 +1626,10 @@ function buildRequestForm(config) {
   form.appendChild(messageBlock);
   messageControl = controls[REQUEST_MESSAGE_FIELD.key] || null;
 
-  // A NEW request starts with the country most brokers insure in. A correction
-  // keeps exactly what the request says: an old request without a country must
-  // not silently gain one when it is sent again.
+  // A NEW request starts with the country most brokers insure in and with the
+  // alarm on "Да", the portal's own default. A correction keeps exactly what the
+  // request says: an old request without a country must not silently gain one
+  // when it is sent again.
   if (!editing) {
     for (const definition of REQUEST_FIELDS) {
       if (!definition.defaultValue) continue;
@@ -1417,11 +1649,19 @@ function buildRequestForm(config) {
       const control = controls[definition.key];
       const value = controlValue(definition);
       if (control && value) control.value = value;
+      // The models come from the make: load them before the model is set.
+      if (definition.key === "carBrand" && controls.carModel) {
+        syncVehicleFields({ keepValue: true });
+      }
     }
     // The words the request was sent with are not one of the stored values: they
     // are read back out of the body, which is where the office reads them.
     if (messageControl && editingMessage) messageControl.value = editingMessage;
   }
+
+  // Hide the "other" inputs whose select is not on "other", and draw the
+  // required marks for this mode.
+  syncVehicleFields({ keepValue: true });
 
   // --- Actions ------------------------------------------------------------
   form.appendChild(errorLine);
@@ -1447,7 +1687,11 @@ function buildRequestForm(config) {
     const values = readValues();
     // The files already on the request count: correcting a number must not force
     // the broker to upload the same document again.
-    const errors = validateRequestValues(values, pickedFiles.concat(keptFiles));
+    const errors = validateRequestValues(
+      values,
+      pickedFiles.concat(keptFiles),
+      mode
+    );
     if (errors.length > 0) {
       for (const error of errors) {
         if (error.key === "documents") {
@@ -1464,7 +1708,7 @@ function buildRequestForm(config) {
       return;
     }
 
-    const payload = buildRequestPayload(values, pickedFiles);
+    const payload = buildRequestPayload(values, pickedFiles, mode);
     if (editing && removedIds.size > 0) {
       // The attachments the broker took off. The server flags them when it
       // stores the correction, so the office sees only the current set.
@@ -1504,6 +1748,8 @@ function buildRequestForm(config) {
       // empty: find the first one that is, and put the caret there.
       const first = REQUEST_FIELDS.find((definition) => {
         if (definition.key === REQUEST_MESSAGE_FIELD.key) return false;
+        const field = fieldNodes[definition.key];
+        if (field && field.hidden) return false;
         const control = controls[definition.key];
         return control && String(control.value || "").trim() === "";
       });
@@ -1565,6 +1811,8 @@ function init() {
     return;
   }
   state.mode = "new";
+  // The board's last choice is the default for a new request.
+  state.requestMode = readRequestMode();
   render();
 }
 

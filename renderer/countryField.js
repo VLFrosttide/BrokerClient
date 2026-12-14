@@ -1,18 +1,23 @@
 "use strict";
 
 // ---------------------------------------------------------------------------
-// The country picker: a dropdown you can type into
+// A dropdown you can type into (country, make, model, colour…)
 // ---------------------------------------------------------------------------
-// The country is not free text: the Bulins border form fills its country select
-// by matching the option's Bulgarian name (renderer/requestFields.js builds the
-// list from the ISO codes). A native <select> only offers type-ahead, which
-// still leaves a broker scrolling through 250 entries, so this field is a small
-// combobox: the list opens under the input and shrinks as the broker types.
+// A value that must come from a fixed list - a country the Bulins form matches
+// by name, a make/model/colour it offers - is not free text, and a native
+// <select> leaves the broker scrolling through hundreds of entries. This field
+// is a small combobox: the list opens under the input and shrinks as the broker
+// types.
 //
-// The wrapper's `.value` is the Bulgarian country name - the same shape the
-// other form controls have - while the input shows the readable label (in the
-// broker's own language too, when it is not Bulgarian). Everything is plain DOM
-// and no external code: the page loads it like dateField.js.
+// The wrapper's `.value` is the option's value - the same shape the other form
+// controls have - while the input shows the readable label. `setOptions()` lets a
+// dependent field (the model list of the chosen make) be replaced without being
+// rebuilt. Everything is plain DOM and no external code: the page loads it like
+// dateField.js.
+//
+// The `country-*` class names are kept for the styles that already paint this
+// control; the field is generic now and requestFields.js uses it for the vehicle
+// lists too.
 
 function countryFieldNormalize(value) {
   return String(value === undefined || value === null ? "" : value)
@@ -81,9 +86,9 @@ function pruneCountryFieldPopups() {
  *   value?: string, placeholder?: string, noMatch?: string, toggleLabel?: string}} options
  * @returns {HTMLElement}
  */
-function createCountryField(options) {
+function createSearchableField(options) {
   const opts = options || {};
-  const all = Array.isArray(opts.options) ? opts.options.slice() : [];
+  let all = Array.isArray(opts.options) ? opts.options.slice() : [];
   const placeholder = opts.placeholder || "";
   const noMatch = opts.noMatch || "—";
   const toggleLabel = opts.toggleLabel || "▾";
@@ -311,6 +316,36 @@ function createCountryField(options) {
     if (dispatch) emitChange();
   }
 
+  /**
+   * Replace the offered options - the model list of a newly chosen make.
+   *
+   * A value that the new list does not contain is dropped, unless `keepValue`
+   * asks for it to survive (a correction reopening the form after a language
+   * change). The field is never rebuilt, so the broker keeps their caret.
+   *
+   * @param {Array<{value: string, label: string, code?: string}>} list
+   * @param {{keepValue?: boolean, dispatch?: boolean}} [options]
+   */
+  function setOptions(list, options) {
+    const opts = options || {};
+    all = Array.isArray(list) ? list.slice() : [];
+    if (selected) {
+      const found = findValue(selected.value);
+      if (found && (opts.keepValue || found.value === selected.value)) {
+        selected = found;
+        committed = found;
+        input.value = displayOf(found);
+      } else if (!opts.keepValue) {
+        selected = null;
+        committed = null;
+        input.value = "";
+      }
+    }
+    query = "";
+    closeList();
+    if (opts.dispatch) emitChange();
+  }
+
   function onDocumentDown(event) {
     if (!open) return;
     const target = event.target;
@@ -437,8 +472,15 @@ function createCountryField(options) {
   wrap.close = closeList;
   wrap.input = input;
   wrap.textInput = input;
+  wrap.setOptions = setOptions;
+  wrap.options = () => all.slice();
 
   setValue(opts.value, false);
   return wrap;
+}
+
+/** The country form of the same picker (the name the country code has used). */
+function createCountryField(options) {
+  return createSearchableField(options);
 }
 

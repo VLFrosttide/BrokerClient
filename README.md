@@ -58,6 +58,41 @@ node test/run-all.cjs status
 The tests load the real renderer files in a `vm`, so the code that ships is the
 code that is tested.
 
+## Request modes
+
+The Requests board's header switch chooses how a **new** request is sent:
+
+* **Експресна заявка / Express request** asks for everything the Bulins vehicle
+  form needs - VIN, engine number, make, model, vehicle type by volume, engine
+  capacity, coupe, vehicle kind, colour, seats, doors and the alarm - and
+  requires the fields Bulins itself requires. The office can issue the policy
+  immediately.
+* **Обикновена заявка / Standard request** asks only for the policy details
+  (car number, blanc, duration, vehicle type, start date) and the files. The
+  office fills in the rest, which takes longer.
+
+The switch is remembered on this computer (`requestMode` in `localStorage`) and
+is kept across logout. A request keeps the mode it was sent with: it travels as
+`Mode: express|standard` at the end of the request body, and the office sees a
+chip on the card and in the details panel. The request's own page has the same
+switch while the request can still be changed; switching Express to Standard
+asks first, because the client/vehicle facts typed there would not be sent.
+
+The make/model/colour/vehicle-type lists are copied from the Bulins portal into
+`renderer/requestVehicleData.js` (529 makes, each with its own models, 203
+colours, 25 volume types, 12 coupes, 16 vehicle kinds). They are generated, never
+edited by hand:
+
+```powershell
+node scripts/build-vehicle-data.mjs --capture <page.json>
+```
+
+The capture is a saved `VehicleStep.isc` page (`%APPDATA%/Insurance/bulins-captures`
+on the office machine); the models are read from Bulins' own public
+`CommonAjax/GetVehicleModels.isc` endpoint. The endpoint is rate limited, so the
+script caches its progress in `scripts/.vehicle-models-cache.json` and can be run
+in batches. Re-run it when the portal changes its lists.
+
 ## Printing
 
 Documents print silently on the broker's **default** printer - the one Windows
@@ -182,7 +217,10 @@ own machine knows the zoom it should use:
 * **Settings** (`renderer/SettingsPage`, the fifth tab) shows the printer, the
   paper the client read and the calibration of each series - the zoom, and where
   the page was moved to - with **Reset**. Resetting forgets both numbers, so the
-  next print of that series asks again. The native menu bar stays hidden
+  next print of that series asks again. It also holds the **automatic printing
+  of approved files** switch (kept on this computer, like the printer) - it moved
+  here from the Requests board, whose header now carries the request-mode switch.
+  The native menu bar stays hidden
   (`Menu.setApplicationMenu(null)`) - this is the only place the calibration is
   managed.
 * A document the client cannot preview (damaged, encrypted) is printed the way
@@ -256,7 +294,8 @@ The window title is `Broker Client v<version>`, built in `src/main.js` from
 | Path | Contents |
 | --- | --- |
 | `src/` | Main process: the window and its navigation allow-list, the IPC bridge, silent printing, the print zoom and its setup window (`printZoom.js`, `printPreview.js`, `zoomWindow.js`), the diagnostics bundle (`diagnostics.js`), the `.xlsx` export, the encrypted login record |
-| `renderer/` | `LoginPage/`, `RegisterPage/`, `RequestsPage/`, `RequestPage/`, `HistoryPage/`, `BillsPage/`, `NotificationsPage/`, `SettingsPage/` and the zoom setup window (`ZoomPage/`), plus the shared scripts (`common.js`, `appShell.js`, `dateField.js`, `money.js`, ...) and the pure helpers |
+| `renderer/` | `LoginPage/`, `RegisterPage/`, `RequestsPage/`, `RequestPage/`, `HistoryPage/`, `BillsPage/`, `NotificationsPage/`, `SettingsPage/` and the zoom setup window (`ZoomPage/`), plus the shared scripts (`common.js`, `appShell.js`, `dateField.js`, `money.js`, ...) and the pure helpers. `requestVehicleData.js` is generated, not edited |
+| `scripts/` | `build-vehicle-data.mjs` (the Bulins vehicle-list import) and the release helper |
 | `test/client/` | The Node test suite |
 | `dist/` | Build output (not committed) |
 

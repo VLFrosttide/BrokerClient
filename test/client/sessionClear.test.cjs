@@ -61,14 +61,20 @@ function fakeStorage(entries, options) {
   };
 }
 
-/** The real clearSession(), bound to this storage. */
-function loadClearSession(storage) {
+/** The real common.js in a sandbox with this storage. */
+function loadCommon(storage) {
   const CTX = {
     console: { log() {}, warn() {}, error() {} },
     localStorage: storage,
   };
   vm.createContext(CTX);
   vm.runInContext(SOURCE, CTX, { filename: "renderer/common.js" });
+  return CTX;
+}
+
+/** The real clearSession(), bound to this storage. */
+function loadClearSession(storage) {
+  const CTX = loadCommon(storage);
   if (typeof CTX.clearSession !== "function") {
     throw new Error("clearSession is not defined by renderer/common.js");
   }
@@ -85,6 +91,7 @@ function signedInStorage(options) {
       brokerId: "7",
       lang: "bg",
       autoPrintApproved: "1",
+      requestMode: "standard",
       loginNotice: "sessionExpired",
       "hidePrices:broker7": "0",
       "hidePrices:broker9": "1",
@@ -129,7 +136,19 @@ check("preferences that are not about a broker survive the logout", () => {
 
   eq(storage.getItem("lang"), "bg", "language");
   eq(storage.getItem("autoPrintApproved"), "1", "auto-print choice");
+  eq(storage.getItem("requestMode"), "standard", "request mode");
   eq(storage.getItem("loginNotice"), "sessionExpired", "the one-shot login notice");
+});
+
+check("the mode helpers read and write the one preference", () => {
+  const storage = fakeStorage({});
+  const ctx = loadCommon(storage);
+  eq(ctx.readRequestMode(), "express", "the default");
+  ctx.storeRequestMode("standard");
+  eq(storage.getItem("requestMode"), "standard", "stored");
+  eq(ctx.readRequestMode(), "standard", "read back");
+  storage.setItem("requestMode", "nonsense");
+  eq(ctx.readRequestMode(), "express", "an unknown value falls back to express");
 });
 
 check("a storage that refuses removals never makes logging out throw", () => {

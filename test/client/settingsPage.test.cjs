@@ -414,5 +414,38 @@ check("the preview is built on the printer's paper", () => {
   ok(/previewUrl\(/.test(ZOOM_WINDOW) && /view=Fit/.test(ZOOM_WINDOW), "the page is not fitted to its box");
 });
 
+check("the auto-print choice lives in Settings, and is per computer", () => {
+  const section = functionBody(PAGE_JS, "requestsSection");
+  ok(section.includes("autoPrintEnabled()"), "the stored choice is read");
+  ok(section.includes("setAutoPrintEnabled("), "and written");
+  ok(section.includes("AutoPrintSetting"), "the switch has an id");
+  for (const key of [
+    "settings.requestsTitle",
+    "settings.requestsHint",
+    "settings.autoPrint",
+    "settings.autoPrintHint",
+    "settings.autoPrintOn",
+    "settings.autoPrintOff",
+  ]) {
+    for (const lang of ["en", "bg", "tr"]) {
+      ok(dictionary(lang).includes(`"${key}"`), `${key} is missing from ${lang}`);
+    }
+  }
+  ok(
+    /Content\.appendChild\(requestsSection\(\)\)/.test(functionBody(PAGE_JS, "render")),
+    "the section is drawn"
+  );
+});
+
+check("the board header carries the mode switch, not the print switch", () => {
+  const page = read("renderer/RequestsPage/RequestsPage.html");
+  ok(page.includes('id="RequestModeButton"'), "the mode switch is in the header");
+  ok(!page.includes("AutoPrintInput"), "the print toggle left the header");
+  const js = read("renderer/RequestsPage/RequestsPage.js");
+  ok(js.includes("readRequestMode()"), "the board reads the saved mode");
+  ok(js.includes("storeRequestMode("), "and writes the new one");
+  ok(!js.includes("localStorage.setItem(AUTO_PRINT_KEY"), "the board no longer writes the print choice");
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;

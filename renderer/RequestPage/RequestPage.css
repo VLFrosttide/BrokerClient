@@ -2,7 +2,64 @@
    One request, on its own page: the form, the conversation and the files.
    --------------------------------------------------------------------------- */
 
-/* --- The fields ---------------------------------------------------------- */
+/* ---------------------------------------------------------------------------
+   The mode switch (header of a new/edit request)
+   --------------------------------------------------------------------------- */
+.request-mode-switch {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--panel-border);
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.5);
+}
+.request-mode-option {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: background 150ms ease, color 150ms ease;
+}
+.request-mode-option:hover {
+  color: var(--text);
+  background: var(--accent-soft);
+}
+.request-mode-option.is-active[data-mode="express"] {
+  color: #a9efb9;
+  background: rgba(63, 185, 80, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(63, 185, 80, 0.4);
+}
+.request-mode-option.is-active[data-mode="standard"] {
+  color: #ffd27d;
+  background: rgba(240, 180, 41, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(240, 180, 41, 0.4);
+}
+.request-mode-name {
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.request-mode-hint {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.request-mode-option.is-active .request-mode-hint {
+  color: currentColor;
+  opacity: 0.8;
+}
+/* A view-only request shows a chip instead of the switch. */
+.request-page .request-mode-chip {
+  align-self: center;
+}
+
+
 /* One grid of fields per group, the way the employee client's add-insurance
    form lays them out: the client facts, the car facts, then the policy details.
    Each group is a section of its own (a <fieldset>), read top to bottom like

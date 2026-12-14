@@ -6,6 +6,10 @@ dist/
 build/
 build/Release
 
+# The vehicle-list harvest cache (scripts/build-vehicle-data.mjs); the generated
+# renderer/requestVehicleData.js is committed, the cache is not.
+scripts/.vehicle-models-cache.json
+
 # Environment / secrets
 .env
 .env.*

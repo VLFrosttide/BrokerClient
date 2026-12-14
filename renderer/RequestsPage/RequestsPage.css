@@ -9,33 +9,43 @@
    --------------------------------------------------------------------------- */
 
 /* Header switch (.header-actions itself is in app.css, shared by the pages) */
-.auto-print {
+.request-mode-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 12px 6px 10px;
+  gap: 6px;
+  padding: 4px 8px;
   border: 1px solid var(--panel-border);
   border-radius: 999px;
   background: rgba(8, 12, 22, 0.5);
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
   cursor: pointer;
   user-select: none;
   transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
 }
-.auto-print:hover {
+.request-mode-toggle:hover {
   color: var(--text);
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-.auto-print input {
-  width: auto;
-  margin: 0;
+.request-mode-option {
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
 }
-.auto-print.on {
-  color: var(--text);
-  border-color: rgba(109, 141, 255, 0.6);
-  background: rgba(109, 141, 255, 0.12);
+.request-mode-option.is-active[data-mode="express"] {
+  color: #a9efb9;
+  background: rgba(63, 185, 80, 0.16);
+  box-shadow: inset 0 0 0 1px rgba(63, 185, 80, 0.4);
+}
+.request-mode-option.is-active[data-mode="standard"] {
+  color: #ffd27d;
+  background: rgba(240, 180, 41, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(240, 180, 41, 0.4);
+}
+.request-mode-swap {
+  color: var(--muted);
+  font-size: 11px;
 }
 
 /* ---------------------------------------------------------------------------

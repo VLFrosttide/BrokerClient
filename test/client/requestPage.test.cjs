@@ -152,7 +152,10 @@ check("the conversation does not repeat the request's own title", () => {
 
 check("an expired request is read-only, with the reply box as the way back", () => {
   const render = functionBody("render");
-  ok(render.includes("readOnlyDetails(request)"), "the details are shown");
+  ok(
+    render.includes("readOnlyDetails(request, state.requestMode)"),
+    "the details are shown"
+  );
   ok(render.includes("replyRow(request)"), "and the broker can write");
   ok(render.includes('request.status !== "cancelled"'), "except on a withdrawn one");
 });
@@ -210,7 +213,7 @@ check("the form lets the broker write a message with the request", () => {
 
 check("the form is split into client, car and insurance sections", () => {
   const body = functionBody("buildRequestForm");
-  ok(body.includes("REQUEST_FORM_GROUPS"), "the groups come from the form model");
+  ok(body.includes("requestGroupsForMode(mode)"), "the groups come from the form model");
   ok(body.includes('el("fieldset"'), "each group is a fieldset");
   ok(body.includes("form-section-title"), "with its own heading");
   ok(body.includes("markOptional"), "the optional groups say which fields they are");
@@ -282,7 +285,9 @@ check("the file count covers the kept files too", () => {
     "the limit and the rule count both lists"
   );
   ok(
-    body.includes("validateRequestValues(values, pickedFiles.concat(keptFiles))"),
+    /validateRequestValues\(\s*values,\s*pickedFiles\.concat\(keptFiles\),\s*mode\s*\)/.test(
+      body
+    ),
     "and a request with no file left is refused"
   );
 });
@@ -344,6 +349,43 @@ check("a blank form leaves without asking", () => {
     /function hasContent\(\)[\s\S]{0,700}?removedIds\.size > 0/.test(body),
     "a removed attachment is not counted as content"
   );
+});
+
+check("the mode switch changes the form and keeps the defaults", () => {
+  const modes = functionBody("requestModeSwitch");
+  ok(modes.includes("REQUEST_MODES"), "both modes are offered");
+  ok(modes.includes("switchRequestMode(mode)"), "a click switches");
+  ok(modes.includes("dataset.mode"), "the active mode is styled");
+  const sw = functionBody("switchRequestMode");
+  ok(sw.includes("storeRequestMode(next)"), "the choice is remembered");
+  ok(sw.includes("hasModeData(values)"), "switching to Standard warns about the facts");
+  ok(sw.includes("appConfirm("), "and asks first");
+  ok(sw.includes("render()"), "the form is rebuilt");
+});
+
+check("the form reads the mode of the request it edits", () => {
+  ok(
+    functionBody("applyRequestMode").includes("parseBrokerInfo(request.body)"),
+    "the body carries it"
+  );
+  ok(
+    /state\.requestMode = readRequestMode\(\)/.test(functionBody("init")),
+    "a new request takes the board's choice"
+  );
+  ok(
+    functionBody("render").includes("mode: state.requestMode"),
+    "the form gets it"
+  );
+});
+
+check("Марка drives the Модел options, and the 'other' inputs follow", () => {
+  const body = functionBody("buildRequestForm");
+  ok(body.includes("createSearchableField("), "the picker is the searchable field");
+  ok(body.includes("requestCarModelOptions(make)"), "the models come from the make");
+  ok(body.includes("setOptions("), "a new make replaces them");
+  ok(body.includes("refreshConditionalFields()"), "the other inputs follow");
+  ok(body.includes("REQUEST_OTHER_MODEL"), "the portal's 'other' model is recognised");
+  ok(body.includes("refreshRequiredMarks()"), "the required marks follow the mode");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
