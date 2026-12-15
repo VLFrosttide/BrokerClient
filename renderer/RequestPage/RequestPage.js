@@ -35,7 +35,8 @@ const state = {
   submitMode: "",
   // The request's own length: "express" (all the Bulins facts) or "standard"
   // (policy details and files only). A new request starts with the board's saved
-  // choice; an existing one keeps the mode it was sent with.
+  // choice and can be switched; an existing one keeps the mode it was sent with
+  // and only shows it.
   requestMode: DEFAULT_REQUEST_MODE,
   request: null,
   // The office holds the request (or took it while this page was open): what the
@@ -278,6 +279,9 @@ function hasModeData(values) {
 }
 
 async function switchRequestMode(mode) {
+  // An already sent request keeps the mode it was sent with: only the empty
+  // form of a new request may switch.
+  if (state.mode !== "new") return;
   const next = normalizeRequestMode(mode);
   if (next === state.requestMode) return;
   const values = mountedForm ? mountedForm.readValues() : null;
@@ -297,7 +301,7 @@ async function switchRequestMode(mode) {
   render();
 }
 
-/** Both names, the active one highlighted; clicking one switches the form. */
+/** Both names, the active one highlighted; clicking one switches a NEW request's form. */
 function requestModeSwitch() {
   const host = el("div", null, {
     class: "request-mode-switch",
@@ -424,10 +428,9 @@ function render() {
   if (request) heading.appendChild(requestStatusBadges(request));
   head.appendChild(heading);
   head.appendChild(el("div", null, { class: "spacer" }));
-  if (
-    !state.loading &&
-    (state.mode === "new" || state.mode === "edit")
-  ) {
+  // Only a NEW request can switch its mode: once it has been sent, the mode it
+  // was sent with is the office's fact, and the page only shows it.
+  if (!state.loading && state.mode === "new") {
     head.appendChild(requestModeSwitch());
   } else if (request && !state.archived) {
     head.appendChild(requestModeChip(state.requestMode));

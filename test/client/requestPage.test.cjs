@@ -363,6 +363,25 @@ check("the mode switch changes the form and keeps the defaults", () => {
   ok(sw.includes("render()"), "the form is rebuilt");
 });
 
+check("an already sent request cannot switch its mode", () => {
+  const render = functionBody("render");
+  ok(
+    /!state\.loading && state\.mode === "new"\) \{[\s\S]{0,80}requestModeSwitch\(\)/.test(
+      render
+    ),
+    "the switch is drawn for a new request only"
+  );
+  ok(
+    render.includes("requestModeChip(state.requestMode)"),
+    "an existing request shows the mode it was sent with instead"
+  );
+  const sw = functionBody("switchRequestMode");
+  ok(
+    /if \(state\.mode !== "new"\) return;/.test(sw),
+    "and switching an existing one is refused"
+  );
+});
+
 check("the form reads the mode of the request it edits", () => {
   ok(
     functionBody("applyRequestMode").includes("parseBrokerInfo(request.body)"),

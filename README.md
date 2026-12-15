@@ -74,9 +74,11 @@ The Requests board's header switch chooses how a **new** request is sent:
 The switch is remembered on this computer (`requestMode` in `localStorage`) and
 is kept across logout. A request keeps the mode it was sent with: it travels as
 `Mode: express|standard` at the end of the request body, and the office sees a
-chip on the card and in the details panel. The request's own page has the same
-switch while the request can still be changed; switching Express to Standard
-asks first, because the client/vehicle facts typed there would not be sent.
+chip on the card and in the details panel. The request's own page has the switch
+only while the request is new and has not been sent yet; an already sent request
+shows a read-only chip of the mode it was sent with. Switching a new request from
+Express to Standard asks first, because the client/vehicle facts typed there
+would not be sent.
 
 The make/model/colour/vehicle-type lists are copied from the Bulins portal into
 `renderer/requestVehicleData.js` (529 makes, each with its own models, 203
