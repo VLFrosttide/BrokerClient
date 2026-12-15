@@ -29,6 +29,7 @@
 
 import { fitPlan, placePlan } from "./pdfFit.js";
 import { MAX_PRINT_ZOOM as MAX_ZOOM, MIN_PRINT_ZOOM as MIN_ZOOM } from "./printZoom.js";
+import { imagePageSize, imageSize } from "./imageSize.js";
 
 /**
  * Does this page have anything to draw? pdf-lib refuses to embed a page with no
@@ -49,14 +50,25 @@ function hasContent(page) {
  * The zoom the client would use on its own for this document - the value the
  * slider starts on, so a broker who finds it right only has to press Save.
  *
+ * Works for a PDF (its first page) and for a picture (the documents the server
+ * renders from PDFs): a picture's page box is its pixels at the DPI it was
+ * rendered at (`options.dpi`, 200 by default).
+ *
  * @param {Buffer} bytes
  * @param {{widthPt: number, heightPt: number, insetPt: number}} paper
+ * @param {{dpi?: number}} [options]
  * @returns {Promise<number|null>} a percent (50-100), or null when the document
  *   cannot be read - which is also the answer to "can this be previewed at all".
  */
-export async function suggestedZoom(bytes, paper) {
+export async function suggestedZoom(bytes, paper, options = {}) {
   if (!bytes || !bytes.length) return null;
   if (!paper || !(paper.widthPt > 0) || !(paper.heightPt > 0)) return null;
+  if (imageSize(bytes)) {
+    const page = imagePageSize(bytes, options.dpi);
+    if (!page || !(page.width > 0) || !(page.height > 0)) return null;
+    const plan = fitPlan(page, paper);
+    return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(plan.scale * 100)));
+  }
   try {
     const { PDFDocument } = await import("pdf-lib");
     const source = await PDFDocument.load(bytes, {
@@ -74,8 +86,12 @@ export async function suggestedZoom(bytes, paper) {
 /**
  * The document's content on blank sheets of `paper`, at `scale`.
  *
+ * A picture document (a PDF the server rendered to a JPEG page) is drawn onto
+ * the sheet the same way a PDF page is: its natural size on paper is its pixels
+ * at `options.dpi` (200 by default), placed by the same `placePlan`.
+ *
  * @param {Buffer} bytes  the document as it arrived
- * @param {{scale: number, paper: {widthPt: number, heightPt: number}, offset?: {dx?: number, dy?: number}}} options
+ * @param {{scale: number, paper: {widthPt: number, heightPt: number}, offset?: {dx?: number, dy?: number}, dpi?: number}} options
  * @returns {Promise<{bytes: Buffer, pages: number, scale: number}|null>} null when
  *   the document cannot be read (damaged, encrypted, no pages): the caller then
  *   prints it exactly as it always did instead of asking for a zoom it cannot
@@ -88,6 +104,33 @@ export async function buildPreview(bytes, options = {}) {
   const scale = Number(options.scale);
   if (!Number.isFinite(scale) || scale <= 0) return null;
   const offset = options.offset || null;
+
+  const picture = imageSize(bytes);
+  if (picture) {
+    try {
+      if (picture.format !== "jpeg" && picture.format !== "png") return null;
+      const page = imagePageSize(bytes, options.dpi);
+      if (!page || !(page.width > 0) || !(page.height > 0)) return null;
+      const { PDFDocument } = await import("pdf-lib");
+      const output = await PDFDocument.create();
+      const plan = placePlan(page, paper, scale, offset);
+      const sheet = output.addPage([plan.widthPt, plan.heightPt]);
+      const embedded =
+        picture.format === "jpeg"
+          ? await output.embedJpg(bytes)
+          : await output.embedPng(bytes);
+      sheet.drawImage(embedded, {
+        x: plan.x,
+        y: plan.y,
+        width: page.width * plan.scale,
+        height: page.height * plan.scale,
+      });
+      const saved = await output.save();
+      return { bytes: Buffer.from(saved), pages: 1, scale };
+    } catch {
+      return null;
+    }
+  }
 
   try {
     const { PDFDocument } = await import("pdf-lib");

@@ -212,8 +212,59 @@ async function main() {
       "the calibrated scale and position never reach the fitter"
     );
     // The suggestion is what the slider starts on, and its absence is what tells
-    // the job to print a document it cannot show.
-    ok(/suggestedZoom\(bytes, paper\)/.test(print), "the automatic value is never suggested");
+    // the job to print a document it cannot show. Pictures carry their DPI so
+    // the same suggestion works for them.
+    ok(
+      /suggestedZoom\(bytes, paper(?:, \{ dpi: [A-Za-z]+\ \})?\)/.test(print),
+      "the automatic value is never suggested"
+    );
+    // The gate covers a picture document too: the office's PDFs arrive as JPEG
+    // page pictures, and their series is read from the file name as before.
+    ok(
+      /\(isPdf \|\| isImage\) && !options\.skipZoom/.test(print),
+      "the zoom gate still only looks at PDFs"
+    );
+    ok(/fitImageToPaper\(/.test(print), "a picture is never placed on the paper");
+  });
+
+  // --- picture documents (the server renders every PDF page to a JPEG) ------
+
+  // A 1x1 PNG: enough for the size reader and for pdf-lib to embed.
+  const TINY_PNG = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+    "base64"
+  );
+
+  await checkAsync("a picture's zoom is suggested from its pixels and DPI", async () => {
+    // 1 px at dpi 1 is a 72 pt page: it fits A4 at its own size (100 %).
+    const zoom = await suggestedZoom(TINY_PNG, PAPER, { dpi: 1 });
+    eq(zoom, 100, "a tiny picture is centred at 100 %");
+    // The same pixels at 200 dpi are 0.36 pt: still 100 % (never enlarged).
+    eq(await suggestedZoom(TINY_PNG, PAPER, { dpi: 200 }), 100, "the fit never enlarges");
+  });
+
+  await checkAsync("a picture is previewed on the printer's sheet like a PDF", async () => {
+    const preview = await buildPreview(TINY_PNG, {
+      scale: 1,
+      paper: PAPER,
+      offset: null,
+      dpi: 1,
+    });
+    ok(preview && preview.bytes, "the picture preview could not be built");
+    eq(preview.pages, 1, "one sheet for one picture");
+    const { PDFDocument } = await import("pdf-lib");
+    const doc = await PDFDocument.load(preview.bytes);
+    const size = doc.getPage(0).getSize();
+    near(size.width, PAPER.widthPt, 0.5, "sheet width");
+    near(size.height, PAPER.heightPt, 0.5, "sheet height");
+    // A calibrated zoom above 100% still builds (the sheet clips it, as before).
+    const bigger = await buildPreview(TINY_PNG, {
+      scale: 1.5,
+      paper: PAPER,
+      offset: { dx: 2, dy: -1 },
+      dpi: 1,
+    });
+    ok(bigger && bigger.bytes, "a zoomed picture preview could not be built");
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

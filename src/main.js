@@ -631,6 +631,7 @@ async function askForZoom(event, file, err, printId, logPrint) {
     bytes: err.bytes,
     paper: err.paper,
     zoom: err.suggestedZoom,
+    dpi: err.dpi,
     onResult: (result) => {
       void printZoomedJobs(result.saved, logPrint);
     },

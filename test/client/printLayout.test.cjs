@@ -108,7 +108,7 @@ async function main() {
     ok(/isImageFormat\(/.test(PRINT_SOURCE), "images are not recognised (documentBytes.js)");
     ok(/loadFile\(pageFile\)/.test(PRINT_SOURCE), "the image file itself is still loaded");
     ok(
-      /pageFile = tempFile[\s\S]{0,400}?imageSheet\(/.test(PRINT_SOURCE),
+      /pageFile = outputFile[\s\S]{0,400}?imageSheet\(/.test(PRINT_SOURCE),
       "the sheet is not the page that gets printed"
     );
   });
@@ -142,7 +142,7 @@ async function main() {
       "the document is fitted after it was opened, which is too late"
     );
     ok(/printable = fitted\.bytes/.test(PRINT_SOURCE), "the fitted bytes are thrown away");
-    ok(/fs\.writeFileSync\(tempFile, printable\)/.test(PRINT_SOURCE), "the original bytes are written");
+    ok(/fs\.writeFileSync\(outputFile, printable\)/.test(PRINT_SOURCE), "the original bytes are written");
     // A document the fitter cannot read is still printed: the job degrades to
     // what the client always did instead of failing.
     ok(/printing it as it is/.test(PRINT_SOURCE), "an unfit document is not printed at all");
@@ -157,7 +157,7 @@ async function main() {
 
   check("the page and the image are both cleaned up", () => {
     ok(/const tempFiles = \[\]/.test(PRINT_SOURCE), "the temp files are not tracked");
-    ok(/tempFiles\.push\(tempFile\)/.test(PRINT_SOURCE), "the document is never tracked");
+    ok(/tempFiles\.push\(outputFile\)/.test(PRINT_SOURCE), "the document is never tracked");
     ok(/tempFiles\.push\(pageFile\)/.test(PRINT_SOURCE), "the sheet is never tracked");
     ok(
       /for \(const temp of tempFiles\)[\s\S]{0,200}?unlinkSync/.test(PRINT_SOURCE),

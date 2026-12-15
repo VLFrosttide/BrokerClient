@@ -62,7 +62,7 @@ import {
 } from "./documentBytes.js";
 import { imageSheet } from "./printSheet.js";
 import { paperFor } from "./paperSize.js";
-import { fitPdfToPaper } from "./pdfFit.js";
+import { fitPdfToPaper, fitImageToPaper } from "./pdfFit.js";
 import { printTypeKey, printPlacementFor, PRINT_ZOOM_LABEL } from "./printZoom.js";
 import { suggestedZoom } from "./printPreview.js";
 
@@ -77,6 +77,9 @@ const UNCONFIRMED_GRACE_MS = 5000;
 const SETTLE_MS = 200;
 // Time to let the PDF plugin paint once the viewer has reported the document.
 const PDF_SETTLE_MS = 150;
+// A picture document's natural size on paper is its pixels at this DPI (the
+// server renders every PDF page picture at 200 DPI; a document says so itself).
+const IMAGE_DPI = 200;
 
 // The built-in PDF viewer is an extension page in a frame of its own. That frame
 // exists long before the document does: measured on Electron 45.5.0, at ~50 ms
@@ -486,6 +489,9 @@ export async function printDocument(file, options = {}) {
   const format = documentFormat(bytes);
   const isPdf = format === "pdf";
   const isImage = isImageFormat(format);
+  // The DPI a picture document was rendered at (the server says so; 200 when
+  // it does not): its natural size on paper is pixels * 72 / dpi.
+  const imageDpi = Number(file && file.dpi) > 0 ? Number(file.dpi) : IMAGE_DPI;
 
   const tempDir = path.join(app.getPath("temp"), "broker-print");
   fs.mkdirSync(tempDir, { recursive: true });
@@ -570,7 +576,11 @@ export async function printDocument(file, options = {}) {
     // stops here and main.js asks the broker, on the document itself, because the
     // automatic fit comes from the printer's driver - the one thing that differs
     // between the office machine and the brokers' (the whole reason this exists).
-    const zoomKey = isPdf && !options.skipZoom ? printTypeKey(filename) : "";
+    // The series is recognised from the file name, so the gate covers a document
+    // delivered as a picture exactly like a PDF (the office's PDFs arrive as
+    // JPEG page pictures now).
+    const zoomKey =
+      (isPdf || isImage) && !options.skipZoom ? printTypeKey(filename) : "";
     let calibrated = null;
     let offset = null;
     if (zoomKey) {
@@ -584,7 +594,7 @@ export async function printDocument(file, options = {}) {
           )}).`
         );
       } else {
-        const suggested = await suggestedZoom(bytes, paper);
+        const suggested = await suggestedZoom(bytes, paper, { dpi: imageDpi });
         if (suggested === null) {
           log(
             `"${filename}" is ${PRINT_ZOOM_LABEL}, but the document could not be read for the zoom setup; printing it as it is.`
@@ -602,13 +612,16 @@ export async function printDocument(file, options = {}) {
           err.printer = target.printer;
           err.paper = paper;
           // The bytes are handed over so main.js can build the preview without
-          // decoding the payload a second time.
+          // decoding the payload a second time; dpi lets a picture be shown at
+          // its own size on the sheet.
           err.bytes = bytes;
+          err.dpi = imageDpi;
           throw err;
         }
       }
     }
 
+    let printedAsPdf = isPdf;
     if (isPdf) {
       // Chromium prints a PDF at 100 % with no margins (src/paperSize.js), so a
       // page whose ink is closer to its edge than the printer can print is cut.
@@ -641,16 +654,59 @@ export async function printDocument(file, options = {}) {
       }
     }
 
-    fs.writeFileSync(tempFile, printable);
-    tempFiles.push(tempFile);
+    // A document of a calibrated series delivered as a PICTURE: the picture is
+    // drawn onto a page of the printer's paper at the calibrated zoom (or the
+    // automatic fit) and printed as that PDF, exactly like a PDF document - the
+    // zoom and the offset keep their meaning for pictures too.
+    if (isImage && zoomKey) {
+      const fitted = await fitImageToPaper(
+        bytes,
+        paper,
+        calibrated ? { scale: calibrated, offset, dpi: imageDpi } : { dpi: imageDpi }
+      );
+      if (fitted) {
+        printable = fitted.bytes;
+        printedAsPdf = true;
+        if (calibrated) {
+          log(
+            `Printed "${filename}" at the zoom set on this computer: ${Math.round(
+              fitted.scale * 100
+            )} % of the page${describeOffset(offset)}, ${mm(paper.widthPt)} x ${mm(
+              paper.heightPt
+            )} mm sheet.`
+          );
+        } else {
+          log(
+            `Placed the picture "${filename}" on the paper: ${mm(paper.widthPt)} x ${mm(
+              paper.heightPt
+            )} mm (${Math.round(fitted.scale * 100)}% of the page), ${mm(
+              paper.insetPt
+            )} mm clear on every edge.`
+          );
+        }
+      } else {
+        log(
+          `Could not place "${filename}" on the paper as a PDF; printing it as an image.`
+        );
+      }
+    }
+
+    // A picture placed on the paper as a PDF must be opened as a PDF (the
+    // viewer prints it at 100 % of its page box); its file carries that name.
+    const outputFile =
+      printedAsPdf && isImage
+        ? path.join(tempDir, `${stamp}-document.pdf`)
+        : tempFile;
+    fs.writeFileSync(outputFile, printable);
+    tempFiles.push(outputFile);
 
     // An image file printed as it is comes out offset, cut and spilling onto a
     // second sheet: Chromium lays it out as a web page sized by this window.
-    let pageFile = tempFile;
-    if (isImage) {
+    let pageFile = outputFile;
+    if (isImage && !printedAsPdf) {
       pageFile = path.join(tempDir, `${stamp}-sheet.html`);
       const insetMm = mm(paper.insetPt);
-      fs.writeFileSync(pageFile, imageSheet(path.basename(tempFile), insetMm), "utf8");
+      fs.writeFileSync(pageFile, imageSheet(path.basename(outputFile), insetMm), "utf8");
       tempFiles.push(pageFile);
       log(`Printing "${filename}" as an image, ${insetMm} mm clear of the paper edge.`);
     }
@@ -669,7 +725,7 @@ export async function printDocument(file, options = {}) {
     }
     log(`Opened "${filename}" in ${Date.now() - startedAt} ms.`);
 
-    await waitForPrintableContent(printWin.webContents, isPdf, log);
+    await waitForPrintableContent(printWin.webContents, printedAsPdf, log);
     if (printWin.webContents.isCrashed()) {
       const err = new Error("The print window stopped before the document was printed");
       throw err;

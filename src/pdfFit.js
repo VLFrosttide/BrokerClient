@@ -31,6 +31,8 @@
 // this is the guard behind the store's own ceiling.
 export const MAX_PLACE_SCALE = 2;
 
+import { imageSize } from "./imageSize.js";
+
 /**
  * The sheet a page is printed on: the printer's paper, turned round for a
  * landscape page (the printer feeds the long side across).
@@ -172,6 +174,65 @@ export async function fitPdfToPaper(bytes, paper, options = {}) {
 
     const saved = await output.save();
     return { bytes: Buffer.from(saved), pages: pageCount, scale: smallest };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The picture, drawn onto a page of the printer's paper.
+ *
+ * A document delivered as a picture is placed the same way a PDF is: the
+ * picture's own size on paper is its pixels at the DPI the server rendered it
+ * at (its natural page box), and the page is fitted/placed by `fitPlan` /
+ * `placePlan` - so the broker's calibrated zoom and offset apply to pictures
+ * exactly as they do to PDFs. The result is a one-page PDF sized to the paper,
+ * which Chromium prints at 100 % like any other PDF.
+ *
+ * Returns null when the bytes are not a JPEG/PNG (pdf-lib embeds only those):
+ * the caller then prints the picture the way it always did.
+ *
+ * @param {Buffer} bytes
+ * @param {{widthPt: number, heightPt: number, insetPt: number}} paper
+ * @param {{scale?: number, offset?: {dx?: number, dy?: number}, dpi?: number}} [options]
+ * @returns {Promise<{bytes: Buffer, pages: number, scale: number}|null>}
+ */
+export async function fitImageToPaper(bytes, paper, options = {}) {
+  if (!bytes || !bytes.length) return null;
+  if (!paper || !(paper.widthPt > 0) || !(paper.heightPt > 0)) return null;
+  const size = imageSize(bytes);
+  if (!size) return null;
+  if (size.format !== "jpeg" && size.format !== "png") return null;
+
+  const dpi = Number(options.dpi) > 0 ? Number(options.dpi) : 200;
+  const page = {
+    width: (size.width * 72) / dpi,
+    height: (size.height * 72) / dpi,
+  };
+  const fixed = Number(options.scale);
+  const calibrated =
+    Number.isFinite(fixed) && fixed > 0 && fixed <= MAX_PLACE_SCALE ? fixed : null;
+  const offset = options.offset || null;
+
+  try {
+    const { PDFDocument } = await import("pdf-lib");
+    const output = await PDFDocument.create();
+    const plan = calibrated
+      ? placePlan(page, paper, calibrated, offset)
+      : fitPlan(page, paper);
+    const sheet = output.addPage([plan.widthPt, plan.heightPt]);
+    const picture =
+      size.format === "jpeg"
+        ? await output.embedJpg(bytes)
+        : await output.embedPng(bytes);
+    sheet.drawImage(picture, {
+      x: plan.x,
+      y: plan.y,
+      width: page.width * plan.scale,
+      height: page.height * plan.scale,
+    });
+    const saved = await output.save();
+    return { bytes: Buffer.from(saved), pages: 1, scale: plan.scale };
   } catch {
     return null;
   }

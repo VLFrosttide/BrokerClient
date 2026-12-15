@@ -235,6 +235,9 @@ async function printRequestDocument(request, document, row, stateNode, options =
       filename: file.filename || document.filename,
       mimeType: file.mimeType || document.mimeType,
       base64: file.base64,
+      // A picture document says how it was rendered: its pixels at this DPI are
+      // its natural size on paper (the print zoom needs it, src/print.js).
+      dpi: Number(file.dpi || document.dpi) || 0,
       printId,
     });
     if (result && result.code === "zoom-required") {

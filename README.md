@@ -184,6 +184,13 @@ own machine knows the zoom it should use:
   the document's own number (`BG/02/FI26200420` → `BG_02_FI26200420.pdf`), and
   `src/printZoom.js` matches `BG_02_FI` written with underscores, dashes,
   spaces, slashes or none at all. No particular file is special-cased.
+* The gate covers **pictures as well as PDFs**. The office's PDFs are delivered
+  to the broker as JPEG page pictures (`BG_02_FI26200420.jpg`); a picture of a
+  calibrated series goes through the same zoom: its natural size on paper is its
+  pixels at the DPI the document carries (`dpi`, 200 from the server), it is
+  placed by the same fit/place maths (`src/pdfFit.js` → `fitImageToPaper`) and
+  printed as a paper-sized PDF, so the saved zoom and offset apply to it exactly
+  as to a PDF. Pictures outside the series keep the image-sheet print below.
 * The **first** print of such a document does not print. It opens a window
   (`renderer/ZoomPage`, `src/zoomWindow.js`) that shows the document's content -
   text and graphics only, the page box itself is not drawn - over a blank sheet

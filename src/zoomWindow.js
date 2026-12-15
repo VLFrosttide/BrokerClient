@@ -111,10 +111,12 @@ export async function openZoomSetup(options) {
     dx: 0,
     dy: 0,
   };
+  const dpi = Number(options.dpi) > 0 ? Number(options.dpi) : 0;
   const preview = await buildPreview(options.bytes, {
     scale: start.zoom / 100,
     paper: options.paper,
     offset: { dx: start.dx, dy: start.dy },
+    dpi,
   });
   if (!preview) {
     try {
@@ -164,6 +166,7 @@ export async function openZoomSetup(options) {
     zoom: start.zoom,
     dx: start.dx,
     dy: start.dy,
+    dpi,
     counter,
     previewFile,
     onResult: options.onResult,
@@ -225,6 +228,7 @@ export async function previewZoom(webContents, payload) {
     scale: layout.zoom / 100,
     paper: current.paper,
     offset: { dx: layout.dx, dy: layout.dy },
+    dpi: current.dpi,
   });
   if (!preview) {
     return { ok: false, error: "The preview could not be built for this document" };
