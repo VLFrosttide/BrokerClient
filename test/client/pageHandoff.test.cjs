@@ -23,6 +23,7 @@ vm.runInContext(
 );
 const {
   storeRequestPageTarget,
+  storePolicyPageTarget,
   takeRequestPageTarget,
   clearRequestPageTarget,
   storeFlashToast,
@@ -117,6 +118,21 @@ check("a new request clears an old target", () => {
   storeRequestPageTarget(9, storage);
   clearRequestPageTarget(storage);
   eq(takeRequestPageTarget(storage), null);
+});
+
+check("an email policy travels by its blanc number, with its origin", () => {
+  const storage = fakeStorage();
+  eq(storePolicyPageTarget("174505", { origin: "history" }, storage), true);
+  eq(storage.getItem(REQUEST_TARGET_KEY), JSON.stringify({ policy: "174505", origin: "history" }));
+  eq(takeRequestPageTarget(storage), { policy: "174505", origin: "history" });
+  eq(takeRequestPageTarget(storage), null, "shown once");
+});
+
+check("a blank policy blanc is never stored", () => {
+  const storage = fakeStorage();
+  eq(storePolicyPageTarget("", storage), false);
+  eq(storePolicyPageTarget("   ", storage), false);
+  eq(storage.data.size, 0);
 });
 
 check("the toast travels as a key, so the next page translates it", () => {

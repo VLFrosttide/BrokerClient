@@ -212,7 +212,15 @@ function requestPrint(payload) {
  * @returns {Promise<{filename?: string, mimeType?: string, base64?: string, dpi?: number}>}
  */
 async function fetchRequestDocument(request, document) {
-  const data = await api(`/client/requests/${request.id}/documents/${document.id}`);
+  // An email policy's files live under its blanc number; a request's under its
+  // id. Both endpoints are session-scoped on the server.
+  const path =
+    request && request.policyBlancNumber
+      ? `/client/insurances/${encodeURIComponent(
+          request.policyBlancNumber
+        )}/documents/${document.id}`
+      : `/client/requests/${request.id}/documents/${document.id}`;
+  const data = await api(path);
   const file = data && data.document;
   if (!file) throw new Error("The document could not be read");
   return file;

@@ -197,6 +197,7 @@ const I18N = {
       "Showing the newest {n} — narrow the dates to see the rest.",
     "history.empty": "No policies match this search.",
     "history.openRequestHint": "Open the stored request",
+    "history.openEmailHint": "Open this policy's files",
     "history.archivedHint": "The request is in permanent storage",
     "history.archivedTitle": "Request in permanent storage",
     "history.archivedBody":
@@ -355,6 +356,78 @@ const I18N = {
     "requests.fields.seats": "Number of seats",
     "requests.fields.doors": "Number of doors",
     "requests.fields.alarm": "Alarm",
+    // The labels of the fixed dropdown options. The values stay the office's
+    // own wording; only what the broker reads changes with the language.
+    "requests.options.duration.days15": "15 days",
+    "requests.options.duration.month1": "1 month",
+    "requests.options.duration.months3": "3 months",
+    "requests.options.vehicleType.automobile": "Car",
+    "requests.options.vehicleType.motor": "Motorcycle",
+    "requests.options.vehicleType.bus": "Bus",
+    "requests.options.vehicleType.trailer": "Trailer",
+    "requests.options.alarm.yes": "Yes",
+    "requests.options.alarm.no": "No",
+    "requests.options.otherMake": "Other ...",
+    "requests.options.otherModel": "Other ...",
+    "requests.options.volumeType.carsUpTo1200": "Cars up to 1200 cc",
+    "requests.options.volumeType.cars1201to1300": "Cars 1201–1300 cc",
+    "requests.options.volumeType.cars1301to1400": "Cars 1301–1400 cc",
+    "requests.options.volumeType.cars1401to1500": "Cars 1401–1500 cc",
+    "requests.options.volumeType.cars1501to1600": "Cars 1501–1600 cc",
+    "requests.options.volumeType.cars1601to1800": "Cars 1601–1800 cc",
+    "requests.options.volumeType.cars1801to2000": "Cars 1801–2000 cc",
+    "requests.options.volumeType.cars2001to2500": "Cars 2001–2500 cc",
+    "requests.options.volumeType.carsOver2501": "Cars over 2501 cc",
+    "requests.options.volumeType.motorcyclesUpTo350": "Motorcycles, mopeds up to 350 cc",
+    "requests.options.volumeType.motorcyclesOver350": "Motorcycles over 350 cc",
+    "requests.options.volumeType.trucksUpTo1_5": "Trucks with payload up to 1.5 t",
+    "requests.options.volumeType.trucks1_5To2_5": "Trucks with payload 1.5–2.5 t",
+    "requests.options.volumeType.trucks2_5To3_5": "Trucks with payload 2.5–3.5 t",
+    "requests.options.volumeType.trucks3_5To5": "Trucks with payload 3.5–5 t",
+    "requests.options.volumeType.trucks5To10": "Trucks with payload 5–10 t",
+    "requests.options.volumeType.trucks10To20": "Trucks with payload 10–20 t",
+    "requests.options.volumeType.trucksOver20": "Trucks with payload over 20 t",
+    "requests.options.volumeType.tractorUnits": "Tractor units without coupling devices",
+    "requests.options.volumeType.trailers": "Trailers",
+    "requests.options.volumeType.carsOver7BusesUpTo20":
+      "Cars over 7 seats and buses up to 20 seats",
+    "requests.options.volumeType.buses20To40": "Buses over 20 up to 40 seats",
+    "requests.options.volumeType.busesOver40": "Buses over 40 seats",
+    "requests.options.volumeType.trolleybusesTrams": "Trolleybuses, trams",
+    "requests.options.volumeType.constructionMachinery": "Construction machinery",
+    "requests.options.coupe.none": "- none -",
+    "requests.options.coupe.van": "Van",
+    "requests.options.coupe.convertible": "Convertible",
+    "requests.options.coupe.hearse": "Hearse",
+    "requests.options.coupe.estate": "Estate",
+    "requests.options.coupe.coupe": "Coupé",
+    "requests.options.coupe.limousine": "Limousine",
+    "requests.options.coupe.ambulance": "Ambulance",
+    "requests.options.coupe.minivan": "Minivan",
+    "requests.options.coupe.pickup": "Pickup",
+    "requests.options.coupe.sedan": "Sedan",
+    "requests.options.coupe.hatchback": "Hatchback",
+    "requests.options.vehicleKind.carUpTo120": "Car up to 120 kW",
+    "requests.options.vehicleKind.carOver120": "Car over 120 kW",
+    "requests.options.vehicleKind.minibusesUpTo3_5":
+      "Minibuses and light trucks up to 3.5 t",
+    "requests.options.vehicleKind.mopedsMotorcyclesAtv":
+      "Mopeds, motorcycles, ATVs",
+    "requests.options.vehicleKind.luggageCampingTrailers":
+      "Luggage and camping trailers",
+    "requests.options.vehicleKind.trucks3_5To20": "Trucks 3.5–20 t",
+    "requests.options.vehicleKind.trucksOver20": "Trucks over 20 t",
+    "requests.options.vehicleKind.tractorUnit":
+      "Tractor unit without coupling devices",
+    "requests.options.vehicleKind.truckTrailersUpTo10": "Truck trailers up to 10 t",
+    "requests.options.vehicleKind.truckTrailersOver10": "Truck trailers over 10 t",
+    "requests.options.vehicleKind.busesUpTo20": "Buses up to 20 seats",
+    "requests.options.vehicleKind.buses20To40": "Buses 20–40 seats",
+    "requests.options.vehicleKind.busesOver40": "Buses over 40 seats",
+    "requests.options.vehicleKind.trolleybuses": "Trolleybuses",
+    "requests.options.vehicleKind.internalTransport": "Internal factory transport",
+    "requests.options.vehicleKind.constructionAgriculture":
+      "Construction and agricultural machinery",
     // The two request modes.
     "requests.mode.title": "Request mode",
     "requests.mode.express": "Express request",
@@ -427,6 +500,9 @@ const I18N = {
 
     "requests.documents": "Documents",
     "requests.noDocuments": "No documents yet.",
+    "requests.emailPolicyNote":
+      "This policy was ordered by email. Its details and files are shown below.",
+    "requests.emailPolicyGone": "This policy no longer exists.",
     "requests.print": "Print",
     "requests.printing": "Printing…",
     "requests.printed": "Sent to the printer",
@@ -710,6 +786,7 @@ const I18N = {
       "Показани са най-новите {n} — стеснете датите, за да видите останалите.",
     "history.empty": "Няма полици по това търсене.",
     "history.openRequestHint": "Отвори запазената заявка",
+    "history.openEmailHint": "Отвори файловете на полицата",
     "history.archivedHint": "Заявката е в постоянно хранилище",
     "history.archivedTitle": "Заявка в постоянно хранилище",
     "history.archivedBody":
@@ -868,6 +945,92 @@ const I18N = {
     "requests.fields.seats": "Брой места",
     "requests.fields.doors": "Брой врати",
     "requests.fields.alarm": "Аларма",
+    // Надписите на опциите във фиксираните падащи менюта. Стойностите си остават
+    // думите на офиса/портала; превежда се само каквото вижда брокерът.
+    "requests.options.duration.days15": "15 дена",
+    "requests.options.duration.month1": "1 месец",
+    "requests.options.duration.months3": "3 месеца",
+    "requests.options.vehicleType.automobile": "Автомобил",
+    "requests.options.vehicleType.motor": "Мотоциклет",
+    "requests.options.vehicleType.bus": "Автобус",
+    "requests.options.vehicleType.trailer": "Ремарке",
+    "requests.options.alarm.yes": "Да",
+    "requests.options.alarm.no": "Не",
+    "requests.options.otherMake": "Друга ...",
+    "requests.options.otherModel": "Друг ...",
+    "requests.options.volumeType.carsUpTo1200": "Леки автомобили до 1200 см3",
+    "requests.options.volumeType.cars1201to1300": "Леки автомобили от 1201 см3 до 1300 см3",
+    "requests.options.volumeType.cars1301to1400": "Леки автомобили от 1301 см3 до 1400 см3",
+    "requests.options.volumeType.cars1401to1500": "Леки автомобили от 1401 см3 до 1500 см3",
+    "requests.options.volumeType.cars1501to1600": "Леки автомобили от 1501 см3 до 1600 см3",
+    "requests.options.volumeType.cars1601to1800": "Леки автомобили от 1601 см3 до 1800 см3",
+    "requests.options.volumeType.cars1801to2000": "Леки автомобили от 1801 см3 до 2000 см3",
+    "requests.options.volumeType.cars2001to2500": "Леки автомобили от 2001 см3 до 2500 см3",
+    "requests.options.volumeType.carsOver2501": "Леки автомобили над 2501 см3",
+    "requests.options.volumeType.motorcyclesUpTo350":
+      "Мотоциклети, мотопеди до 350 куб.см",
+    "requests.options.volumeType.motorcyclesOver350":
+      "МОТОЦИКЛЕТИ над 350 куб.см",
+    "requests.options.volumeType.trucksUpTo1_5":
+      "Товарни автомобили с товароносимост до 1.5 т.",
+    "requests.options.volumeType.trucks1_5To2_5":
+      "Товарни автомобили с товароносимост от 1.5 т. до 2.5 т.",
+    "requests.options.volumeType.trucks2_5To3_5":
+      "Товарни автомобили с товароносимост от 2.5 т. до 3.5 т.",
+    "requests.options.volumeType.trucks3_5To5":
+      "Товарни автомобили с товароносимост от 3.5 т. до 5 т.",
+    "requests.options.volumeType.trucks5To10":
+      "Товарни автомобили с товароносимост от 5 т. до 10 т.",
+    "requests.options.volumeType.trucks10To20":
+      "Товарни автомобили с товароносимост от 10 т. до 20 т.",
+    "requests.options.volumeType.trucksOver20":
+      "Товарни автомобили с товароносимост над 20 т.",
+    "requests.options.volumeType.tractorUnits":
+      "СЕДЛОВИ ВЛЕКАЧИ БЕЗ ПРИКАЧНИ УСТРОЙСТВА",
+    "requests.options.volumeType.trailers": "Ремаркета",
+    "requests.options.volumeType.carsOver7BusesUpTo20":
+      "Леки автомобили над 7 места и автобуси до 20 места",
+    "requests.options.volumeType.buses20To40": "Автобуси над 20 места до 40 места",
+    "requests.options.volumeType.busesOver40": "Автобуси над 40 места",
+    "requests.options.volumeType.trolleybusesTrams": "Тролейбуси, трамвай",
+    "requests.options.volumeType.constructionMachinery": "Строителна техника",
+    "requests.options.coupe.none": "- няма -",
+    "requests.options.coupe.van": "Ван",
+    "requests.options.coupe.convertible": "Кабрио",
+    "requests.options.coupe.hearse": "Катафалка",
+    "requests.options.coupe.estate": "Комби",
+    "requests.options.coupe.coupe": "Купе",
+    "requests.options.coupe.limousine": "Лимузина",
+    "requests.options.coupe.ambulance": "Линейка",
+    "requests.options.coupe.minivan": "Миниван",
+    "requests.options.coupe.pickup": "Пикап",
+    "requests.options.coupe.sedan": "Седан",
+    "requests.options.coupe.hatchback": "Хечбек",
+    "requests.options.vehicleKind.carUpTo120": "Лек автомобил до 120 Kw",
+    "requests.options.vehicleKind.carOver120": "Лек автомобил над 120 Kw",
+    "requests.options.vehicleKind.minibusesUpTo3_5":
+      "Микробуси и ЛТ автомобили до 3.5 тона",
+    "requests.options.vehicleKind.mopedsMotorcyclesAtv":
+      "Мотопеди, мотоциклети, АТВ",
+    "requests.options.vehicleKind.luggageCampingTrailers":
+      "Багажни и къмпинг ремаркета",
+    "requests.options.vehicleKind.trucks3_5To20":
+      "Товарни автомобили до 3.5 - 20 тона",
+    "requests.options.vehicleKind.trucksOver20":
+      "Товарни автомобили над 20 тона",
+    "requests.options.vehicleKind.tractorUnit":
+      "Седлови влекач без прикач. у-ства",
+    "requests.options.vehicleKind.truckTrailersUpTo10":
+      "Товарни ремаркета до 10 тона",
+    "requests.options.vehicleKind.truckTrailersOver10":
+      "Товарни ремаркета над 10 тона",
+    "requests.options.vehicleKind.busesUpTo20": "Автобуси до 10 - 20 места",
+    "requests.options.vehicleKind.buses20To40": "Автобуси над 20 - 40 места",
+    "requests.options.vehicleKind.busesOver40": "Автобуси над 40 места",
+    "requests.options.vehicleKind.trolleybuses": "Тролейбуси",
+    "requests.options.vehicleKind.internalTransport": "Вътрешно заводски транспорт",
+    "requests.options.vehicleKind.constructionAgriculture":
+      "Строителна и земеделска техн.",
     // Двата режима на заявката.
     "requests.mode.title": "Режим на заявката",
     "requests.mode.express": "Експресна заявка",
@@ -941,6 +1104,9 @@ const I18N = {
 
     "requests.documents": "Документи",
     "requests.noDocuments": "Все още няма документи.",
+    "requests.emailPolicyNote":
+      "Тази полица е заявена по имейл. Данните и файловете ѝ са показани по-долу.",
+    "requests.emailPolicyGone": "Тази полица вече не съществува.",
     "requests.print": "Печат",
     "requests.printing": "Печат…",
     "requests.printed": "Изпратено към принтера",
@@ -1226,6 +1392,7 @@ const I18N = {
       "En yeni {n} kayıt gösteriliyor — kalanını görmek için tarihleri daraltın.",
     "history.empty": "Bu aramaya uyan poliçe yok.",
     "history.openRequestHint": "Kayıtlı talebi aç",
+    "history.openEmailHint": "Bu poliçenin dosyalarını aç",
     "history.archivedHint": "Talep kalıcı depolamada",
     "history.archivedTitle": "Talep kalıcı depolamada",
     "history.archivedBody":
@@ -1383,6 +1550,84 @@ const I18N = {
     "requests.fields.seats": "Koltuk sayısı",
     "requests.fields.doors": "Kapı sayısı",
     "requests.fields.alarm": "Alarm",
+    // Sabit açılır listelerin seçenek etiketleri. Değerler ofisin/portalın kendi
+    // ifadeleri olarak kalır; yalnızca brokerin gördüğü etiket dile göre değişir.
+    "requests.options.duration.days15": "15 gün",
+    "requests.options.duration.month1": "1 ay",
+    "requests.options.duration.months3": "3 ay",
+    "requests.options.vehicleType.automobile": "Otomobil",
+    "requests.options.vehicleType.motor": "Motosiklet",
+    "requests.options.vehicleType.bus": "Otobüs",
+    "requests.options.vehicleType.trailer": "Römork",
+    "requests.options.alarm.yes": "Evet",
+    "requests.options.alarm.no": "Hayır",
+    "requests.options.otherMake": "Diğer ...",
+    "requests.options.otherModel": "Diğer ...",
+    "requests.options.volumeType.carsUpTo1200": "1200 cc'ye kadar otomobiller",
+    "requests.options.volumeType.cars1201to1300": "1201–1300 cc otomobiller",
+    "requests.options.volumeType.cars1301to1400": "1301–1400 cc otomobiller",
+    "requests.options.volumeType.cars1401to1500": "1401–1500 cc otomobiller",
+    "requests.options.volumeType.cars1501to1600": "1501–1600 cc otomobiller",
+    "requests.options.volumeType.cars1601to1800": "1601–1800 cc otomobiller",
+    "requests.options.volumeType.cars1801to2000": "1801–2000 cc otomobiller",
+    "requests.options.volumeType.cars2001to2500": "2001–2500 cc otomobiller",
+    "requests.options.volumeType.carsOver2501": "2501 cc üzeri otomobiller",
+    "requests.options.volumeType.motorcyclesUpTo350":
+      "350 cc'ye kadar motosiklet, moped",
+    "requests.options.volumeType.motorcyclesOver350": "350 cc üzeri motosikletler",
+    "requests.options.volumeType.trucksUpTo1_5":
+      "1,5 tona kadar yük kapasiteli kamyonlar",
+    "requests.options.volumeType.trucks1_5To2_5":
+      "1,5–2,5 ton yük kapasiteli kamyonlar",
+    "requests.options.volumeType.trucks2_5To3_5":
+      "2,5–3,5 ton yük kapasiteli kamyonlar",
+    "requests.options.volumeType.trucks3_5To5": "3,5–5 ton yük kapasiteli kamyonlar",
+    "requests.options.volumeType.trucks5To10": "5–10 ton yük kapasiteli kamyonlar",
+    "requests.options.volumeType.trucks10To20": "10–20 ton yük kapasiteli kamyonlar",
+    "requests.options.volumeType.trucksOver20":
+      "20 ton üzeri yük kapasiteli kamyonlar",
+    "requests.options.volumeType.tractorUnits": "Çeki düzeni olmayan çekiciler",
+    "requests.options.volumeType.trailers": "Römorklar",
+    "requests.options.volumeType.carsOver7BusesUpTo20":
+      "7 koltuk üzeri otomobiller ve 20 koltuk'a kadar otobüsler",
+    "requests.options.volumeType.buses20To40": "20–40 koltuklu otobüsler",
+    "requests.options.volumeType.busesOver40": "40 koltuk üzeri otobüsler",
+    "requests.options.volumeType.trolleybusesTrams": "Troleybüsler, tramvaylar",
+    "requests.options.volumeType.constructionMachinery": "İnşaat makineleri",
+    "requests.options.coupe.none": "- yok -",
+    "requests.options.coupe.van": "Van",
+    "requests.options.coupe.convertible": "Cabrio",
+    "requests.options.coupe.hearse": "Cenaze aracı",
+    "requests.options.coupe.estate": "Station wagon",
+    "requests.options.coupe.coupe": "Coupe",
+    "requests.options.coupe.limousine": "Limuzin",
+    "requests.options.coupe.ambulance": "Ambulans",
+    "requests.options.coupe.minivan": "Minivan",
+    "requests.options.coupe.pickup": "Pickup",
+    "requests.options.coupe.sedan": "Sedan",
+    "requests.options.coupe.hatchback": "Hatchback",
+    "requests.options.vehicleKind.carUpTo120": "120 kW'a kadar otomobil",
+    "requests.options.vehicleKind.carOver120": "120 kW üzeri otomobil",
+    "requests.options.vehicleKind.minibusesUpTo3_5":
+      "3,5 tona kadar minibüs ve hafif kamyonlar",
+    "requests.options.vehicleKind.mopedsMotorcyclesAtv":
+      "Mopedler, motosikletler, ATV'ler",
+    "requests.options.vehicleKind.luggageCampingTrailers":
+      "Bagaj ve kamp römorkları",
+    "requests.options.vehicleKind.trucks3_5To20": "3,5–20 ton kamyonlar",
+    "requests.options.vehicleKind.trucksOver20": "20 ton üzeri kamyonlar",
+    "requests.options.vehicleKind.tractorUnit": "Çeki düzeni olmayan çekici",
+    "requests.options.vehicleKind.truckTrailersUpTo10":
+      "10 tona kadar kamyon römorkları",
+    "requests.options.vehicleKind.truckTrailersOver10":
+      "10 ton üzeri kamyon römorkları",
+    "requests.options.vehicleKind.busesUpTo20": "20 koltuk'a kadar otobüsler",
+    "requests.options.vehicleKind.buses20To40": "20–40 koltuklu otobüsler",
+    "requests.options.vehicleKind.busesOver40": "40 koltuk üzeri otobüsler",
+    "requests.options.vehicleKind.trolleybuses": "Troleybüsler",
+    "requests.options.vehicleKind.internalTransport": "Fabrika içi taşıma",
+    "requests.options.vehicleKind.constructionAgriculture":
+      "İnşaat ve tarım makineleri",
     "requests.mode.title": "Talep modu",
     "requests.mode.express": "Ekspres talep",
     "requests.mode.expressHint": "daha hızlı işlem",
@@ -1454,6 +1699,9 @@ const I18N = {
 
     "requests.documents": "Belgeler",
     "requests.noDocuments": "Henüz belge yok.",
+    "requests.emailPolicyNote":
+      "Bu poliçe e-posta ile istendi. Bilgileri ve dosyaları aşağıda gösteriliyor.",
+    "requests.emailPolicyGone": "Bu poliçe artık mevcut değil.",
     "requests.print": "Yazdır",
     "requests.printing": "Yazdırılıyor…",
     "requests.printed": "Yazıcıya gönderildi",

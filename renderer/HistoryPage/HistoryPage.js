@@ -566,18 +566,27 @@ function historyTable() {
       class: historyRowAnnulled(entry) ? "history-row-annulled" : "",
     });
     const requestId = Number(entry && entry.RequestId);
-    if (Number.isInteger(requestId) && requestId > 0) {
-      const archived = Number(entry && entry.RequestArchived) === 1;
+    const hasRequest = Number.isInteger(requestId) && requestId > 0;
+    // An email policy (FromClientRequest = 0) has no stored client request, so
+    // there is no RequestId to open; its files and details are opened by blanc
+    // number instead (GET /client/insurances/:blancNumber).
+    const blancNumber = String((entry && entry.BlancNumber) || "").trim();
+    const emailPolicy = !hasRequest && blancNumber && historyRowSource(entry) === "email";
+    if (hasRequest || emailPolicy) {
+      const archived = hasRequest && Number(entry && entry.RequestArchived) === 1;
+      const hint = archived
+        ? t("history.archivedHint")
+        : hasRequest
+          ? t("history.openRequestHint")
+          : t("history.openEmailHint");
       tr.classList.add("is-openable");
       if (archived) tr.classList.add("is-archived");
       tr.tabIndex = 0;
       tr.setAttribute("role", "button");
-      tr.title = archived ? t("history.archivedHint") : t("history.openRequestHint");
+      tr.title = hint;
       tr.setAttribute(
         "aria-label",
-        `${archived ? t("history.archivedHint") : t("history.openRequestHint")}: ${
-          entry.PolicyNumber || entry.BlancNumber || ""
-        }`.trim()
+        `${hint}: ${entry.PolicyNumber || entry.BlancNumber || ""}`.trim()
       );
       tr.addEventListener("click", () => openHistoryRequest(entry));
       tr.addEventListener("keydown", (event) => {
@@ -617,20 +626,32 @@ function historyTable() {
  * in `state.rows`.
  */
 /**
- * Open the stored request of one policy - or explain why there is nothing to
- * open.
+ * Open the stored request of one policy - or, for an email policy, the policy
+ * itself with its files - or explain why there is nothing to open.
  *
  * A live request goes to its own page, which re-reads it from the server (the
  * source of truth) and shows its files for review / re-print. An archived one
  * gets a persistent notice instead: its files are in permanent storage and the
- * app cannot show them. A policy that never came from a client request (an
- * email, a walk-in) says so.
+ * app cannot show them. An email policy has no RequestId but its files are
+ * stored under its blanc number, so the same page opens it by blanc. A policy
+ * that never came from a client request or an email says so.
  *
  * @param {Object} row  One policy as GET /client/insurances returned it.
  */
 function openHistoryRequest(row) {
   const id = Number(row && row.RequestId);
-  if (!Number.isInteger(id) || id <= 0) {
+  const hasRequest = Number.isInteger(id) && id > 0;
+  if (!hasRequest) {
+    const blancNumber = String((row && row.BlancNumber) || "").trim();
+    if (blancNumber && historyRowSource(row) === "email") {
+      state.notice = null;
+      if (!storePolicyPageTarget(blancNumber, { origin: "history" })) {
+        toast(t("history.pageUnavailable"), "error");
+        return;
+      }
+      loadBrokerPage(REQUEST_PAGE);
+      return;
+    }
     if (state.notice) {
       state.notice = null;
       refreshResults();

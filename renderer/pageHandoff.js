@@ -69,11 +69,47 @@ function storeRequestPageTarget(id, options, storage) {
 }
 
 /**
- * The request the page was opened for, or null. Cleared as it is read, so a
- * reload of the page cannot reopen a request the broker has left.
+ * Remember which POLICY the request page must open (an email policy of the
+ * History tab, which has no stored client request id).
+ *
+ * The policy is named by its blanc number; the request page re-reads it from
+ * the session-scoped server, exactly as it re-reads a request by id.
+ *
+ * @param {string|number} blancNumber
+ * @param {{origin?: string}|Object} [options]
+ * @param {Object} [storage]
+ * @returns {boolean} whether it was stored.
+ */
+function storePolicyPageTarget(blancNumber, options, storage) {
+  let opts = options;
+  let store = storage;
+  if (options && typeof options.setItem === "function") {
+    store = options;
+    opts = {};
+  }
+  const target = handoffStorage(store);
+  const blanc =
+    blancNumber === undefined || blancNumber === null
+      ? ""
+      : String(blancNumber).trim().slice(0, 45);
+  if (!target || !blanc) return false;
+  const payload = { policy: blanc };
+  const origin = opts && typeof opts.origin === "string" ? opts.origin.trim() : "";
+  if (origin) payload.origin = origin;
+  try {
+    target.setItem(REQUEST_TARGET_KEY, JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The request (or email policy) the page was opened for, or null. Cleared as it
+ * is read, so a reload of the page cannot reopen it.
  *
  * @param {Object} [storage]
- * @returns {{id: number, origin?: string}|null}
+ * @returns {{id: number, origin?: string}|{policy: string, origin?: string}|null}
  */
 function takeRequestPageTarget(storage) {
   const store = handoffStorage(storage);
@@ -88,11 +124,16 @@ function takeRequestPageTarget(storage) {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw);
-    const id = Number(parsed && parsed.id);
-    if (!Number.isInteger(id) || id <= 0) return null;
     const origin =
       parsed && typeof parsed.origin === "string" ? parsed.origin.trim() : "";
-    return origin ? { id, origin } : { id };
+    const id = Number(parsed && parsed.id);
+    if (Number.isInteger(id) && id > 0) {
+      return origin ? { id, origin } : { id };
+    }
+    const policy =
+      parsed && typeof parsed.policy === "string" ? parsed.policy.trim() : "";
+    if (policy) return origin ? { policy, origin } : { policy };
+    return null;
   } catch {
     return null;
   }

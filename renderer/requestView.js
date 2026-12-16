@@ -127,25 +127,30 @@ function requestStatusBadges(request, options) {
 function requestFactsList(request) {
   const fields = (request && request.fields) || {};
   const rows = [
-    ["requests.fields.blancNumber", fields.blancNumber],
-    ["requests.fields.carNumber", fields.carNumber],
-    ["requests.fields.vehicleType", fields.vehicleType],
+    ["blancNumber", "requests.fields.blancNumber", fields.blancNumber],
+    ["carNumber", "requests.fields.carNumber", fields.carNumber],
+    ["vehicleType", "requests.fields.vehicleType", fields.vehicleType],
     [
+      "startDate",
       "requests.fields.startDate",
       fields.startDate ? requestDayDisplay(fields.startDate) : "",
     ],
-    ["requests.fields.duration", fields.duration],
+    ["duration", "requests.fields.duration", fields.duration],
   ];
   const filled = rows.filter(
-    ([, value]) => value !== null && value !== undefined && value !== ""
+    ([, , value]) => value !== null && value !== undefined && value !== ""
   );
   if (filled.length === 0) return null;
 
   const list = el("dl", null, { class: "request-facts" });
-  for (const [key, value] of filled) {
+  for (const [fieldKey, labelKey, value] of filled) {
+    const shown =
+      typeof requestFieldDisplayValue === "function"
+        ? requestFieldDisplayValue(fieldKey, value)
+        : String(value);
     const fact = el("div", null, { class: "request-fact" });
-    fact.appendChild(el("dt", t(key)));
-    fact.appendChild(el("dd", String(value)));
+    fact.appendChild(el("dt", t(labelKey)));
+    fact.appendChild(el("dd", shown));
     list.appendChild(fact);
   }
   return list;

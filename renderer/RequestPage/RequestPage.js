@@ -48,6 +48,14 @@ const state = {
   // Where the page was opened from: "requests" (the board) or "history".
   // The Back button returns there.
   origin: "requests",
+  // An EMAIL policy of the History tab: a policy the office wrote without a
+  // stored client request. It has no /client/requests/:id, so the page opens it
+  // by its blanc number and shows its details and files read-only.
+  policy: null,
+  policyDocuments: [],
+  // The blanc number the page was asked to open, so the heading can name it
+  // while it loads (and if it turns out to be gone).
+  policyBlancNumber: "",
   // The request has been moved to permanent storage: the server answered 410
   // and there is nothing to show but the explanation.
   archived: null,
@@ -337,6 +345,37 @@ async function loadRequest(id) {
   }
 }
 
+/**
+ * Load one of this broker's policies by its blanc number - the History tab's
+ * email policies (a policy without a stored client request).
+ *
+ * The endpoint is session-scoped (GET /client/insurances/:blancNumber): the
+ * policy's details and the files stored for it come together, read-only.
+ */
+async function loadPolicy(blancNumber) {
+  state.loading = true;
+  state.error = "";
+  state.policy = null;
+  state.policyDocuments = [];
+  state.policyBlancNumber = String(blancNumber || "").trim();
+  render();
+  try {
+    const data = await api(`/client/insurances/${encodeURIComponent(blancNumber)}`);
+    state.policy = data && data.policy ? data.policy : null;
+    state.policyDocuments = Array.isArray(data && data.documents) ? data.documents : [];
+    if (!state.policy) throw new Error(t("requests.emailPolicyGone"));
+  } catch (err) {
+    console.error("Failed to load the policy:", err);
+    const gone = err && err.status === 404;
+    state.error = gone
+      ? t("requests.emailPolicyGone")
+      : (err && err.message) || t("serverError");
+  } finally {
+    state.loading = false;
+    render();
+  }
+}
+
 // Re-read the request after an action that changed it (a reply, a cancel), so
 // the page shows what the server now has.
 async function reloadRequest() {
@@ -390,14 +429,19 @@ function render() {
 
   const heading = el("div", null, { class: "page-heading" });
   const request = state.request;
+  const policy = state.policy;
   heading.appendChild(
     el(
       "h2",
       state.archived
         ? t("requests.archivedTitle")
-        : request
-          ? requestTitle(request)
-          : t("requests.new"),
+        : policy
+          ? policyTitle(policy)
+          : state.mode === "policy" && state.policyBlancNumber
+            ? `${t("history.columns.blanc")} ${state.policyBlancNumber}`
+            : request
+              ? requestTitle(request)
+              : t("requests.new"),
       { class: "request-page-title" }
     )
   );
@@ -428,6 +472,13 @@ function render() {
     const retry = el("button", t("retry"), { class: "secondary small", type: "button" });
     retry.addEventListener("click", () => goBack());
     body.appendChild(retry);
+    return;
+  }
+
+  // An email policy has no request form, conversation or actions: it is the
+  // policy's details and its files, read-only.
+  if (policy) {
+    body.appendChild(emailPolicyView(policy));
     return;
   }
 
@@ -538,6 +589,119 @@ function archivedNotice(info) {
 }
 
 // ---------------------------------------------------------------------------
+// An email policy (opened from History)
+// ---------------------------------------------------------------------------
+// The office can write a policy for an enquiry that came by email instead of a
+// client request. It has no RequestId, but its files are stored under the same
+// blanc number, so GET /client/insurances/:blancNumber opens it read-only.
+
+/** The heading of an email policy: its policy number (or the blanc). */
+function policyTitle(policy) {
+  const number = String((policy && policy.PolicyNumber) || "").trim();
+  const blanc = String((policy && policy.BlancNumber) || "").trim();
+  if (number) return `${t("history.columns.policy")} ${number}`;
+  if (blanc) return `${t("history.columns.blanc")} ${blanc}`;
+  return t("history.title");
+}
+
+/** The stored duration (days) as the translated duration option. */
+function policyDurationDisplay(value) {
+  const days = Number(value);
+  if (days === 15) {
+    return requestOptionLabel("requests.options.duration.days15", "15 дена");
+  }
+  if (days === 30) {
+    return requestOptionLabel("requests.options.duration.month1", "1 месец");
+  }
+  if (days === 90) {
+    return requestOptionLabel("requests.options.duration.months3", "3 месеца");
+  }
+  if (Number.isFinite(days) && days > 0) return String(days);
+  return value ? String(value) : "";
+}
+
+/** A policy's payment type in the broker's language. */
+function policyPaymentLabel(value) {
+  const text = String(value === undefined || value === null ? "" : value).trim();
+  if (text.toLowerCase() === "cash") return t("history.payment.Cash");
+  if (text.toLowerCase() === "card") return t("history.payment.Card");
+  if (text.toLowerCase() === "broker") return t("history.payment.Broker");
+  return text || t("history.payment.other");
+}
+
+/** The email policy read-only: its details and the files stored for it. */
+function emailPolicyView(policy) {
+  const host = el("div", null, { class: "request-readonly" });
+  host.appendChild(
+    el("p", t("requests.emailPolicyNote"), { class: "request-edit-note" })
+  );
+
+  host.appendChild(el("h3", t("requests.fields.title")));
+  const list = el("dl", null, { class: "request-field-list" });
+  const add = (labelKey, value) => {
+    const text = value === undefined || value === null ? "" : String(value).trim();
+    if (!text) return;
+    list.appendChild(el("dt", t(labelKey)));
+    list.appendChild(el("dd", text));
+  };
+  add("history.columns.policy", policy.PolicyNumber);
+  add("history.columns.blanc", policy.BlancNumber);
+  add("history.columns.car", policy.CarNumber);
+  add(
+    "requests.fields.vehicleType",
+    requestFieldDisplayValue("vehicleType", policy.Otomobil)
+  );
+  add(
+    "requests.fields.startDate",
+    policy.StartDate ? requestDayDisplay(policy.StartDate) : ""
+  );
+  add("requests.fields.duration", policyDurationDisplay(policy.Duration));
+  add(
+    "history.columns.date",
+    policy.CreationDate ? formatDateTime(policy.CreationDate) : ""
+  );
+  add("history.columns.payment", policyPaymentLabel(policy.PaymentType));
+  if (policy.Price !== null && policy.Price !== undefined && policy.Price !== "") {
+    add(
+      "history.columns.price",
+      typeof formatEuro === "function"
+        ? formatEuro(policy.Price, getLang())
+        : `${policy.Price} ${policy.CurrencyType || ""}`.trim()
+    );
+  }
+  list.appendChild(el("dt", t("history.columns.status")));
+  list.appendChild(
+    el(
+      "dd",
+      t(
+        Number(policy.Annulled) === 1
+          ? "history.statusAnnulled"
+          : "history.statusLive"
+      )
+    )
+  );
+  host.appendChild(list);
+
+  const documents = Array.isArray(state.policyDocuments) ? state.policyDocuments : [];
+  if (documents.length === 0) {
+    host.appendChild(el("p", t("requests.noDocuments"), { class: "muted" }));
+    return host;
+  }
+  const docsHost = el("div", null, { class: "request-docs-block" });
+  docsHost.appendChild(el("h3", t("requests.documents")));
+  const policyRequest = {
+    id: `policy-${String(policy.BlancNumber || "").trim()}`,
+    policyBlancNumber: String(policy.BlancNumber || "").trim(),
+    // Not "approved": printing an email policy's file never moves a request.
+    status: "",
+    documents,
+  };
+  docsHost.appendChild(documentList(policyRequest, documents));
+  host.appendChild(docsHost);
+  return host;
+}
+
+// ---------------------------------------------------------------------------
 // The read-only view of a request
 // ---------------------------------------------------------------------------
 
@@ -564,7 +728,8 @@ function readOnlyDetails(request, mode) {
         value = info[definition.key];
       }
       const filled = value !== null && value !== undefined && String(value).trim() !== "";
-      const dd = el("dd", filled ? String(value) : t("requests.fields.notProvided"));
+      const shown = filled ? requestFieldDisplayValue(definition.key, value) : "";
+      const dd = el("dd", filled ? shown : t("requests.fields.notProvided"));
       if (!filled) {
         dd.classList.add(
           requestFieldRequired(definition, current, source) ? "missing" : "is-quiet"
@@ -1174,7 +1339,7 @@ function buildRequestForm(config) {
     } else if (definition.type === "searchable") {
       const list =
         typeof definition.options === "function"
-          ? definition.options()
+          ? definition.options(typeof currentLang === "string" ? currentLang : "bg")
           : definition.options;
       control = createSearchableField({
         id,
@@ -1784,6 +1949,13 @@ function init() {
   // Which request this page is for. No target (or an unreadable one) means the
   // broker pressed "New request".
   const target = takeRequestPageTarget();
+  if (target && target.policy) {
+    // An email policy of the History tab: read-only, by its blanc number.
+    state.origin = "history";
+    state.mode = "policy";
+    void loadPolicy(target.policy);
+    return;
+  }
   if (target && target.id) {
     state.origin = target.origin === "history" ? "history" : "requests";
     void loadRequest(target.id);
