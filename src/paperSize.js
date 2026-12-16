@@ -28,6 +28,8 @@
 // assumed - a page fitted to that still prints whole on any A4 printer.
 
 import { execFile } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 
 // 1/100 inch (the unit .NET reports) in PostScript points.
 const PT_PER_HUNDREDTH_INCH = 0.72;
@@ -44,6 +46,13 @@ const PT_PER_MM = 72 / 25.4;
 export const FALLBACK_PAPER = { widthPt: 595.28, heightPt: 792, insetPt: 6 * PT_PER_MM };
 
 const PAPER_TIMEOUT_MS = 5000;
+// A machine whose driver will not answer (PowerShell locked down, the timeout)
+// must not spawn PowerShell again for every Settings open: the fallback paper is
+// used until this much time has passed.
+const RETRY_AFTER_FAILURE_MS = 60 * 1000;
+// The file that remembers what each printer reported on this computer
+// (userData/print-paper.json, read once by usePaperStore in main.js).
+const PAPER_STORE_VERSION = 1;
 // A driver that claims it can print on the very edge is not believed: a laser
 // printer needs a few millimetres, and the page is shrunk by this much anyway.
 const MIN_INSET_MM = 6;
@@ -102,14 +111,114 @@ export function parsePaperReport(text) {
 // One PowerShell start per printer per run: the paper in the tray is not
 // something a print job changes.
 const cache = new Map();
+// Printers whose last query produced nothing, and when (see RETRY_AFTER_FAILURE_MS).
+const failures = new Map();
+// What earlier runs learned, read once from userData/print-paper.json (usePaperStore
+// below). A saved printer answers at once and is refreshed in the background.
+let storeFile = "";
+let stored = {};
+
+/** A plain paper object, or null when the value is not one. */
+function normalisePaper(value) {
+  if (!value || typeof value !== "object") return null;
+  const widthPt = Number(value.widthPt);
+  const heightPt = Number(value.heightPt);
+  if (!(widthPt > 0) || !(heightPt > 0)) return null;
+  const insetPt = Number(value.insetPt);
+  return { widthPt, heightPt, insetPt: insetPt > 0 ? insetPt : FALLBACK_PAPER.insetPt };
+}
+
+/**
+ * Point the paper cache at the file that remembers what the drivers reported
+ * (main.js: userData/print-paper.json). Read synchronously once at start: it is
+ * small, and a saved printer must answer without a wait.
+ *
+ * @param {string} file  "" to keep the cache in memory only.
+ */
+export function usePaperStore(file) {
+  storeFile = String(file || "");
+  stored = {};
+  if (!storeFile) return;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(storeFile, "utf8"));
+    const papers =
+      parsed && typeof parsed === "object" && parsed.papers && typeof parsed.papers === "object"
+        ? parsed.papers
+        : {};
+    for (const [name, value] of Object.entries(papers)) {
+      const paper = normalisePaper(value);
+      if (paper) stored[String(name)] = paper;
+    }
+  } catch {
+    // first run, or a damaged file: the driver is asked instead
+  }
+}
+
+/** What an earlier run learned about this printer, or null. */
+export function storedPaperFor(printerName) {
+  const saved = stored[String(printerName || "")];
+  return saved ? Object.assign({}, saved) : null;
+}
+
+function rememberPaper(key, paper) {
+  if (!key) return;
+  stored[key] = Object.assign({}, paper);
+  if (!storeFile) return;
+  try {
+    fs.mkdirSync(path.dirname(storeFile), { recursive: true });
+    fs.writeFileSync(
+      storeFile,
+      `${JSON.stringify({ version: PAPER_STORE_VERSION, papers: stored }, null, 2)}\n`,
+      "utf8"
+    );
+  } catch {
+    // the running value is still used; the next run asks the driver again
+  }
+}
 
 /** The paper of one printer, as Windows reports it (never rejects). */
 export function paperFor(printerName) {
   const key = String(printerName || "");
   if (cache.has(key)) return cache.get(key);
-  const lookup = queryWindowsPaper(key).then((paper) => paper || FALLBACK_PAPER);
+
+  // A value from an earlier run answers at once; the driver is asked again in
+  // the background, so a reloaded tray is still picked up.
+  const saved = storedPaperFor(key);
+  if (saved) {
+    const lookup = Promise.resolve(saved);
+    cache.set(key, lookup);
+    void refreshPaper(key);
+    return lookup;
+  }
+
+  const failedAt = failures.get(key);
+  if (failedAt !== undefined && Date.now() - failedAt < RETRY_AFTER_FAILURE_MS) {
+    return Promise.resolve(FALLBACK_PAPER);
+  }
+
+  const lookup = queryWindowsPaper(key).then((paper) => {
+    if (paper) {
+      failures.delete(key);
+      rememberPaper(key, paper);
+      return paper;
+    }
+    // Not cached: the next call may ask again (after RETRY_AFTER_FAILURE_MS).
+    failures.set(key, Date.now());
+    cache.delete(key);
+    return FALLBACK_PAPER;
+  });
   cache.set(key, lookup);
   return lookup;
+}
+
+/** Ask the driver again for a printer that was answered from the store. */
+function refreshPaper(key) {
+  return queryWindowsPaper(key).then((paper) => {
+    if (!paper) return;
+    failures.delete(key);
+    rememberPaper(key, paper);
+    cache.set(key, Promise.resolve(paper));
+  });
 }
 
 function queryWindowsPaper(printerName) {
@@ -143,4 +252,12 @@ function queryWindowsPaper(printerName) {
 /** Forget what was learned about the printers (a tray can be reloaded). */
 export function forgetPaper() {
   cache.clear();
+  failures.clear();
+  stored = {};
+  if (!storeFile) return;
+  try {
+    fs.rmSync(storeFile, { force: true });
+  } catch {
+    // already gone
+  }
 }

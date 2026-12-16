@@ -367,10 +367,6 @@ const I18N = {
       "Express asks for the vehicle details the office needs, so the request is processed first. Standard asks only for the policy details and the files, and takes longer.",
     "requests.mode.switchedExpress": "New requests will be sent as Express.",
     "requests.mode.switchedStandard": "New requests will be sent as Standard.",
-    "requests.mode.dropCarTitle": "Switch to Standard?",
-    "requests.mode.dropCarConfirm":
-      "The client and vehicle details you filled in will not be sent. The office will have to ask for them, which takes longer.",
-    "requests.mode.dropCar": "Switch to Standard",
     "requests.subjectTemplate":
       "Duration: {duration}, Starting Date: {startDate}, Blanc Number: {blancNumber}",
 
@@ -507,6 +503,7 @@ const I18N = {
     "settings.printerSetFailed": "The printer could not be changed: {reason}",
     "settings.printerStoreProblem": "The saved printer could not be read: {reason}",
     "settings.paper": "{width} × {height} mm paper",
+    "settings.paperLabel": "Paper",
     "settings.zoomNotSet": "Not set",
     "settings.zoomNotSetHint":
       "It is asked the first time a {label} document is printed on this computer.",
@@ -883,10 +880,6 @@ const I18N = {
       "Експресната заявка изисква данните за автомобила, от които офисът се нуждае, затова се обработва първа. Обикновената иска само данните за полицата и файловете и отнема повече време.",
     "requests.mode.switchedExpress": "Новите заявки ще се изпращат като експресни.",
     "requests.mode.switchedStandard": "Новите заявки ще се изпращат като обикновени.",
-    "requests.mode.dropCarTitle": "Да се премине ли към обикновена заявка?",
-    "requests.mode.dropCarConfirm":
-      "Попълнените данни за клиента и автомобила няма да бъдат изпратени. Офисът ще трябва да ги поиска, което отнема повече време.",
-    "requests.mode.dropCar": "Премини към обикновена",
     "requests.subjectTemplate":
       "Срок: {duration}, Начална дата: {startDate}, Бланка номер: {blancNumber}",
 
@@ -1024,6 +1017,7 @@ const I18N = {
     "settings.printerSetFailed": "Принтерът не можа да бъде сменен: {reason}",
     "settings.printerStoreProblem": "Записаният принтер не можа да бъде прочетен: {reason}",
     "settings.paper": "Хартия {width} × {height} мм",
+    "settings.paperLabel": "Хартия",
     "settings.zoomNotSet": "Не е зададен",
     "settings.zoomNotSetHint":
       "Ще бъде поискан при първия печат на документ {label} на този компютър.",
@@ -1400,10 +1394,6 @@ const I18N = {
       "Ekspres talep, ofisin ihtiyaç duyduğu araç bilgilerini ister ve önce işlenir. Standart talep yalnızca poliçe bilgilerini ve dosyaları ister; işlem daha uzun sürer.",
     "requests.mode.switchedExpress": "Yeni talepler Ekspres olarak gönderilecek.",
     "requests.mode.switchedStandard": "Yeni talepler Standart olarak gönderilecek.",
-    "requests.mode.dropCarTitle": "Standart'a geçilsin mi?",
-    "requests.mode.dropCarConfirm":
-      "Girdiğiniz müşteri ve araç bilgileri gönderilmeyecek. Ofisin bunları istemesi gerekecek ve bu daha uzun sürer.",
-    "requests.mode.dropCar": "Standart'a geç",
     "requests.subjectTemplate":
       "Süre: {duration}, Başlangıç tarihi: {startDate}, Blank numarası: {blancNumber}",
 
@@ -1540,6 +1530,7 @@ const I18N = {
     "settings.printerSetFailed": "Yazıcı değiştirilemedi: {reason}",
     "settings.printerStoreProblem": "Kayıtlı yazıcı okunamadı: {reason}",
     "settings.paper": "{width} × {height} mm kâğıt",
+    "settings.paperLabel": "Kağıt",
     "settings.zoomNotSet": "Ayarlanmadı",
     "settings.zoomNotSetHint":
       "Bu bilgisayarda bir {label} belgesi ilk kez yazdırılırken sorulur.",

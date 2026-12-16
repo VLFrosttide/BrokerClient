@@ -354,14 +354,19 @@ export async function listPrinterNames(webContents) {
 /**
  * What this machine prints on, for the Settings tab and the diagnostics bundle
  * (src/main.js): the printer the client would actually use (the chosen printer
- * when it is installed, otherwise the Windows default), the paper and printable
- * area it read from the driver, the installed printers and the choice itself.
+ * when it is installed, otherwise the Windows default), the installed printers
+ * and the choice itself.
+ *
+ * The paper is NOT read here: the driver's answer can take seconds (one
+ * PowerShell start per printer, src/paperSize.js) and nothing about choosing the
+ * printer depends on it. Callers that need it await paperFor(info.printer), so a
+ * page can show the rest of its settings at once.
  *
  * Never throws and never takes longer than the printer lookup: a profile without
  * a printer must still be able to show its settings.
  *
  * @param {Electron.WebContents} [webContents]  where to list the printers from.
- * @returns {Promise<{printer: string, paper: object|null, printers: string[],
+ * @returns {Promise<{printer: string, printers: string[],
  *   selected: string, defaultPrinter: string, requested: string,
  *   problem: string}>} `selected` is the installed printer the broker chose
  *   ("" when none is chosen or it is no longer installed), `defaultPrinter` the
@@ -371,7 +376,6 @@ export async function listPrinterNames(webContents) {
 export async function describePrinter(webContents) {
   const info = {
     printer: "",
-    paper: null,
     printers: [],
     selected: "",
     defaultPrinter: "",
@@ -388,28 +392,28 @@ export async function describePrinter(webContents) {
   }
   info.problem = choice.problem || "";
   info.requested = choice.printer || "";
+
+  // The registry read and the printer list do not depend on each other: asking
+  // both at once keeps the slower one from adding to the other.
+  const defaultLookup = readWindowsDefaultPrinter();
+  let printers = null;
   try {
-    const printers = await withTimeout(
+    printers = await withTimeout(
       listPrinters(webContents),
       PRINTERS_TIMEOUT_MS,
       "Listing the printers took too long"
     );
-    info.printers = printers.map((printer) => printer.name || printer.displayName);
-    // The same answer the print path uses, so the Settings tab says what the
-    // paperwork will do - not what a second guess would do.
-    info.selected = installedPrinterName(printers, choice.printer);
-    info.defaultPrinter = defaultPrinterName(printers, await readWindowsDefaultPrinter());
-    info.printer = info.selected || info.defaultPrinter;
   } catch {
     // No printer, or no window to ask: the caller shows the gap.
   }
-  if (info.printer) {
-    try {
-      info.paper = await paperFor(info.printer);
-    } catch {
-      // the fallback paper is not worth reporting
-    }
-  }
+  if (!printers) return info;
+
+  info.printers = printers.map((printer) => printer.name || printer.displayName);
+  // The same answer the print path uses, so the Settings tab says what the
+  // paperwork will do - not what a second guess would do.
+  info.selected = installedPrinterName(printers, choice.printer);
+  info.defaultPrinter = defaultPrinterName(printers, await defaultLookup);
+  info.printer = info.selected || info.defaultPrinter;
   return info;
 }
 

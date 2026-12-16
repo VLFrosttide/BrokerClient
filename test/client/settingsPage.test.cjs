@@ -189,6 +189,25 @@ check("the page reads the printer and the paper, not a guess", () => {
   ok(/state\.paper/.test(PAGE_JS), "the paper is not shown");
 });
 
+check("only what is not ready waits: it is blurred under a spinner", () => {
+  // The page is drawn at once; the paper is a second, slow call (PrintPaper)
+  // and sits blurred under a spinner until it answers.
+  ok(/function withPending\(/.test(PAGE_JS), "there is no pending wrapper");
+  ok(/settings-pending-wrap/.test(PAGE_JS), "nothing is marked pending");
+  ok(/settings-spinner/.test(PAGE_JS), "there is no spinner");
+  ok(/PrintPaper\(/.test(PAGE_JS), "the paper is not read separately");
+  ok(/paperPending/.test(PAGE_JS), "the slow value is not told apart");
+  ok(/function paperRow\(/.test(PAGE_JS), "the paper has no row of its own");
+  ok(
+    /filter:\s*blur\(/.test(ruleBody(PAGE_CSS, ".settings-pending")),
+    "the pending block is not blurred"
+  );
+  ok(
+    /animation:/.test(ruleBody(PAGE_CSS, ".settings-spinner")),
+    "the spinner does not move"
+  );
+});
+
 // ---------------------------------------------------------------------------
 // Errors are on the screen
 // ---------------------------------------------------------------------------

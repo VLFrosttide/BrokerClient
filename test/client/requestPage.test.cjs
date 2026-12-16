@@ -358,8 +358,8 @@ check("the mode switch changes the form and keeps the defaults", () => {
   ok(modes.includes("dataset.mode"), "the active mode is styled");
   const sw = functionBody("switchRequestMode");
   ok(sw.includes("storeRequestMode(next)"), "the choice is remembered");
-  ok(sw.includes("hasModeData(values)"), "switching to Standard warns about the facts");
-  ok(sw.includes("appConfirm("), "and asks first");
+  ok(!sw.includes("appConfirm("), "switching asks for a confirmation");
+  ok(!sw.includes("hasModeData("), "switching still inspects the car facts");
   ok(sw.includes("render()"), "the form is rebuilt");
 });
 

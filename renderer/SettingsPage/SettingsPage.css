@@ -259,6 +259,53 @@
   border-color: rgba(229, 83, 75, 0.5);
 }
 
+/* ---------------------------------------------------------------------------
+   Not ready yet: the real rows are on screen, blurred under a spinner, until
+   the main process answers (the printer's paper is the slow value).
+   --------------------------------------------------------------------------- */
+
+.settings-pending-wrap {
+  position: relative;
+}
+.settings-pending {
+  filter: blur(3px);
+  opacity: 0.45;
+  pointer-events: none;
+  user-select: none;
+}
+.settings-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+.settings-spinner {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2px solid rgba(147, 160, 186, 0.35);
+  border-top-color: var(--accent);
+  animation: settings-spin 700ms linear infinite;
+}
+@keyframes settings-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .settings-spinner {
+    animation: none;
+  }
+}
+
 @media (max-width: 720px) {
   .settings-row {
     grid-template-columns: 1fr;

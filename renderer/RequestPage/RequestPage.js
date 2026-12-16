@@ -263,41 +263,17 @@ function requestModeChip(mode) {
   return chip;
 }
 
-/** Whether the form holds client/car facts that Standard would not send. */
-function hasModeData(values) {
-  if (!values) return false;
-  for (const field of REQUEST_CAR_FIELDS) {
-    if (String(values[field.key] || "").trim()) return true;
-  }
-  for (const field of REQUEST_CLIENT_FIELDS) {
-    const value = String(values[field.key] || "").trim();
-    if (!value) continue;
-    if (field.defaultValue && value === field.defaultValue) continue;
-    return true;
-  }
-  return false;
-}
-
-async function switchRequestMode(mode) {
+/** Switch a NEW request's mode at once: no question, the form just changes. */
+function switchRequestMode(mode) {
   // An already sent request keeps the mode it was sent with: only the empty
   // form of a new request may switch.
   if (state.mode !== "new") return;
   const next = normalizeRequestMode(mode);
   if (next === state.requestMode) return;
-  const values = mountedForm ? mountedForm.readValues() : null;
-  if (next === REQUEST_MODE_STANDARD && hasModeData(values)) {
-    const leave = await appConfirm(t("requests.mode.dropCarConfirm"), {
-      title: t("requests.mode.dropCarTitle"),
-      confirmLabel: t("requests.mode.dropCar"),
-      danger: true,
-    });
-    if (!leave) return;
-  }
   state.requestMode = next;
   storeRequestMode(next);
-  // A re-render keeps the policy values; the client/car ones simply have no
-  // fields to come back to in Standard, which is what the confirmation above
-  // was about.
+  // A re-render keeps the policy values; the client/car fields simply have no
+  // place in Standard and come back empty if the broker switches back.
   render();
 }
 
@@ -322,7 +298,7 @@ function requestModeSwitch() {
     button.appendChild(
       el("span", requestModeHint(mode), { class: "request-mode-hint" })
     );
-    button.addEventListener("click", () => void switchRequestMode(mode));
+    button.addEventListener("click", () => switchRequestMode(mode));
     host.appendChild(button);
   }
   return host;

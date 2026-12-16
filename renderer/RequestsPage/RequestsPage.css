@@ -8,7 +8,9 @@
    What is left here is what only this page has: the print switch and the cards.
    --------------------------------------------------------------------------- */
 
-/* Header switch (.header-actions itself is in app.css, shared by the pages) */
+/* Header switch (.header-actions itself is in app.css, shared by the pages).
+   Flat on purpose: no halo, no lift, no tinted backlight - the app.css `button`
+   glow is dropped here and the active choice is only its text colour. */
 .request-mode-toggle {
   display: inline-flex;
   align-items: center;
@@ -21,12 +23,20 @@
   color: var(--muted);
   cursor: pointer;
   user-select: none;
-  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+  box-shadow: none;
+  transition: border-color 150ms ease, color 150ms ease;
 }
 .request-mode-toggle:hover {
   color: var(--text);
   border-color: var(--accent);
-  background: var(--accent-soft);
+  filter: none;
+  transform: none;
+  box-shadow: none;
+}
+.request-mode-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: none;
 }
 .request-mode-option {
   padding: 3px 9px;
@@ -35,13 +45,9 @@
 }
 .request-mode-option.is-active[data-mode="express"] {
   color: #a9efb9;
-  background: rgba(63, 185, 80, 0.16);
-  box-shadow: inset 0 0 0 1px rgba(63, 185, 80, 0.4);
 }
 .request-mode-option.is-active[data-mode="standard"] {
   color: #ffd27d;
-  background: rgba(240, 180, 41, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(240, 180, 41, 0.4);
 }
 .request-mode-swap {
   color: var(--muted);

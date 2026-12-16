@@ -51,6 +51,10 @@ contextBridge.exposeInMainWorld("bridge", {
   // The Settings tab: what this computer has calibrated for printing, and the
   // diagnostics file (src/printZoom.js, src/diagnostics.js).
   PrintSettings: () => ipcRenderer.invoke("PrintSettings"),
+  // The paper of the printer the Settings tab is showing. A separate, slower
+  // call: the driver's answer can take seconds (src/paperSize.js), so the page
+  // draws everything else at once and blurs only this value until it arrives.
+  PrintPaper: (printer) => ipcRenderer.invoke("PrintPaper", printer),
   PrintZoomReset: (key) => ipcRenderer.invoke("PrintZoomReset", key),
   // Choose the printer this computer prints on; "" means the Windows default.
   PrintPrinterSet: (printer) => ipcRenderer.invoke("PrintPrinterSet", printer),

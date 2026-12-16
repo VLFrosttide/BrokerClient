@@ -51,6 +51,10 @@ const state = {
   requestedPrinter: "",
   printerProblem: "",
   paper: null,
+  // The paper is read in a second, slower call (PrintPaper): the page is drawn
+  // while it is on its way, blurred under a spinner until the reply arrives.
+  paperPrinter: "",
+  paperLoading: false,
   diagnostics: { dir: "", files: [] },
   busy: false,
 };
@@ -91,12 +95,14 @@ function printBridge() {
 
 async function loadSettings() {
   state.loading = true;
+  state.paperLoading = false;
   state.error = "";
   render();
 
   const api = printBridge();
   if (!api) {
     state.loading = false;
+    state.paperLoading = false;
     state.error = t("settings.notAvailable");
     render();
     return;
@@ -107,6 +113,8 @@ async function loadSettings() {
     if (!data || !data.ok) {
       throw new Error((data && data.error) || t("serverError"));
     }
+    const previousPaperPrinter = state.paperPrinter;
+    const previousPaper = state.paper;
     state.types = Array.isArray(data.types) ? data.types : [];
     state.zooms = Array.isArray(data.zooms) ? data.zooms : [];
     state.problem = String(data.problem || "");
@@ -116,16 +124,55 @@ async function loadSettings() {
     state.defaultPrinter = String(data.defaultPrinter || "");
     state.requestedPrinter = String(data.requestedPrinter || "");
     state.printerProblem = String(data.printerProblem || "");
-    state.paper = data.paper || null;
     state.diagnostics = data.diagnostics || { dir: "", files: [] };
+    // The paper a previous run saved arrives with the settings; when there is
+    // none the page asks for it separately and blurs that one row until then.
+    // A reload for the same printer keeps the value already on screen.
+    const keptPaper =
+      previousPaper && previousPaperPrinter === state.printer ? previousPaper : null;
+    state.paper = data.paper || keptPaper;
+    state.paperPrinter = state.printer;
+    state.paperLoading = Boolean(data.paperPending) && !state.paper;
   } catch (err) {
     console.error("Failed to read the settings:", err);
+    state.paperLoading = false;
     state.error = fmt(t("settings.loadFailed"), {
       reason: (err && err.message) || String(err),
     });
   } finally {
     state.loading = false;
     render();
+    // Draw first, then wait for the slow value: the page is already usable.
+    if (!state.error && state.paperLoading) void loadPaper(state.paperPrinter);
+  }
+}
+
+/**
+ * Read the paper of the printer the page is showing. The main process asks the
+ * driver for it (src/paperSize.js), which can take seconds: the row stays
+ * blurred under a spinner until the reply arrives and nothing else waits.
+ */
+async function loadPaper(printer) {
+  const api = printBridge();
+  const name = String(printer || "");
+  if (!api || typeof api.PrintPaper !== "function") {
+    state.paperLoading = false;
+    render();
+    return;
+  }
+  try {
+    const data = await api.PrintPaper(name);
+    // A second dropdown change may have asked for another printer meanwhile.
+    if (state.paperPrinter !== name) return;
+    state.paper = data && data.ok && data.paper ? data.paper : null;
+  } catch (err) {
+    console.error("Failed to read the printer's paper:", err);
+    if (state.paperPrinter === name) state.paper = null;
+  } finally {
+    if (state.paperPrinter === name) {
+      state.paperLoading = false;
+      render();
+    }
   }
 }
 
@@ -149,6 +196,30 @@ function errorCard(message, onRetry) {
   retry.addEventListener("click", onRetry);
   box.appendChild(retry);
   return box;
+}
+
+/**
+ * A block whose data has not arrived yet: its real rows are drawn underneath,
+ * blurred and inert, with a spinner and "Loading…" laid over them. A ready block
+ * is returned untouched, so anything that IS ready never waits for this.
+ */
+function withPending(node, pending) {
+  if (!pending) return node;
+  const wrap = el("div", null, { class: "settings-pending-wrap", "aria-busy": "true" });
+  const blurred = el("div", null, { class: "settings-pending" });
+  blurred.setAttribute("inert", "");
+  blurred.setAttribute("aria-hidden", "true");
+  blurred.appendChild(node);
+  wrap.appendChild(blurred);
+  const overlay = el("div", null, {
+    class: "settings-loading",
+    role: "status",
+    "aria-live": "polite",
+  });
+  overlay.appendChild(el("span", null, { class: "settings-spinner", "aria-hidden": "true" }));
+  overlay.appendChild(el("span", t("loading")));
+  wrap.appendChild(overlay);
+  return wrap;
 }
 
 /** title + body, in the app's panel look. */
@@ -213,25 +284,34 @@ function printerRow() {
   line.appendChild(control);
 
   const notes = [];
-  if (!state.printers.length) {
-    notes.push(t("settings.printerUnknown"));
-  } else if (state.selectedPrinter) {
-    notes.push(fmt(t("settings.printerChosenHint"), { printer: state.selectedPrinter }));
-  } else if (state.defaultPrinter) {
-    notes.push(fmt(t("settings.printerDefaultHint"), { printer: state.defaultPrinter }));
-  }
-  if (state.printers.length && state.requestedPrinter && !state.selectedPrinter) {
-    notes.push(fmt(t("settings.printerMissing"), { printer: state.requestedPrinter }));
-  }
-  if (state.paper) {
-    notes.push(
-      fmt(t("settings.paper"), {
-        width: mm(state.paper.widthPt),
-        height: mm(state.paper.heightPt),
-      })
-    );
+  if (!state.loading) {
+    if (!state.printers.length) {
+      notes.push(t("settings.printerUnknown"));
+    } else if (state.selectedPrinter) {
+      notes.push(fmt(t("settings.printerChosenHint"), { printer: state.selectedPrinter }));
+    } else if (state.defaultPrinter) {
+      notes.push(fmt(t("settings.printerDefaultHint"), { printer: state.defaultPrinter }));
+    }
+    if (state.printers.length && state.requestedPrinter && !state.selectedPrinter) {
+      notes.push(fmt(t("settings.printerMissing"), { printer: state.requestedPrinter }));
+    }
   }
   if (notes.length) line.appendChild(el("span", notes.join(" · "), { class: "settings-note" }));
+  return line;
+}
+
+/** The paper the printer will use, read from its driver (a slower call). */
+function paperRow() {
+  const line = el("div", null, { class: "settings-row settings-paper-row" });
+  line.appendChild(el("span", t("settings.paperLabel"), { class: "settings-label" }));
+  const paper = state.paper;
+  const value = paper
+    ? fmt(t("settings.paper"), {
+        width: mm(paper.widthPt),
+        height: mm(paper.heightPt),
+      })
+    : "…";
+  line.appendChild(el("span", value, { class: "settings-value" }));
   return line;
 }
 
@@ -243,6 +323,15 @@ function printSection() {
     body.appendChild(
       errorNotice(fmt(t("settings.printerStoreProblem"), { reason: state.printerProblem }))
     );
+  }
+  // The paper is the slow value (the driver is asked in PowerShell): when the
+  // settings have arrived and it is still on its way, this one row is blurred
+  // under a spinner while the rest of the card is already usable. While the
+  // whole card is loading its own spinner covers it, so no second one is added.
+  if (state.loading) {
+    body.appendChild(paperRow());
+  } else if (state.paperLoading || state.paper) {
+    body.appendChild(withPending(paperRow(), state.paperLoading));
   }
 
   const types = state.types.length
@@ -263,9 +352,9 @@ function printSection() {
         : fmt(t("settings.zoomSetHint"), { label: type.label });
     const line = row(
       type.label,
-      zoom ? `${zoom} %` : t("settings.zoomNotSet"),
-      note,
-      zoom ? "" : "is-missing"
+      state.loading ? "…" : zoom ? `${zoom} %` : t("settings.zoomNotSet"),
+      state.loading ? "" : note,
+      !state.loading && !zoom ? "is-missing" : ""
     );
     // "Reset" only means something when a calibration is actually SAVED on this
     // machine: with none there is nothing to forget, so the button is disabled
@@ -318,6 +407,10 @@ function diagnosticsSection() {
   actions.appendChild(reveal);
   body.appendChild(actions);
 
+  if (state.loading) {
+    body.appendChild(el("p", "…", { class: "muted" }));
+    return card;
+  }
   const files = Array.isArray(state.diagnostics.files) ? state.diagnostics.files : [];
   if (!files.length) {
     body.appendChild(el("p", t("settings.diagEmpty"), { class: "muted" }));
@@ -395,15 +488,15 @@ function render() {
     Content.appendChild(errorCard(state.error, () => void loadSettings()));
     return;
   }
-  if (state.loading) {
-    Content.appendChild(el("p", t("loading"), { class: "muted" }));
-    return;
-  }
 
   if (state.actionError) Content.appendChild(errorNotice(state.actionError));
+  // The auto-print switch is this computer's own localStorage: always ready.
   Content.appendChild(requestsSection());
-  Content.appendChild(printSection());
-  Content.appendChild(diagnosticsSection());
+  // The printer and the diagnostics list come back quickly (no printer driver is
+  // asked for them); until they do, they sit blurred under a spinner. The paper
+  // inside the printing card is the slow value and carries its own spinner.
+  Content.appendChild(withPending(printSection(), state.loading));
+  Content.appendChild(withPending(diagnosticsSection(), state.loading));
 }
 
 // ---------------------------------------------------------------------------

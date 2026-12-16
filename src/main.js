@@ -32,6 +32,7 @@ import {
   listPrinterNames,
 } from "./print.js";
 import { PRINTER_CHOICE_FILE, writePrinterChoice } from "./printerChoice.js";
+import { paperFor, storedPaperFor, usePaperStore } from "./paperSize.js";
 import { buildXlsx, exportFileName } from "./xlsx.js";
 import { decodeDocument } from "./documentBytes.js";
 import { saveFileFilters, saveFileName, saveFilePath } from "./documentSave.js";
@@ -544,10 +545,20 @@ async function collectDiagnostics(reason, options = {}) {
   if (!options.force && !DiagnosticsLimiter.allow(reason)) return { ok: false, skipped: true };
   try {
     const info = await describePrinter(win && !win.isDestroyed() ? win.webContents : null);
+    // The driver's paper is half the story of a print that came out wrong, and
+    // this runs in the background: waiting for it here costs the broker nothing.
+    let paper = null;
+    if (info.printer) {
+      try {
+        paper = await paperFor(info.printer);
+      } catch {
+        // the bundle says less
+      }
+    }
     const file = writeDiagnosticsNow(reason, {
       default: info.printer,
       selected: info.selected,
-      paper: info.paper,
+      paper,
       installed: info.printers,
     });
     return { ok: true, file };
@@ -570,6 +581,10 @@ async function collectDiagnostics(reason, options = {}) {
 
 const ZoomFile = () => path.join(app.getPath("userData"), "print-zoom.json");
 const PrinterFile = () => path.join(app.getPath("userData"), PRINTER_CHOICE_FILE);
+// What each printer's driver reported for paper on earlier runs (src/paperSize.js):
+// read at start so the Settings tab and the first print know it without waiting
+// for PowerShell again.
+const PaperFile = () => path.join(app.getPath("userData"), "print-paper.json");
 
 const pendingZoomJobs = new Map();
 
@@ -930,6 +945,10 @@ ipcMain.handle("PrintSettings", async () => {
     const { entries, problem } = printZoomEntries(ZoomFile());
     const printer = await describePrinter(win && !win.isDestroyed() ? win.webContents : null);
     const dir = DiagnosticsDir();
+    // The paper a previous run read, when there is one: the page draws it at
+    // once and does not wait for the driver. Without one the page asks for it
+    // separately (PrintPaper) and keeps that one row blurred until it arrives.
+    const savedPaper = printer.printer ? storedPaperFor(printer.printer) : null;
     return {
       ok: true,
       // The series that can be calibrated today; a series with no zoom yet still
@@ -946,7 +965,8 @@ ipcMain.handle("PrintSettings", async () => {
       defaultPrinter: printer.defaultPrinter,
       requestedPrinter: printer.requested,
       printerProblem: printer.problem,
-      paper: printer.paper,
+      paper: savedPaper,
+      paperPending: Boolean(printer.printer && !savedPaper),
       diagnostics: { dir, files: listDiagnostics(dir, 10) },
     };
   } catch (err) {
@@ -955,6 +975,34 @@ ipcMain.handle("PrintSettings", async () => {
     return { ok: false, error: message };
   }
 });
+
+// The paper of the printer the Settings tab is showing. Asked separately because
+// the driver can take seconds to answer (src/paperSize.js): the page is already
+// on screen and only this one value waits, blurred, until the reply.
+ipcMain.handle("PrintPaper", async (event, printer) => {
+  const name = String(printer == null ? "" : printer).trim();
+  if (!name) return { ok: true, printer: "", paper: null };
+  try {
+    const paper = await paperFor(name);
+    return { ok: true, printer: name, paper };
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || String(err) };
+  }
+});
+
+/**
+ * Warm the printer cache (the installed printers, the default one, and the
+ * paper of the printer documents go to) right after start. Best effort: the
+ * result is only the cache entry the Settings tab and the first print reuse.
+ */
+async function warmPrinterPaper() {
+  try {
+    const info = await describePrinter(win && !win.isDestroyed() ? win.webContents : null);
+    if (info.printer) await paperFor(info.printer);
+  } catch (err) {
+    appendLog("print", `printer warm-up stopped: ${(err && err.message) || err}`);
+  }
+}
 
 // Choosing which installed printer documents go to (the Settings dropdown). An
 // empty name clears the choice and returns to the Windows default printer. The
@@ -1064,12 +1112,18 @@ app.whenReady().then(() => {
   }
 
   clearPrintTemp();
+  // What earlier runs learned about the printers' paper (src/paperSize.js).
+  usePaperStore(PaperFile());
   // The zoom window's preview files, if a run was killed with the window open.
   clearZoomTemp();
   // A published release installs itself in the background; the strip on every
   // page reports the download (see SetupAutoUpdater above).
   SetupAutoUpdater();
   createWindow();
+
+  // Read the printer and its paper in the background, so the first Settings open
+  // and the first print find them cached instead of waiting for the driver.
+  setImmediate(() => void warmPrinterPaper());
 
   // BROKER_ZOOM_DEMO: look at the zoom setup window without a request behind it.
   setImmediate(() => void openZoomDemo());
