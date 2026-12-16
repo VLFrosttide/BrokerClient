@@ -1,17 +1,20 @@
 "use strict";
 
-// Printing a request's documents, and the record of what this computer has
-// printed.
+// What the broker can do with a request's documents: print them, and save a
+// copy on this computer. Plus the record of what this computer has printed.
 //
-// Brokers print from two places - the document rows on a card and the document
-// list on a request's page - so the code lives here instead of in either of
-// them. Printing is SILENT (src/print.js: temp file -> off-screen window ->
-// default printer), which is why every row shows its own state: there is no
-// dialog that would tell the broker what happened.
+// Brokers use both actions from two places - the document rows on a card and the
+// document list on a request's page - so the code lives here instead of in
+// either of them. Printing is SILENT (src/print.js: temp file -> off-screen
+// window -> default printer), which is why every row shows its own state: there
+// is no dialog that would tell the broker what happened. Saving opens the normal
+// Windows save dialog (src/main.js, SaveDocument) and writes the bytes there.
 //
 // "Printed" is remembered per computer (PRINTED_KEY), and only after the main
 // process reported that the printer accepted the job - a failed print must be
-// owed again, not lost (see documentsAwaitingPrint in documents.js).
+// owed again, not lost (see documentsAwaitingPrint in documents.js). Saving is
+// not printing: a saved copy leaves the document owed, and an approval finishes
+// when its files reach the printer.
 
 const PRINTED_KEY = "printedDocuments";
 
@@ -26,6 +29,9 @@ const PRINT_ANSWER_TIMEOUT_MS = 90000;
 // Documents being printed right now, so a double click cannot queue the same
 // file twice.
 const printingNow = new Set();
+
+// Documents being saved right now, for the same reason.
+const savingNow = new Set();
 
 // Prints that are waiting for the broker to set the zoom (src/printZoom.js): the
 // main process answers the print call with "zoom-required", shows the document,
@@ -197,6 +203,22 @@ function requestPrint(payload) {
 }
 
 /**
+ * The bytes of one document, as the server hands them over for printing and for
+ * saving alike. A document that cannot be read fails the same way in both
+ * places, with the same words.
+ *
+ * @param {Object} request
+ * @param {Object} document
+ * @returns {Promise<{filename?: string, mimeType?: string, base64?: string, dpi?: number}>}
+ */
+async function fetchRequestDocument(request, document) {
+  const data = await api(`/client/requests/${request.id}/documents/${document.id}`);
+  const file = data && data.document;
+  if (!file) throw new Error("The document could not be read");
+  return file;
+}
+
+/**
  * Fetch the bytes of one document and print it silently on the default printer.
  *
  * @param {Object} request
@@ -220,9 +242,7 @@ async function printRequestDocument(request, document, row, stateNode, options =
   }
 
   try {
-    const data = await api(`/client/requests/${request.id}/documents/${document.id}`);
-    const file = data && data.document;
-    if (!file) throw new Error("The document could not be read");
+    const file = await fetchRequestDocument(request, document);
 
     if (!window.bridge || typeof window.bridge.PrintDocument !== "function") {
       throw new Error("Printing is not available in this build");
@@ -292,5 +312,86 @@ async function printRequestDocument(request, document, row, stateNode, options =
   } finally {
     printingNow.delete(key);
     if (row) row.disabled = false;
+  }
+}
+
+/**
+ * Fetch the bytes of one document and save a copy on this computer.
+ *
+ * The main process opens the normal Windows save dialog (src/main.js,
+ * SaveDocument) and writes the file, so closing the dialog is NOT a failure:
+ * the row simply goes back to what it said before. Saving never marks the
+ * document printed - a saved copy is the broker's own, and an approval finishes
+ * when its files reach the printer.
+ *
+ * @param {Object} request
+ * @param {Object} document
+ * @param {HTMLElement|null} button  The row's "Save" half, disabled while busy.
+ * @param {HTMLElement|null} stateNode
+ * @returns {Promise<boolean>} whether a file was written
+ */
+async function saveRequestDocument(request, document, button, stateNode) {
+  const key = documentPrintKey(request.id, document.id);
+  if (savingNow.has(key)) return false;
+  savingNow.add(key);
+  if (button) button.disabled = true;
+  const before = stateNode
+    ? {
+        className: stateNode.className,
+        textContent: stateNode.textContent,
+        title: stateNode.title,
+      }
+    : null;
+  if (stateNode) {
+    stateNode.className = "doc-state is-saving";
+    stateNode.textContent = t("requests.saving");
+    stateNode.title = "";
+  }
+
+  try {
+    if (!window.bridge || typeof window.bridge.SaveDocument !== "function") {
+      throw new Error(t("requests.saveUnavailable"));
+    }
+    const file = await fetchRequestDocument(request, document);
+    const result = await window.bridge.SaveDocument({
+      filename: file.filename || document.filename,
+      mimeType: file.mimeType || document.mimeType,
+      base64: file.base64,
+    });
+    if (result && result.canceled) {
+      // The dialog was closed: not an error, and nothing was written.
+      if (stateNode && before) {
+        stateNode.className = before.className;
+        stateNode.textContent = before.textContent;
+        stateNode.title = before.title;
+      }
+      return false;
+    }
+    if (!result || !result.ok) {
+      throw new Error((result && result.error) || t("serverError"));
+    }
+
+    if (stateNode) {
+      stateNode.className = "doc-state is-saved";
+      stateNode.textContent = t("requests.saved");
+      // Where it went: the toast is short-lived, the row keeps the path.
+      stateNode.title = result.path || "";
+    }
+    toast(fmt(t("requests.savedTo"), { path: result.path || "" }), "success");
+    return true;
+  } catch (err) {
+    console.error("Failed to save a document:", err);
+    if (stateNode) {
+      stateNode.className = "doc-state is-failed";
+      stateNode.textContent = t("requests.saveFailed")
+        .replace("{reason}", "")
+        .trim();
+      stateNode.title = (err && err.message) || String(err);
+    }
+    toast((err && err.message) || t("serverError"), "error");
+    return false;
+  } finally {
+    savingNow.delete(key);
+    if (button) button.disabled = false;
   }
 }

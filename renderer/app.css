@@ -1878,8 +1878,10 @@ button.link-button:hover {
 }
 
 /* ---------------------------------------------------------------------------
-   Documents on a card: icon + name + size, and the whole row is the print
-   button. Printing is silent, so the row reports its own state.
+   Documents on a card: icon + name + size, and the FILE NAME is the two
+   actions - its left half prints the document, its right half saves a copy on
+   this computer. Hovering a half blurs that part of the name and writes what
+   the click will do. Printing is silent, so the row reports its own state.
    --------------------------------------------------------------------------- */
 
 .request-documents {
@@ -1890,7 +1892,11 @@ button.link-button:hover {
   flex-direction: column;
   gap: 6px;
 }
+.doc-item {
+  display: block;
+}
 .doc-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -1904,19 +1910,14 @@ button.link-button:hover {
   font-size: 12px;
   text-align: left;
   box-shadow: none;
-  cursor: pointer;
-  transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+  transition: border-color 150ms ease, background 150ms ease;
 }
-.doc-row:hover {
+/* The row follows the half under the pointer: it is the half that is about to
+   be pressed, not the whole line. */
+.doc-row:has(.doc-half:hover),
+.doc-row:has(.doc-half:focus-visible) {
   border-color: rgba(109, 141, 255, 0.65);
   background: rgba(109, 141, 255, 0.1);
-  transform: none;
-  filter: none;
-  box-shadow: none;
-}
-.doc-row:disabled {
-  cursor: progress;
-  opacity: 0.8;
 }
 .doc-icon {
   flex: 0 0 auto;
@@ -1943,10 +1944,97 @@ button.link-button:hover {
   stroke: var(--success);
 }
 .doc-name {
+  position: relative;
   flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.doc-name-text {
+  pointer-events: none;
+}
+/* The two functions live on the name itself: its left half prints, its right
+   half saves a copy. Both halves cover the text, so a hover blurs exactly the
+   part of the name it would act on (backdrop-filter) and writes the function's
+   word over it; the word is hidden at rest. */
+.doc-half {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  box-shadow: none;
+  transform: none;
+  filter: none;
+  cursor: pointer;
+}
+.doc-half.is-print {
+  left: 0;
+}
+.doc-half.is-save {
+  right: 0;
+}
+.doc-half-label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.doc-half:hover,
+.doc-half:focus-visible {
+  background: rgba(109, 141, 255, 0.38);
+  color: #fff;
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  box-shadow: none;
+  transform: none;
+  filter: none;
+}
+.doc-half.is-save:hover,
+.doc-half.is-save:focus-visible {
+  background: rgba(53, 208, 127, 0.36);
+}
+.doc-half:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+.doc-half:hover .doc-half-label,
+.doc-half:focus-visible .doc-half-label {
+  opacity: 1;
+}
+/* Busy (the bytes are being fetched, printed or written): the half cannot be
+   pressed again and its word stays hidden. Placed after the hover rules so a
+   disabled half does not light up under the pointer. */
+.doc-half:disabled,
+.doc-half:disabled:hover,
+.doc-half:disabled:focus-visible {
+  background: transparent;
+  color: var(--muted);
+  cursor: progress;
+  opacity: 0.6;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  transform: none;
+  filter: none;
+}
+.doc-half:disabled .doc-half-label {
+  opacity: 0;
 }
 .doc-size {
   flex: 0 0 auto;
@@ -1962,6 +2050,9 @@ button.link-button:hover {
   content: "…";
 }
 .doc-state.is-printed {
+  color: var(--success);
+}
+.doc-state.is-saved {
   color: var(--success);
 }
 .doc-state.is-failed {

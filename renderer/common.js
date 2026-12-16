@@ -444,6 +444,12 @@ const I18N = {
     "requests.printNoAnswer":
       "The printer did not answer. Check that it is switched on and connected, then try again.",
     "requests.printUnreadable": "This file cannot be printed: {reason}",
+    "requests.save": "Save",
+    "requests.saving": "Saving…",
+    "requests.saved": "Saved",
+    "requests.savedTo": "Saved to {path}",
+    "requests.saveFailed": "Save failed: {reason}",
+    "requests.saveUnavailable": "Saving is not available in this build",
 
     // Auto-update banner (renderUpdateBanner below).
     "update.downloading": "Downloading update {version}… {percent}%",
@@ -955,6 +961,12 @@ const I18N = {
     "requests.printNoAnswer":
       "Принтерът не отговори. Проверете дали е включен и свързан, и опитайте отново.",
     "requests.printUnreadable": "Този файл не може да бъде отпечатан: {reason}",
+    "requests.save": "Запази",
+    "requests.saving": "Запазване…",
+    "requests.saved": "Запазено",
+    "requests.savedTo": "Запазено в {path}",
+    "requests.saveFailed": "Запазването не успя: {reason}",
+    "requests.saveUnavailable": "Запазването не е налично в тази версия",
 
     // Банер за автоматична актуализация (виж renderUpdateBanner по-долу).
     "update.downloading": "Изтегля се актуализация {version}… {percent}%",
@@ -1465,6 +1477,12 @@ const I18N = {
     "requests.printNoAnswer":
       "Yazıcı yanıt vermedi. Açık ve bağlı olduğundan emin olup tekrar deneyin.",
     "requests.printUnreadable": "Bu dosya yazdırılamıyor: {reason}",
+    "requests.save": "Kaydet",
+    "requests.saving": "Kaydediliyor…",
+    "requests.saved": "Kaydedildi",
+    "requests.savedTo": "{path} konumuna kaydedildi",
+    "requests.saveFailed": "Kaydedilemedi: {reason}",
+    "requests.saveUnavailable": "Bu sürümde kaydetme kullanılamıyor",
 
     // Auto-update banner (renderUpdateBanner below).
     "update.downloading": "Güncelleme {version} indiriliyor… {percent}%",

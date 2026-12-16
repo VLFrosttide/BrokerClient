@@ -33,6 +33,8 @@ import {
 } from "./print.js";
 import { PRINTER_CHOICE_FILE, writePrinterChoice } from "./printerChoice.js";
 import { buildXlsx, exportFileName } from "./xlsx.js";
+import { decodeDocument } from "./documentBytes.js";
+import { saveFileFilters, saveFileName, saveFilePath } from "./documentSave.js";
 import {
   PRINT_ZOOM_TYPE,
   clearPrintZoom,
@@ -759,6 +761,63 @@ ipcMain.handle("PrintDocument", async (event, file) => {
       }
     }
     return printFailure(err, logPrint);
+  }
+});
+
+// Saving one document on the broker's computer: the "Save" half of a document
+// row. The page hands over the bytes it already fetched for the row (the same
+// base64 the print path gets) and this process opens the normal Windows save
+// dialog and writes the file. The window is sandboxed and cannot write to disk
+// itself - the same reason ExportExcel builds its workbook here.
+//
+// The dialog opens in Documents, where the broker keeps the month's paperwork.
+// A closed dialog is not an error: it comes back as `canceled`, and the page
+// says nothing about it.
+ipcMain.handle("SaveDocument", async (event, file) => {
+  const data = file && typeof file === "object" ? file : {};
+  const name = saveFileName(data.filename);
+  const bytes = decodeDocument(data.base64);
+  if (!bytes) {
+    appendLog("save", `"${name}" was not saved: the document carried no bytes`);
+    return { ok: false, error: "The document could not be read" };
+  }
+
+  let defaultPath = name;
+  try {
+    defaultPath = path.join(app.getPath("documents"), name);
+  } catch {
+    // No Documents folder on this machine: the dialog opens where it likes.
+  }
+
+  const owner = BrowserWindow.fromWebContents(event.sender) || win;
+  const options = {
+    defaultPath,
+    filters: saveFileFilters(name),
+    properties: ["createDirectory", "showOverwriteConfirmation"],
+  };
+
+  let choice = null;
+  try {
+    choice =
+      owner && !owner.isDestroyed()
+        ? await dialog.showSaveDialog(owner, options)
+        : await dialog.showSaveDialog(options);
+  } catch (err) {
+    appendLog("save", `"${name}" was not saved: ${(err && err.message) || err}`);
+    return { ok: false, error: (err && err.message) || String(err) };
+  }
+  if (!choice || choice.canceled || !choice.filePath) {
+    return { ok: false, canceled: true };
+  }
+
+  const target = saveFilePath(choice.filePath, name);
+  try {
+    fs.writeFileSync(target, bytes);
+    appendLog("save", `document saved as ${target} (${bytes.length} bytes)`);
+    return { ok: true, path: target };
+  } catch (err) {
+    appendLog("save", `could not write ${target}: ${(err && err.message) || err}`);
+    return { ok: false, error: (err && err.message) || String(err) };
   }
 });
 

@@ -32,6 +32,13 @@ contextBridge.exposeInMainWorld("bridge", {
   // file: { filename, mimeType, base64 }
   PrintDocument: (file) => ipcRenderer.invoke("PrintDocument", file),
 
+  // Save one document on this computer - the "Save" half of a document row:
+  // the main process opens the normal Windows save dialog and writes the bytes
+  // the page fetched. The reply is { ok: true, path } / { ok: false, canceled }
+  // / { ok: false, error }.
+  // file: { filename, mimeType, base64 }
+  SaveDocument: (file) => ipcRenderer.invoke("SaveDocument", file),
+
   // The outcome of a print that was waiting for the broker to set the zoom
   // (see src/printZoom.js): main.js sends it once the document really printed.
   // payload: { printId, ok, printer, confirmed, error }

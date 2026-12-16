@@ -152,14 +152,41 @@ function requestFactsList(request) {
 }
 
 /**
- * The files of a request: icon + name + size, and the row prints the document.
- * A row shows its own state (printing / printed / failed) because printing is
- * silent - there is no dialog to close.
+ * One half of a document's name: the button that prints (left) or saves a copy
+ * (right). The word inside it appears when the half is hovered, while the part
+ * of the file name under the pointer blurs (app.css .doc-half).
+ *
+ * @param {"print"|"save"} action
+ * @param {string} label  The translated word ("Print" / "Save").
+ * @param {string} filename
+ * @returns {HTMLButtonElement}
+ */
+function documentAction(action, label, filename) {
+  const button = el("button", null, {
+    class: `doc-half is-${action}`,
+    type: "button",
+    title: `${filename} - ${label}`,
+    "aria-label": `${label}: ${filename}`,
+  });
+  button.appendChild(el("span", label, { class: "doc-half-label" }));
+  return button;
+}
+
+/**
+ * The files of a request: icon + name + size, and the row shows its own state
+ * (printing / printed / saving / saved / failed) because printing is silent -
+ * there is no dialog to close.
+ *
+ * The FILE NAME is the two actions: its left half prints the document, its
+ * right half saves a copy on this computer (the normal Windows save dialog,
+ * src/main.js SaveDocument). Hovering either half blurs that part of the name
+ * and shows which function it is about to do.
  *
  * After a successful print the request may be complete: when the last file the
  * OFFICE sent has been printed, `maybeFinishApprovedRequest` moves it to the
  * Finished tab. `onPrinted` then lets the page repaint (the board re-reads its
- * list, the request page reloads itself).
+ * list, the request page reloads itself). Saving is not printing: a saved copy
+ * never moves the request anywhere.
  *
  * @param {Object} request
  * @param {Array} documents
@@ -170,25 +197,34 @@ function documentList(request, documents, onPrinted) {
   const list = el("ul", null, { class: "request-documents" });
   for (const document of documents) {
     const kind = documentKind(document.mimeType, document.filename);
-    const row = el("button", null, { class: "doc-row", type: "button" });
+
+    const item = el("li", null, { class: "doc-item" });
+    const row = el("div", null, { class: "doc-row" });
     row.dataset.kind = kind;
-    row.title = `${document.filename} - ${t("requests.print")}`;
 
     const icon = el("span", null, { class: "doc-icon" });
     icon.innerHTML = documentIconSvg(kind);
     row.appendChild(icon);
-    row.appendChild(el("span", document.filename, { class: "doc-name" }));
+
+    const name = el("span", null, { class: "doc-name" });
+    name.appendChild(el("span", document.filename, { class: "doc-name-text" }));
+    const printHalf = documentAction("print", t("requests.print"), document.filename);
+    const saveHalf = documentAction("save", t("requests.save"), document.filename);
+    name.appendChild(printHalf);
+    name.appendChild(saveHalf);
+    row.appendChild(name);
+
     row.appendChild(el("span", formatFileSize(document.size), { class: "doc-size" }));
 
     const printState = el("span", null, { class: "doc-state" });
     row.appendChild(printState);
 
-    row.addEventListener("click", async (event) => {
+    printHalf.addEventListener("click", async (event) => {
       event.stopPropagation();
       const printed = await printRequestDocument(
         request,
         document,
-        row,
+        printHalf,
         printState
       );
       if (!printed) return;
@@ -196,7 +232,13 @@ function documentList(request, documents, onPrinted) {
       if (typeof onPrinted === "function") onPrinted(finished || request);
     });
 
-    list.appendChild(row);
+    saveHalf.addEventListener("click", async (event) => {
+      event.stopPropagation();
+      await saveRequestDocument(request, document, saveHalf, printState);
+    });
+
+    item.appendChild(row);
+    list.appendChild(item);
   }
   return list;
 }

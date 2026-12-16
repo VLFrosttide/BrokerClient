@@ -115,6 +115,18 @@ to the default printer instead of failing. The paper and printable area the
 client fits documents to are read from the printer that will actually print
 them (`describePrinter` in `src/print.js`).
 
+A request's document row carries two functions on the file name itself: its
+**left half prints**, its **right half saves a copy**. Hovering either half
+blurs that part of the name (`backdrop-filter`) and shows the word for what the
+click will do (`renderer/app.css` → `.doc-half`). Saving fetches the same bytes
+the print path uses and hands them to the main process
+(`SaveDocument` in `src/main.js`), which opens the normal Windows save dialog
+in Documents and writes the file - the window is sandboxed and cannot write to
+disk itself. The name offered, its filter and the extension put back when a
+bare name is typed are pure rules in `src/documentSave.js`. A saved copy is not
+a printed one: it never marks the document printed and never finishes an
+approved request.
+
 A PDF is printed through Electron's built-in viewer in an off-screen window. The
 viewer reports the document on its own schedule - measured on Electron 45.5.0 it
 is empty for the first ~50 ms, the plugin is attached at ~100 ms, and from
