@@ -77,6 +77,26 @@
   justify-self: end;
 }
 
+/* The printer choice: a dropdown in the value column, with the paper it uses
+   beside it. */
+.settings-printer-row {
+  align-items: center;
+}
+.settings-printer-control {
+  min-width: 0;
+  max-width: 420px;
+  width: 100%;
+}
+.settings-select {
+  width: 100%;
+  padding: 7px 30px 7px 10px;
+  font-size: 13px;
+}
+.settings-select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
 /* A setting that is a switch rather than a value (the auto-print choice). */
 .settings-switch-row {
   display: flex;

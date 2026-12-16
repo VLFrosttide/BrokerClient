@@ -2,12 +2,13 @@
 
 // Which printer a silent job goes to.
 //
-// A document is printed on the broker's DEFAULT printer - the one Windows would
-// print on from Ctrl+P in any other program - and never on "the first printer in
-// the list". That list is not sorted by usefulness: on a machine with OneNote
-// installed it starts with "OneNote (Desktop)", a printer whose port is `nul:`,
-// so the job is spooled into nothing and no paper comes out while the client
-// happily reports "Sent to the printer".
+// A document is printed on the printer chosen in the Settings tab when that
+// printer is installed, and on the broker's DEFAULT printer otherwise - the one
+// Windows would print on from Ctrl+P in any other program, and never on "the
+// first printer in the list". That list is not sorted by usefulness: on a machine
+// with OneNote installed it starts with "OneNote (Desktop)", a printer whose
+// port is `nul:`, so the job is spooled into nothing and no paper comes out while
+// the client happily reports "Sent to the printer".
 //
 // Electron used to answer the question itself (PrinterInfo.isDefault). It no
 // longer does: on Electron 45.5.0 getPrintersAsync() returns only name,
@@ -74,7 +75,31 @@ export function parseWindowsDefaultPrinter(output) {
 }
 
 /**
- * The printer a silent job should name.
+ * A printer the broker chose in Settings, matched against what is installed.
+ *
+ * The stored name is matched the way Windows matches printer names (ignoring
+ * case) and answered with the spelling the print API uses, so a choice saved
+ * before Windows renamed its casing still works.
+ *
+ * @param {Array<{name?: string, displayName?: string}>} printers  what
+ *   `webContents.getPrintersAsync()` returned.
+ * @param {string} wanted  the printer name saved in userData/printer.json.
+ * @returns {string} the installed printer's name, or "" when it is not there
+ *   (an uninstalled printer left behind by a previous machine - the caller
+ *   falls back to the default printer).
+ */
+export function installedPrinterName(printers, wanted) {
+  const list = (Array.isArray(printers) ? printers : []).filter(Boolean);
+  const name = String(wanted == null ? "" : wanted).trim().toLowerCase();
+  if (!name) return "";
+  const match = list.find(
+    (printer) => printerLabel(printer).toLowerCase() === name
+  );
+  return match ? printerLabel(match) : "";
+}
+
+/**
+ * The printer a silent job should name when the broker has not chosen one.
  *
  * @param {Array<{name?: string, displayName?: string, isDefault?: boolean}>} printers
  *   what `webContents.getPrintersAsync()` returned.
@@ -89,13 +114,7 @@ export function defaultPrinterName(printers, windowsDefaultName) {
   const flagged = list.find((printer) => printer.isDefault === true);
   if (flagged) return printerLabel(flagged);
 
-  const wanted = String(windowsDefaultName || "").trim().toLowerCase();
-  if (!wanted) return "";
-
-  const match = list.find(
-    (printer) => printerLabel(printer).toLowerCase() === wanted
-  );
-  return match ? printerLabel(match) : "";
+  return installedPrinterName(list, windowsDefaultName);
 }
 
 /** The name Windows and the print API know a printer by. */

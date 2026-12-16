@@ -15,12 +15,16 @@
 // the hand-off window counts as sent to the printer - otherwise every PDF would
 // look like a failure and be printed again on the next refresh.
 //
-// WHICH printer: the default one, resolved by src/printerName.js. It is never
-// "the first printer in the list" - on a machine with OneNote that is a `nul:`
-// port that swallows the job, and the 1.0.5 client did exactly that, because
-// Electron 45 no longer fills PrinterInfo.isDefault. When no default can be
-// named confidently, nothing is passed and Chromium prints on the system
-// default, which is the same printer.
+// WHICH printer: the one chosen in the Settings tab when it is installed, and
+// the default one otherwise - resolved by src/printerName.js. It is never "the
+// first printer in the list" - on a machine with OneNote that is a `nul:` port
+// that swallows the job, and the 1.0.5 client did exactly that, because Electron
+// 45 no longer fills PrinterInfo.isDefault. The choice is read fresh from
+// userData/printer.json on every job (src/printerChoice.js), so a change in
+// Settings takes effect on the next print; a chosen printer that has since been
+// uninstalled falls back to the default. When no printer can be named
+// confidently, nothing is passed and Chromium prints on the system default,
+// which is the same printer.
 //
 // WHAT is printed: an IMAGE (a scan the office attached) is printed from a page
 // of our own (src/printSheet.js) - a bare image file is laid out by Chromium as
@@ -52,8 +56,10 @@ import { execFile } from "node:child_process";
 import {
   WINDOWS_PRINTER_KEY,
   defaultPrinterName,
+  installedPrinterName,
   parseWindowsDefaultPrinter,
 } from "./printerName.js";
+import { PRINTER_CHOICE_FILE, readPrinterChoice } from "./printerChoice.js";
 import {
   decodeDocument,
   documentFormat,
@@ -249,18 +255,20 @@ function readWindowsDefaultPrinter() {
 }
 
 /**
- * The options for webContents.print() that print silently on the default
- * printer, and the name of the printer they name.
+ * The options for webContents.print() that print silently on the chosen
+ * printer when it is installed, otherwise on the default one.
  *
  * @param {Electron.WebContents} webContents
  * @param {(message: string) => void} log
  * @param {Object} [extra] Settings the document itself needs (an image page asks
  *   for the printable area; a PDF is fitted to the paper before the job starts).
+ * @param {string} [preferred] The printer chosen in the Settings tab
+ *   (userData/printer.json); "" means the Windows default printer.
  * @returns {Promise<{options: Object, printer: string}>} `printer` is "" when
- *   no default could be identified and Chromium's own default is used.
+ *   no printer could be identified and Chromium's own default is used.
  * @throws when this machine has no printer at all (`code: "no-printer"`).
  */
-async function printTarget(webContents, log, extra = {}) {
+async function printTarget(webContents, log, extra = {}, preferred = "") {
   const base = Object.assign({ silent: true, printBackground: true }, extra);
 
   let printers;
@@ -285,6 +293,21 @@ async function printTarget(webContents, log, extra = {}) {
     throw err;
   }
 
+  const wanted = String(preferred == null ? "" : preferred).trim();
+  if (wanted) {
+    const chosen = installedPrinterName(printers, wanted);
+    if (chosen) {
+      log(`Printing on the selected printer "${chosen}".`);
+      return {
+        options: Object.assign({}, base, { deviceName: chosen }),
+        printer: chosen,
+      };
+    }
+    log(
+      `The selected printer "${wanted}" is not installed on this computer; using the default printer instead.`
+    );
+  }
+
   const windowsDefault = await readWindowsDefaultPrinter();
   const name = defaultPrinterName(printers, windowsDefault);
   if (!name) {
@@ -306,18 +329,65 @@ async function printTarget(webContents, log, extra = {}) {
 }
 
 /**
+ * The printer names installed on this computer, for validating the choice made
+ * in the Settings tab (src/main.js -> PrintPrinterSet). Never rejects: an
+ * unreadable list is simply empty.
+ *
+ * @param {Electron.WebContents} [webContents]
+ * @returns {Promise<string[]>}
+ */
+export async function listPrinterNames(webContents) {
+  try {
+    const printers = await withTimeout(
+      listPrinters(webContents),
+      PRINTERS_TIMEOUT_MS,
+      "Listing the printers took too long"
+    );
+    return printers
+      .map((printer) => printer.name || printer.displayName)
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * What this machine prints on, for the Settings tab and the diagnostics bundle
- * (src/main.js): the default printer this client would choose, the paper and
- * printable area it read from the driver, and the printers that are installed.
+ * (src/main.js): the printer the client would actually use (the chosen printer
+ * when it is installed, otherwise the Windows default), the paper and printable
+ * area it read from the driver, the installed printers and the choice itself.
  *
  * Never throws and never takes longer than the printer lookup: a profile without
  * a printer must still be able to show its settings.
  *
  * @param {Electron.WebContents} [webContents]  where to list the printers from.
- * @returns {Promise<{printer: string, paper: object|null, printers: string[]}>}
+ * @returns {Promise<{printer: string, paper: object|null, printers: string[],
+ *   selected: string, defaultPrinter: string, requested: string,
+ *   problem: string}>} `selected` is the installed printer the broker chose
+ *   ("" when none is chosen or it is no longer installed), `defaultPrinter` the
+ *   Windows default, `requested` what the store holds, `problem` why the store
+ *   could not be read.
  */
 export async function describePrinter(webContents) {
-  const info = { printer: "", paper: null, printers: [] };
+  const info = {
+    printer: "",
+    paper: null,
+    printers: [],
+    selected: "",
+    defaultPrinter: "",
+    requested: "",
+    problem: "",
+  };
+  let choice;
+  try {
+    choice = readPrinterChoice(
+      path.join(app.getPath("userData"), PRINTER_CHOICE_FILE)
+    );
+  } catch {
+    choice = { printer: "", problem: "" };
+  }
+  info.problem = choice.problem || "";
+  info.requested = choice.printer || "";
   try {
     const printers = await withTimeout(
       listPrinters(webContents),
@@ -327,7 +397,9 @@ export async function describePrinter(webContents) {
     info.printers = printers.map((printer) => printer.name || printer.displayName);
     // The same answer the print path uses, so the Settings tab says what the
     // paperwork will do - not what a second guess would do.
-    info.printer = defaultPrinterName(printers, await readWindowsDefaultPrinter());
+    info.selected = installedPrinterName(printers, choice.printer);
+    info.defaultPrinter = defaultPrinterName(printers, await readWindowsDefaultPrinter());
+    info.printer = info.selected || info.defaultPrinter;
   } catch {
     // No printer, or no window to ask: the caller shows the gap.
   }
@@ -470,6 +542,14 @@ export async function printDocument(file, options = {}) {
   // that a reset in the Settings tab is honoured by the very next print.
   const zoomFile = path.join(app.getPath("userData"), "print-zoom.json");
 
+  // The printer chosen in the Settings tab (src/printerChoice.js), also read
+  // fresh on every job: a change there applies to the very next print. "" means
+  // the Windows default printer (printTarget falls back to it when this one is
+  // no longer installed).
+  const chosenPrinter = readPrinterChoice(
+    path.join(app.getPath("userData"), PRINTER_CHOICE_FILE)
+  ).printer;
+
   // The bytes are checked before they are written: a payload that is not what
   // its name says (an error page saved as policy.pdf, a `data:` URL decoded as
   // if it were base64, a binary blob named .txt) does not fail to print - it
@@ -561,7 +641,8 @@ export async function printDocument(file, options = {}) {
       log,
       // An image page is laid out against the paper by src/printSheet.js, so the
       // job hands the printer the sheet edge and no guessed margins on top of it.
-      isImage ? { margins: { marginType: "printableArea" } } : {}
+      isImage ? { margins: { marginType: "printableArea" } } : {},
+      chosenPrinter
     );
 
     let printable = bytes;

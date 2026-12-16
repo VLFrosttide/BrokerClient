@@ -2,8 +2,12 @@
 
 // The Settings tab: what this computer does with the broker's paperwork.
 //
-// Two things live here, and both are about the MACHINE rather than the account:
+// Three things live here, and all are about the MACHINE rather than the account:
 //
+//   * the printer documents are printed on. The dropdown lists the printers
+//     installed on this computer; the choice is kept per computer
+//     (src/printerChoice.js) and read by every print, and "System default"
+//     follows the Windows default printer.
 //   * the print zoom a broker calibrated for a document series (src/printZoom.js).
 //     The first print of such a document opens the setup window; the number it
 //     saves is used for every later print. Resetting it here makes the next
@@ -41,6 +45,11 @@ const state = {
   zooms: [],
   problem: "",
   printer: "",
+  printers: [],
+  selectedPrinter: "",
+  defaultPrinter: "",
+  requestedPrinter: "",
+  printerProblem: "",
   paper: null,
   diagnostics: { dir: "", files: [] },
   busy: false,
@@ -102,6 +111,11 @@ async function loadSettings() {
     state.zooms = Array.isArray(data.zooms) ? data.zooms : [];
     state.problem = String(data.problem || "");
     state.printer = String(data.printer || "");
+    state.printers = Array.isArray(data.printers) ? data.printers.map(String) : [];
+    state.selectedPrinter = String(data.selectedPrinter || "");
+    state.defaultPrinter = String(data.defaultPrinter || "");
+    state.requestedPrinter = String(data.requestedPrinter || "");
+    state.printerProblem = String(data.printerProblem || "");
     state.paper = data.paper || null;
     state.diagnostics = data.diagnostics || { dir: "", files: [] };
   } catch (err) {
@@ -161,22 +175,75 @@ function mm(points) {
   return Math.round((Number(points) || 0) / (72 / 25.4));
 }
 
+/** How the "Windows default" option reads, naming the default when known. */
+function printerDefaultLabel() {
+  return state.defaultPrinter
+    ? fmt(t("settings.printerDefaultNamed"), { printer: state.defaultPrinter })
+    : t("settings.printerDefault");
+}
+
+/** Whether this build's bridge can change the printer (only read it otherwise). */
+function canChoosePrinter() {
+  return Boolean(
+    window.bridge && typeof window.bridge.PrintPrinterSet === "function"
+  );
+}
+
+/**
+ * The printer row: a dropdown of the installed printers (plus "System
+ * default"), and what this computer will actually print on with the paper that
+ * goes with it.
+ */
+function printerRow() {
+  const line = el("div", null, { class: "settings-row settings-printer-row" });
+  line.appendChild(el("span", t("settings.printer"), { class: "settings-label" }));
+
+  const control = el("div", null, { class: "settings-printer-control" });
+  const select = el("select", null, { class: "settings-select", id: "PrinterSelect" });
+  select.disabled = state.busy || !state.printers.length || !canChoosePrinter();
+  select.appendChild(el("option", printerDefaultLabel(), { value: "" }));
+  for (const name of state.printers) {
+    const option = el("option", name, { value: name });
+    if (name === state.selectedPrinter) option.selected = true;
+    select.appendChild(option);
+  }
+  select.value = state.selectedPrinter || "";
+  select.addEventListener("change", () => void choosePrinter(select.value));
+  control.appendChild(select);
+  line.appendChild(control);
+
+  const notes = [];
+  if (!state.printers.length) {
+    notes.push(t("settings.printerUnknown"));
+  } else if (state.selectedPrinter) {
+    notes.push(fmt(t("settings.printerChosenHint"), { printer: state.selectedPrinter }));
+  } else if (state.defaultPrinter) {
+    notes.push(fmt(t("settings.printerDefaultHint"), { printer: state.defaultPrinter }));
+  }
+  if (state.printers.length && state.requestedPrinter && !state.selectedPrinter) {
+    notes.push(fmt(t("settings.printerMissing"), { printer: state.requestedPrinter }));
+  }
+  if (state.paper) {
+    notes.push(
+      fmt(t("settings.paper"), {
+        width: mm(state.paper.widthPt),
+        height: mm(state.paper.heightPt),
+      })
+    );
+  }
+  if (notes.length) line.appendChild(el("span", notes.join(" · "), { class: "settings-note" }));
+  return line;
+}
+
 function printSection() {
   const { card, body } = section("settings.printTitle", "settings.printHint");
 
-  body.appendChild(
-    row(
-      t("settings.printer"),
-      state.printer || t("settings.printerUnknown"),
-      state.paper
-        ? fmt(t("settings.paper"), {
-            width: mm(state.paper.widthPt),
-            height: mm(state.paper.heightPt),
-          })
-        : "",
-      state.printer ? "" : "is-missing"
-    )
-  );
+  body.appendChild(printerRow());
+  if (state.printerProblem) {
+    body.appendChild(
+      errorNotice(fmt(t("settings.printerStoreProblem"), { reason: state.printerProblem }))
+    );
+  }
 
   const types = state.types.length
     ? state.types
@@ -352,6 +419,44 @@ function placementOf(key) {
 function signedOffset(value) {
   const number = Number(value) || 0;
   return `${number > 0 ? "+" : ""}${Math.round(number * 10) / 10}`;
+}
+
+/** Remember which printer documents go to ("" = the Windows default). */
+async function choosePrinter(name) {
+  const api = printBridge();
+  const next = String(name == null ? "" : name);
+  if (!api || state.busy || typeof api.PrintPrinterSet !== "function") return;
+  if (next === (state.selectedPrinter || "")) return;
+
+  const previous = state.selectedPrinter || "";
+  state.selectedPrinter = next;
+  state.busy = true;
+  state.actionError = "";
+  render();
+  try {
+    const result = await api.PrintPrinterSet(next);
+    if (!result || !result.ok) {
+      throw new Error((result && result.error) || t("serverError"));
+    }
+    const chosen = String(result.printer || "");
+    toast(
+      chosen
+        ? fmt(t("settings.printerSetDone"), { printer: chosen })
+        : t("settings.printerSetDefaultDone"),
+      "success"
+    );
+    state.busy = false;
+    await loadSettings();
+  } catch (err) {
+    console.error("Failed to change the printer:", err);
+    state.selectedPrinter = previous;
+    state.busy = false;
+    state.actionError = fmt(t("settings.printerSetFailed"), {
+      reason: (err && err.message) || String(err),
+    });
+    toast(state.actionError, "error");
+    render();
+  }
 }
 
 async function resetZoom(type) {

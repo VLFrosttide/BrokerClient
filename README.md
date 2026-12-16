@@ -10,7 +10,8 @@ The UI is Bulgarian (default), English and Turkish.
 
 - Node.js and npm.
 - Windows: the installer is an NSIS package; documents are printed silently on
-  the Windows default printer (see [Printing](#printing)).
+  the printer chosen in Settings (the Windows default printer unless the broker
+  picks another; see [Printing](#printing)).
 
 ## Commands
 
@@ -97,13 +98,22 @@ in batches. Re-run it when the portal changes its lists.
 
 ## Printing
 
-Documents print silently on the broker's **default** printer - the one Windows
-prints from everywhere else - and never on "the first printer in the list": on a
-machine with OneNote installed that is `OneNote (Desktop)`, whose port is `nul:`,
-so the job is spooled into nothing and no paper comes out. Electron 45 no longer
-sets `PrinterInfo.isDefault`, so the default is read from Windows itself
+Documents print silently on the printer chosen in the Settings tab, which
+defaults to the broker's **Windows default** printer - the one Windows prints
+from everywhere else - and never to "the first printer in the list": on a machine
+with OneNote installed that is `OneNote (Desktop)`, whose port is `nul:`, so the
+job is spooled into nothing and no paper comes out. Electron 45 no longer sets
+`PrinterInfo.isDefault`, so the default is read from Windows itself
 (`HKCU\Software\Microsoft\Windows NT\CurrentVersion\Windows` → `Device`) and
 matched against the installed printers (`src/printerName.js`).
+
+Settings → Printing lists the installed printers next to "System default" and
+stores the broker's pick in `userData/printer.json` (`src/printerChoice.js`).
+Every print reads that choice fresh, so a change applies to the next job; a
+chosen printer that has since been uninstalled is ignored and the job falls back
+to the default printer instead of failing. The paper and printable area the
+client fits documents to are read from the printer that will actually print
+them (`describePrinter` in `src/print.js`).
 
 A PDF is printed through Electron's built-in viewer in an off-screen window. The
 viewer reports the document on its own schedule - measured on Electron 45.5.0 it
@@ -302,7 +312,7 @@ The window title is `Broker Client v<version>`, built in `src/main.js` from
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Main process: the window and its navigation allow-list, the IPC bridge, silent printing, the print zoom and its setup window (`printZoom.js`, `printPreview.js`, `zoomWindow.js`), the diagnostics bundle (`diagnostics.js`), the `.xlsx` export, the encrypted login record |
+| `src/` | Main process: the window and its navigation allow-list, the IPC bridge, silent printing, the printer choice (`printerChoice.js`, `printerName.js`), the print zoom and its setup window (`printZoom.js`, `printPreview.js`, `zoomWindow.js`), the diagnostics bundle (`diagnostics.js`), the `.xlsx` export, the encrypted login record |
 | `renderer/` | `LoginPage/`, `RegisterPage/`, `RequestsPage/`, `RequestPage/`, `HistoryPage/`, `BillsPage/`, `NotificationsPage/`, `SettingsPage/` and the zoom setup window (`ZoomPage/`), plus the shared scripts (`common.js`, `appShell.js`, `dateField.js`, `money.js`, ...) and the pure helpers. `requestVehicleData.js` is generated, not edited |
 | `scripts/` | `build-vehicle-data.mjs` (the Bulins vehicle-list import) and the release helper |
 | `test/client/` | The Node test suite |

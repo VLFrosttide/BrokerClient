@@ -25,7 +25,13 @@ import https from "node:https";
 import dnsLookup from "node:dns";
 import electronUpdater from "electron-updater";
 import { API } from "./config.js";
-import { printDocument, clearPrintTemp, describePrinter } from "./print.js";
+import {
+  printDocument,
+  clearPrintTemp,
+  describePrinter,
+  listPrinterNames,
+} from "./print.js";
+import { PRINTER_CHOICE_FILE, writePrinterChoice } from "./printerChoice.js";
 import { buildXlsx, exportFileName } from "./xlsx.js";
 import {
   PRINT_ZOOM_TYPE,
@@ -538,6 +544,7 @@ async function collectDiagnostics(reason, options = {}) {
     const info = await describePrinter(win && !win.isDestroyed() ? win.webContents : null);
     const file = writeDiagnosticsNow(reason, {
       default: info.printer,
+      selected: info.selected,
       paper: info.paper,
       installed: info.printers,
     });
@@ -560,6 +567,7 @@ async function collectDiagnostics(reason, options = {}) {
 // back to that page - the moment the zoom is saved.
 
 const ZoomFile = () => path.join(app.getPath("userData"), "print-zoom.json");
+const PrinterFile = () => path.join(app.getPath("userData"), PRINTER_CHOICE_FILE);
 
 const pendingZoomJobs = new Map();
 
@@ -870,7 +878,15 @@ ipcMain.handle("PrintSettings", async () => {
       types: [{ key: PRINT_ZOOM_TYPE, label: printTypeLabel(PRINT_ZOOM_TYPE) }],
       zooms: entries,
       problem,
+      // The printer the client will actually print on (the chosen one when it is
+      // installed, else the Windows default), the choice that is saved, and every
+      // printer the Settings dropdown can offer.
       printer: printer.printer,
+      printers: printer.printers,
+      selectedPrinter: printer.selected,
+      defaultPrinter: printer.defaultPrinter,
+      requestedPrinter: printer.requested,
+      printerProblem: printer.problem,
       paper: printer.paper,
       diagnostics: { dir, files: listDiagnostics(dir, 10) },
     };
@@ -879,6 +895,33 @@ ipcMain.handle("PrintSettings", async () => {
     appendLog("print", `settings could not be read: ${message}`);
     return { ok: false, error: message };
   }
+});
+
+// Choosing which installed printer documents go to (the Settings dropdown). An
+// empty name clears the choice and returns to the Windows default printer. The
+// name is checked against what is installed right now, so a stale or invented
+// name cannot be stored; every print reads the store fresh (src/print.js).
+ipcMain.handle("PrintPrinterSet", async (event, printer) => {
+  const wanted = String(printer == null ? "" : printer).trim();
+  let chosen = "";
+  if (wanted) {
+    const webContents = win && !win.isDestroyed() ? win.webContents : event.sender;
+    const installed = await listPrinterNames(webContents);
+    chosen = installed.find((name) => name.toLowerCase() === wanted.toLowerCase()) || "";
+    if (!chosen) {
+      const error = `The printer "${wanted}" is not installed on this computer`;
+      appendLog("print", `printer choice refused: ${error}`);
+      return { ok: false, error };
+    }
+  }
+  const result = writePrinterChoice(PrinterFile(), chosen);
+  if (!result.ok) {
+    appendLog("print", `printer choice could not be saved: ${result.error}`);
+    ErrorDiary.remember({ code: "printer-choice-failed", message: result.error });
+    return { ok: false, error: result.error };
+  }
+  appendLog("print", chosen ? `printer choice: "${chosen}"` : "printer choice: system default");
+  return { ok: true, printer: result.printer };
 });
 
 // Resetting is not destructive to anything but a number: the next print of that

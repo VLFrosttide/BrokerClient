@@ -27,7 +27,8 @@ contextBridge.exposeInMainWorld("bridge", {
     ipcRenderer.send("LoadPage", page);
   },
 
-  // Print one document silently on the default printer.
+  // Print one document silently on the printer chosen in Settings (or the
+  // Windows default printer when none is chosen).
   // file: { filename, mimeType, base64 }
   PrintDocument: (file) => ipcRenderer.invoke("PrintDocument", file),
 
@@ -44,6 +45,8 @@ contextBridge.exposeInMainWorld("bridge", {
   // diagnostics file (src/printZoom.js, src/diagnostics.js).
   PrintSettings: () => ipcRenderer.invoke("PrintSettings"),
   PrintZoomReset: (key) => ipcRenderer.invoke("PrintZoomReset", key),
+  // Choose the printer this computer prints on; "" means the Windows default.
+  PrintPrinterSet: (printer) => ipcRenderer.invoke("PrintPrinterSet", printer),
   DiagnosticsCollect: () => ipcRenderer.invoke("DiagnosticsCollect"),
   DiagnosticsReveal: () => ipcRenderer.invoke("DiagnosticsReveal"),
 

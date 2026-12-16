@@ -440,7 +440,7 @@ const I18N = {
     "requests.zoomRequiredShort": "Set the zoom",
     "requests.zoomCancelled": "Not printed — the print zoom was not set",
     "requests.noPrinter":
-      "No printer is available on this computer. Set a default printer and try again.",
+      "No printer is available on this computer. Choose a printer in Settings and try again.",
     "requests.printNoAnswer":
       "The printer did not answer. Check that it is switched on and connected, then try again.",
     "requests.printUnreadable": "This file cannot be printed: {reason}",
@@ -485,9 +485,21 @@ const I18N = {
     "settings.autoPrintOff": "Approved files will not be printed automatically.",
     "settings.printTitle": "Printing",
     "settings.printHint":
-      "Where this computer prints, and the zoom it uses for the documents whose series you have calibrated.",
+      "Which printer this computer uses, and the zoom it uses for the documents whose series you have calibrated.",
     "settings.printer": "Printer",
     "settings.printerUnknown": "No printer found",
+    "settings.printerDefault": "System default",
+    "settings.printerDefaultNamed": "System default ({printer})",
+    "settings.printerChosenHint": "Documents print on {printer}.",
+    "settings.printerDefaultHint":
+      "Documents print on the Windows default printer ({printer}).",
+    "settings.printerMissing":
+      "The saved printer \"{printer}\" is not installed; the default printer is used instead.",
+    "settings.printerSetDone": "Documents will print on {printer}.",
+    "settings.printerSetDefaultDone":
+      "Documents will print on the Windows default printer.",
+    "settings.printerSetFailed": "The printer could not be changed: {reason}",
+    "settings.printerStoreProblem": "The saved printer could not be read: {reason}",
     "settings.paper": "{width} × {height} mm paper",
     "settings.zoomNotSet": "Not set",
     "settings.zoomNotSetHint":
@@ -939,7 +951,7 @@ const I18N = {
     "requests.zoomRequiredShort": "Задайте мащаба",
     "requests.zoomCancelled": "Не е отпечатано — мащабът не беше зададен",
     "requests.noPrinter":
-      "На този компютър няма принтер. Задайте принтер по подразбиране и опитайте отново.",
+      "На този компютър няма принтер. Изберете принтер в „Настройки“ и опитайте отново.",
     "requests.printNoAnswer":
       "Принтерът не отговори. Проверете дали е включен и свързан, и опитайте отново.",
     "requests.printUnreadable": "Този файл не може да бъде отпечатан: {reason}",
@@ -984,9 +996,21 @@ const I18N = {
     "settings.autoPrintOff": "Одобрените файлове няма да се печатат автоматично.",
     "settings.printTitle": "Печат",
     "settings.printHint":
-      "Къде печата този компютър и с какъв мащаб печата документите, чийто мащаб е зададен.",
+      "Кой принтер използва този компютър и с какъв мащаб печата документите, чийто мащаб е зададен.",
     "settings.printer": "Принтер",
     "settings.printerUnknown": "Не е намерен принтер",
+    "settings.printerDefault": "Системен по подразбиране",
+    "settings.printerDefaultNamed": "Системен по подразбиране ({printer})",
+    "settings.printerChosenHint": "Документите се печатат на {printer}.",
+    "settings.printerDefaultHint":
+      "Документите се печатат на принтера по подразбиране в Windows ({printer}).",
+    "settings.printerMissing":
+      "Записаният принтер „{printer}“ не е инсталиран; вместо него се използва принтерът по подразбиране.",
+    "settings.printerSetDone": "Документите ще се печатат на {printer}.",
+    "settings.printerSetDefaultDone":
+      "Документите ще се печатат на принтера по подразбиране в Windows.",
+    "settings.printerSetFailed": "Принтерът не можа да бъде сменен: {reason}",
+    "settings.printerStoreProblem": "Записаният принтер не можа да бъде прочетен: {reason}",
     "settings.paper": "Хартия {width} × {height} мм",
     "settings.zoomNotSet": "Не е зададен",
     "settings.zoomNotSetHint":
@@ -1437,7 +1461,7 @@ const I18N = {
     "requests.zoomRequiredShort": "Ölçeği ayarlayın",
     "requests.zoomCancelled": "Yazdırılmadı — yazdırma ölçeği ayarlanmadı",
     "requests.noPrinter":
-      "Bu bilgisayarda yazıcı yok. Varsayılan bir yazıcı seçip tekrar deneyin.",
+      "Bu bilgisayarda yazıcı yok. Ayarlar'dan bir yazıcı seçip tekrar deneyin.",
     "requests.printNoAnswer":
       "Yazıcı yanıt vermedi. Açık ve bağlı olduğundan emin olup tekrar deneyin.",
     "requests.printUnreadable": "Bu dosya yazdırılamıyor: {reason}",
@@ -1482,9 +1506,21 @@ const I18N = {
     "settings.autoPrintOff": "Onaylanan dosyalar otomatik yazdırılmayacak.",
     "settings.printTitle": "Yazdırma",
     "settings.printHint":
-      "Bu bilgisayarın nereye yazdırdığı ve ölçeği ayarlanmış belgeleri hangi oranda yazdırdığı.",
+      "Bu bilgisayarın hangi yazıcıyı kullandığı ve ölçeği ayarlanmış belgeleri hangi oranda yazdırdığı.",
     "settings.printer": "Yazıcı",
     "settings.printerUnknown": "Yazıcı bulunamadı",
+    "settings.printerDefault": "Sistem varsayılanı",
+    "settings.printerDefaultNamed": "Sistem varsayılanı ({printer})",
+    "settings.printerChosenHint": "Belgeler {printer} üzerine yazdırılır.",
+    "settings.printerDefaultHint":
+      "Belgeler Windows varsayılan yazıcısına ({printer}) yazdırılır.",
+    "settings.printerMissing":
+      "Kayıtlı yazıcı \"{printer}\" yüklü değil; bunun yerine varsayılan yazıcı kullanılıyor.",
+    "settings.printerSetDone": "Belgeler {printer} üzerine yazdırılacak.",
+    "settings.printerSetDefaultDone":
+      "Belgeler Windows varsayılan yazıcısına yazdırılacak.",
+    "settings.printerSetFailed": "Yazıcı değiştirilemedi: {reason}",
+    "settings.printerStoreProblem": "Kayıtlı yazıcı okunamadı: {reason}",
     "settings.paper": "{width} × {height} mm kâğıt",
     "settings.zoomNotSet": "Ayarlanmadı",
     "settings.zoomNotSetHint":
