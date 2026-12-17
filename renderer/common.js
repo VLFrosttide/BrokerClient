@@ -189,6 +189,21 @@ const I18N = {
     "history.payment.other": "Other",
     "history.statusAnnulled": "Annulled",
     "history.statusLive": "Active",
+    "history.columns.annul": "Annul",
+    "history.statusAnnulPending": "Annulment pending",
+    "history.annulButton": "Request annulment",
+    "history.annulTitle": "Request annulment",
+    "history.annulPolicy": "Policy {policy} · blanc {blanc} · car {car}",
+    "history.annulReason": "Reason for the annulment",
+    "history.annulReasonPlaceholder":
+      "Tell the office why this policy is being annulled…",
+    "history.annulSend": "Send request",
+    "history.annulSent": "Annulment request sent to the office.",
+    "history.annulAlready":
+      "An annulment request is already waiting for this policy.",
+    "history.annulFailed": "The annulment request could not be sent.",
+    "history.annulPendingHint":
+      "The office is deciding this annulment. Nothing has been refunded yet.",
     "history.totalsCount": "Policies:",
     "history.totalsSum": "Total:",
     "history.totalsOtherCurrency":
@@ -778,6 +793,22 @@ const I18N = {
     "history.payment.other": "Друго",
     "history.statusAnnulled": "Анулирана",
     "history.statusLive": "Активна",
+    "history.columns.annul": "Анулиране",
+    "history.statusAnnulPending": "Чака анулиране",
+    "history.annulButton": "Заяви анулиране",
+    "history.annulTitle": "Заявка за анулиране",
+    "history.annulPolicy": "Полица {policy} · бланка {blanc} · автомобил {car}",
+    "history.annulReason": "Причина за анулирането",
+    "history.annulReasonPlaceholder":
+      "Напишете на офиса защо полицата се анулира…",
+    "history.annulSend": "Изпрати заявката",
+    "history.annulSent": "Заявката за анулиране е изпратена към офиса.",
+    "history.annulAlready":
+      "За тази полица вече чака заявка за анулиране.",
+    "history.annulFailed":
+      "Заявката за анулиране не може да бъде изпратена.",
+    "history.annulPendingHint":
+      "Офисът решава тази анулация. До решението нищо не е върнато.",
     "history.totalsCount": "Полици:",
     "history.totalsSum": "Общо:",
     "history.totalsOtherCurrency":
@@ -1384,6 +1415,21 @@ const I18N = {
     "history.payment.other": "Diğer",
     "history.statusAnnulled": "İptal edildi",
     "history.statusLive": "Geçerli",
+    "history.columns.annul": "İptal",
+    "history.statusAnnulPending": "İptal bekliyor",
+    "history.annulButton": "İptal talebi",
+    "history.annulTitle": "İptal talebi",
+    "history.annulPolicy": "Poliçe {policy} · blank {blanc} · araç {car}",
+    "history.annulReason": "İptal nedeni",
+    "history.annulReasonPlaceholder":
+      "Bu poliçenin neden iptal edildiğini ofise yazın…",
+    "history.annulSend": "Talebi gönder",
+    "history.annulSent": "İptal talebi ofise gönderildi.",
+    "history.annulAlready":
+      "Bu poliçe için zaten bekleyen bir iptal talebi var.",
+    "history.annulFailed": "İptal talebi gönderilemedi.",
+    "history.annulPendingHint":
+      "Ofis bu iptali karara bağlıyor. Henüz bir iade yapılmadı.",
     "history.totalsCount": "Poliçe:",
     "history.totalsSum": "Toplam:",
     "history.totalsOtherCurrency":

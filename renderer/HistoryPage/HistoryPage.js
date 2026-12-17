@@ -463,6 +463,9 @@ const HISTORY_COLUMNS = [
   },
   { key: "PaymentType", labelKey: "history.columns.payment", width: 14 },
   { key: "Annulled", labelKey: "history.columns.status", width: 12 },
+  // The actions column: one X per live policy, shown on hover. It has no
+  // cell in the Excel export (see historyExportSheet).
+  { key: "AnnulRequest", labelKey: "history.columns.annul", width: 8, actions: true },
 ];
 
 /** The columns this account may see: a hidden-prices account gets no price. */
@@ -509,11 +512,24 @@ function historyCellText(column, row) {
   }
 }
 
-/** The status cell: a small pill, so an annulled policy is unmistakable. */
+/**
+ * The status cell: a small pill, so an annulled policy is unmistakable and a
+ * policy whose annulment still waits for the office is visibly pending.
+ */
 function historyStatusCell(row) {
-  const annulled = historyRowAnnulled(row);
-  return el("span", t(annulled ? "history.statusAnnulled" : "history.statusLive"), {
-    class: `history-status ${annulled ? "is-annulled" : "is-live"}`,
+  if (historyRowAnnulled(row)) {
+    return el("span", t("history.statusAnnulled"), {
+      class: "history-status is-annulled",
+    });
+  }
+  if (historyRowAnnulPending(row)) {
+    return el("span", t("history.statusAnnulPending"), {
+      class: "history-status is-annul-pending",
+      title: t("history.annulPendingHint"),
+    });
+  }
+  return el("span", t("history.statusLive"), {
+    class: "history-status is-live",
   });
 }
 
@@ -556,14 +572,27 @@ function historyTable() {
 
   const head = el("thead");
   const headRow = el("tr");
-  for (const column of visibleColumns) headRow.appendChild(historyHeaderCell(column));
+  for (const column of visibleColumns) {
+    // The X column is an action, not a fact: its header never sorts.
+    headRow.appendChild(
+      column.actions
+        ? el("th", t(column.labelKey), { class: "history-annul-head" })
+        : historyHeaderCell(column)
+    );
+  }
   head.appendChild(headRow);
   table.appendChild(head);
 
   const body = el("tbody");
   for (const entry of sortHistoryRows(state.rows, state.sort)) {
+    // Annulled is red; a policy whose annulment still waits for the admin's
+    // decision is amber - it is NOT annulled yet (nothing was refunded).
     const tr = el("tr", null, {
-      class: historyRowAnnulled(entry) ? "history-row-annulled" : "",
+      class: historyRowAnnulled(entry)
+        ? "history-row-annulled"
+        : historyRowAnnulPending(entry)
+          ? "row-annul-pending"
+          : "",
     });
     const requestId = Number(entry && entry.RequestId);
     const hasRequest = Number.isInteger(requestId) && requestId > 0;
@@ -598,6 +627,13 @@ function historyTable() {
       tr.title = t("history.noStoredRequest");
     }
     for (const column of visibleColumns) {
+      if (column.actions) {
+        const cell = el("td", null, { class: "history-annul-cell" });
+        const button = historyAnnulButton(entry);
+        if (button) cell.appendChild(button);
+        tr.appendChild(cell);
+        continue;
+      }
       if (column.key === "Annulled") {
         const cell = el("td");
         cell.appendChild(historyStatusCell(entry));
@@ -674,6 +710,184 @@ function openHistoryRequest(row) {
   loadBrokerPage(REQUEST_PAGE);
 }
 
+// ---------------------------------------------------------------------------
+// Annulment requests
+//
+// The X on a live row asks the office to annul that policy. It is only a
+// REQUEST: the card goes to the office's Annulment tab, where an admin decides
+// the tax and who is at fault, and nothing is refunded before that. The server
+// flags the policy AnnulPending in the same transaction, so the row turns amber
+// and the X disappears until that decision (or the 24-hour expiry).
+// ---------------------------------------------------------------------------
+
+let annulDialogOpen = false;
+
+/**
+ * The X of one row, or null when the policy cannot be annulled any more (it is
+ * annulled, a request is already waiting, or the row has no blanc number).
+ * Hidden until the row is hovered or the button is focused (HistoryPage.css).
+ */
+function historyAnnulButton(row) {
+  if (!historyRowAnnullable(row)) return null;
+  const button = el("button", "✕", {
+    // The shared hover row action of app.css: hidden until the row is hovered
+    // or the button is reached with the keyboard.
+    class: "row-hover-x",
+    type: "button",
+    title: t("history.annulButton"),
+    "aria-label": t("history.annulButton"),
+  });
+  // The row itself opens the stored request on click / Enter. Asking for an
+  // annulment is a different action, so its events must not reach the row.
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    void requestAnnulment(row);
+  });
+  button.addEventListener("keydown", (event) => event.stopPropagation());
+  return button;
+}
+
+/**
+ * Ask why the policy is being annulled. Resolves the trimmed text, or null when
+ * the broker closes the question. It wears the app's themed dialog
+ * (app.css: confirm-backdrop / confirm-dialog) with a textarea in it.
+ */
+function promptAnnulmentReason(row) {
+  if (annulDialogOpen) return Promise.resolve(null);
+  if (typeof document === "undefined" || !document.body) {
+    return Promise.resolve(null);
+  }
+  annulDialogOpen = true;
+
+  const policy = String((row && row.PolicyNumber) || "").trim();
+  const blanc = String((row && row.BlancNumber) || "").trim();
+  const car = String((row && row.CarNumber) || "").trim();
+
+  return new Promise((resolve) => {
+    const backdrop = el("div", null, { class: "confirm-backdrop" });
+    const dialog = el("div", null, {
+      class: "confirm-dialog history-annul-dialog",
+      role: "dialog",
+      "aria-modal": "true",
+      "aria-labelledby": "AnnulDialogTitle",
+    });
+
+    const header = el("div", null, { class: "confirm-header" });
+    header.appendChild(
+      el("span", "✕", { class: "confirm-icon danger", "aria-hidden": "true" })
+    );
+    header.appendChild(
+      el("h2", t("history.annulTitle"), {
+        class: "confirm-title",
+        id: "AnnulDialogTitle",
+      })
+    );
+    dialog.appendChild(header);
+    dialog.appendChild(
+      el(
+        "p",
+        fmt(t("history.annulPolicy"), {
+          policy: policy || "—",
+          blanc: blanc || "—",
+          car: car || "—",
+        }),
+        { class: "confirm-message" }
+      )
+    );
+
+    const label = el("label", null, {
+      class: "history-annul-label",
+      for: "AnnulReasonInput",
+    });
+    label.appendChild(el("span", t("history.annulReason")));
+    const textarea = el("textarea", null, {
+      id: "AnnulReasonInput",
+      class: "history-annul-textarea",
+      rows: "4",
+      maxlength: "2000",
+      placeholder: t("history.annulReasonPlaceholder"),
+    });
+    label.appendChild(textarea);
+    dialog.appendChild(label);
+
+    const actions = el("div", null, { class: "confirm-actions" });
+    const cancelButton = el("button", t("confirmCancel"), {
+      class: "secondary",
+      type: "button",
+    });
+    const sendButton = el("button", t("history.annulSend"), { type: "button" });
+    sendButton.disabled = true;
+    textarea.addEventListener("input", () => {
+      sendButton.disabled = textarea.value.trim() === "";
+    });
+
+    let closed = false;
+    const close = (value) => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", keydown, true);
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+      annulDialogOpen = false;
+      resolve(value);
+    };
+    // Capture phase: the page's own Escape handling must not also fire.
+    const keydown = (event) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      close(null);
+    };
+
+    cancelButton.addEventListener("click", () => close(null));
+    sendButton.addEventListener("click", () =>
+      close(textarea.value.trim() || null)
+    );
+    actions.appendChild(cancelButton);
+    actions.appendChild(sendButton);
+    dialog.appendChild(actions);
+    backdrop.appendChild(dialog);
+    backdrop.addEventListener("click", (event) => {
+      if (event.target === backdrop) close(null);
+    });
+    document.addEventListener("keydown", keydown, true);
+    document.body.appendChild(backdrop);
+    textarea.focus();
+  });
+}
+
+/** Send the annulment request for one policy, then re-read the history. */
+async function requestAnnulment(row) {
+  const blancNumber = String((row && row.BlancNumber) || "").trim();
+  if (!blancNumber) return;
+  const reason = await promptAnnulmentReason(row);
+  if (reason === null) return;
+
+  try {
+    await api("/client/annulments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        blancNumber,
+        reason,
+        // A retry of the same click must not open a second card (the server
+        // answers with the one already stored).
+        clientMessageId: `annul-${blancNumber}-${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2, 8)}`,
+      }),
+    });
+    toast(t("history.annulSent"), "success");
+    void loadHistory();
+  } catch (err) {
+    console.error("Failed to request the annulment:", err);
+    if (err && err.code === "ANNULMENT_ALREADY_REQUESTED") {
+      toast(t("history.annulAlready"));
+      void loadHistory();
+      return;
+    }
+    toast((err && err.message) || t("history.annulFailed"), "error");
+  }
+}
 /** The persistent notice above the table (an archived request), or null. */
 function historyNotice() {
   if (!state.notice) return null;
@@ -814,10 +1028,11 @@ function historyExportValue(column, row) {
     }
     case "PaymentType":
       return t(historyPaymentKey(value));
-    case "Annulled":
-      return t(
-        historyRowAnnulled(row) ? "history.statusAnnulled" : "history.statusLive"
-      );
+    case "Annulled": {
+      if (historyRowAnnulled(row)) return t("history.statusAnnulled");
+      if (historyRowAnnulPending(row)) return t("history.statusAnnulPending");
+      return t("history.statusLive");
+    }
     case "Price": {
       const amount = Number(value);
       const missing =
@@ -836,7 +1051,10 @@ function historyExportValue(column, row) {
  * order it is sorted in, and the same totals that sit under it.
  */
 function historyExportSheet() {
-  const columns = visibleHistoryColumns(HISTORY_COLUMNS);
+  // The annulment button is an action, not a fact: it has no cell in the file.
+  const columns = visibleHistoryColumns(HISTORY_COLUMNS).filter(
+    (column) => !column.actions
+  );
   const rows = sortHistoryRows(state.rows, state.sort).map((row) =>
     columns.map((column) => historyExportValue(column, row))
   );

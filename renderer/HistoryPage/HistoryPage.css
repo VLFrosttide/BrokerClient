@@ -297,3 +297,55 @@ body {
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Annulment requests
+   The X of a live row is the shared hover row action (app.css:
+   button.row-hover-x): it is drawn only when the row is hovered or the button
+   is focused, so the table stays quiet. The amber pill says a request waits
+   for the office's decision (nothing is annulled until then).
+   --------------------------------------------------------------------------- */
+.history-table tbody tr .history-annul-cell {
+  width: 30px;
+  padding: 0 6px;
+  text-align: center;
+}
+.history-table th.history-annul-head {
+  width: 30px;
+  text-align: center;
+}
+.history-status.is-annul-pending {
+  border-color: rgba(240, 180, 41, 0.55);
+  color: #f0d9a8;
+}
+
+/* The reason question: the app's themed dialog with a textarea in it. */
+.history-annul-dialog {
+  width: min(460px, calc(100vw - 48px));
+}
+.history-annul-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.history-annul-textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  background: var(--bg-soft);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  resize: vertical;
+}
+.history-annul-textarea:focus-visible {
+  outline: 2px solid rgba(109, 141, 255, 0.6);
+  outline-offset: 1px;
+}

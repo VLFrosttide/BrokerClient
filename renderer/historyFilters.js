@@ -241,6 +241,24 @@ function historyRowAnnulled(row) {
   return Number(row && row.Annulled) === 1;
 }
 
+/** Whether the policy's annulment still waits for the admin's decision. */
+function historyRowAnnulPending(row) {
+  return !historyRowAnnulled(row) && Number(row && row.AnnulPending) === 1;
+}
+
+/**
+ * Whether the broker may still ask for this policy to be annulled: it is live,
+ * not already annulled, nothing is waiting, and it carries the blanc number the
+ * request is made by.
+ */
+function historyRowAnnullable(row) {
+  return (
+    !historyRowAnnulled(row) &&
+    !historyRowAnnulPending(row) &&
+    historyText(row && row.BlancNumber) !== ""
+  );
+}
+
 // ---------------------------------------------------------------------------
 // The author filter
 //
