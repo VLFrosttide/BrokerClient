@@ -53,6 +53,13 @@
     <!-- The employee client's dd/mm/yyyy field with its calendar; the date
          filters of the bar are built with it (renderer/dateField.js). -->
     <script src="../dateField.js" defer></script>
+    <!-- The annulment request dialog takes photos: formatFileSize names their
+         size (../documents.js) and isAcceptedRequestFile with the
+         MAX_REQUEST_FILES / MAX_REQUEST_FILE_BYTES / REQUEST_FILE_ACCEPT limits
+         is the request form's own rule (../requestFields.js), so both pickers
+         accept the same files. -->
+    <script src="../documents.js" defer></script>
+    <script src="../requestFields.js" defer></script>
     <script src="../historyFilters.js" defer></script>
     <script src="HistoryPage.js" defer></script>
   </body>

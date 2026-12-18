@@ -349,3 +349,91 @@ body {
   outline: 2px solid rgba(109, 141, 255, 0.6);
   outline-offset: 1px;
 }
+
+/* The photos the broker may attach to an annulment request: an optional block
+   under the reason (renderer/HistoryPage/HistoryPage.js). The list reuses the
+   request form's file rows (RequestPage.css: .form-files / .doc-name / .file-remove). */
+.history-annul-files-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.history-annul-files-count {
+  font-weight: 400;
+  font-size: 11.5px;
+}
+.history-annul-files {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.history-annul-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.history-annul-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+  font-size: 12.5px;
+}
+.history-annul-file .doc-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-annul-file .doc-size {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+.history-annul-file .file-remove {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease;
+}
+.history-annul-file .file-remove:hover,
+.history-annul-file .file-remove:focus-visible {
+  background: rgba(255, 107, 107, 0.18);
+  color: var(--danger);
+}
+.history-annul-files-error {
+  margin: 0;
+  color: #ffb4af;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.history-annul-files-error:empty {
+  display: none;
+}

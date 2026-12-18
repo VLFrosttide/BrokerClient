@@ -195,6 +195,9 @@ const I18N = {
     "history.annulTitle": "Request annulment",
     "history.annulPolicy": "Policy {policy} · blanc {blanc} · car {car}",
     "history.annulReason": "Reason for the annulment",
+    "history.annulPhotos": "Photos (optional)",
+    "history.annulAddPhotos": "Add photos",
+    "history.annulRemovePhoto": "Remove the photo",
     "history.annulReasonPlaceholder":
       "Tell the office why this policy is being annulled…",
     "history.annulSend": "Send request",
@@ -799,6 +802,9 @@ const I18N = {
     "history.annulTitle": "Заявка за анулиране",
     "history.annulPolicy": "Полица {policy} · бланка {blanc} · автомобил {car}",
     "history.annulReason": "Причина за анулирането",
+    "history.annulPhotos": "Снимки (по избор)",
+    "history.annulAddPhotos": "Добави снимки",
+    "history.annulRemovePhoto": "Премахни снимката",
     "history.annulReasonPlaceholder":
       "Напишете на офиса защо полицата се анулира…",
     "history.annulSend": "Изпрати заявката",
@@ -1421,6 +1427,9 @@ const I18N = {
     "history.annulTitle": "İptal talebi",
     "history.annulPolicy": "Poliçe {policy} · blank {blanc} · araç {car}",
     "history.annulReason": "İptal nedeni",
+    "history.annulPhotos": "Fotoğraflar (isteğe bağlı)",
+    "history.annulAddPhotos": "Fotoğraf ekle",
+    "history.annulRemovePhoto": "Fotoğrafı kaldır",
     "history.annulReasonPlaceholder":
       "Bu poliçenin neden iptal edildiğini ofise yazın…",
     "history.annulSend": "Talebi gönder",

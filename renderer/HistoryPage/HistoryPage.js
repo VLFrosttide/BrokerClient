@@ -748,9 +748,10 @@ function historyAnnulButton(row) {
 }
 
 /**
- * Ask why the policy is being annulled. Resolves the trimmed text, or null when
- * the broker closes the question. It wears the app's themed dialog
- * (app.css: confirm-backdrop / confirm-dialog) with a textarea in it.
+ * Ask why the policy is being annulled and which photos go with it. Resolves
+ * `{ reason, documents }`, or null when the broker closes the question. It wears
+ * the app's themed dialog (app.css: confirm-backdrop / confirm-dialog) with a
+ * textarea and a file picker in it.
  */
 function promptAnnulmentReason(row) {
   if (annulDialogOpen) return Promise.resolve(null);
@@ -762,6 +763,7 @@ function promptAnnulmentReason(row) {
   const policy = String((row && row.PolicyNumber) || "").trim();
   const blanc = String((row && row.BlancNumber) || "").trim();
   const car = String((row && row.CarNumber) || "").trim();
+  const pickedFiles = [];
 
   return new Promise((resolve) => {
     const backdrop = el("div", null, { class: "confirm-backdrop" });
@@ -810,6 +812,114 @@ function promptAnnulmentReason(row) {
     label.appendChild(textarea);
     dialog.appendChild(label);
 
+    // --- Photos -------------------------------------------------------------
+    // Optional: an annulment without a picture is still a valid request, so
+    // nothing here blocks the send button. The same rule as the request form
+    // (renderer/requestFields.js): pictures and PDFs, at most MAX_REQUEST_FILES,
+    // MAX_REQUEST_FILE_BYTES each. The server turns a PDF into its page
+    // pictures, so the office always receives pictures it can open.
+    const filesHead = el("div", null, { class: "history-annul-files-head" });
+    filesHead.appendChild(
+      el("span", t("history.annulPhotos"), { class: "history-annul-label-text" })
+    );
+    const fileCounter = el("span", null, { class: "history-annul-files-count" });
+    filesHead.appendChild(fileCounter);
+    dialog.appendChild(filesHead);
+
+    const fileInput = el("input", null, {
+      id: "AnnulFilesInput",
+      type: "file",
+      accept: REQUEST_FILE_ACCEPT,
+      multiple: "multiple",
+    });
+    fileInput.hidden = true;
+
+    const addButton = el("button", t("history.annulAddPhotos"), {
+      class: "secondary small",
+      type: "button",
+    });
+    addButton.addEventListener("click", () => fileInput.click());
+
+    const fileList = el("ul", null, { class: "history-annul-file-list" });
+    const errorLine = el("p", null, {
+      class: "history-annul-files-error",
+      role: "alert",
+    });
+
+    function renderFiles() {
+      fileList.replaceChildren();
+      pickedFiles.forEach((file, index) => {
+        const item = el("li", null, { class: "history-annul-file" });
+        item.appendChild(el("span", file.filename, { class: "doc-name" }));
+        item.appendChild(el("span", formatFileSize(file.size), { class: "doc-size" }));
+        const remove = el("button", "✕", {
+          class: "file-remove",
+          type: "button",
+          title: t("history.annulRemovePhoto"),
+          "aria-label": `${t("history.annulRemovePhoto")}: ${file.filename}`,
+        });
+        remove.addEventListener("click", () => {
+          pickedFiles.splice(index, 1);
+          renderFiles();
+        });
+        item.appendChild(remove);
+        fileList.appendChild(item);
+      });
+      fileCounter.textContent = `${pickedFiles.length} / ${MAX_REQUEST_FILES}`;
+    }
+
+    async function addFiles(files) {
+      errorLine.textContent = "";
+      const problems = [];
+      const refused = [];
+      // Captured before the first await, so clearing the input cannot empty it.
+      for (const file of Array.from(files || [])) {
+        // The picker's `accept` is only a hint, so the same rule runs here.
+        if (!isAcceptedRequestFile({ filename: file.name, mimeType: file.type })) {
+          refused.push(file.name);
+          continue;
+        }
+        if (pickedFiles.length >= MAX_REQUEST_FILES) {
+          problems.push(fmt(t("requests.form.tooManyFiles"), { n: MAX_REQUEST_FILES }));
+          break;
+        }
+        if (file.size > MAX_REQUEST_FILE_BYTES) {
+          problems.push(
+            fmt(t("requests.form.fileTooBig"), {
+              name: file.name,
+              size: Math.round(MAX_REQUEST_FILE_BYTES / (1024 * 1024)),
+            })
+          );
+          continue;
+        }
+        try {
+          pickedFiles.push(await readAnnulFileAsBase64(file));
+          renderFiles();
+        } catch (err) {
+          problems.push((err && err.message) || String(err));
+        }
+      }
+      if (refused.length > 0) {
+        problems.unshift(
+          fmt(t("requests.form.fileUnsupported"), { files: refused.join(", ") })
+        );
+      }
+      errorLine.textContent = problems.join(" ");
+    }
+
+    fileInput.addEventListener("change", () => {
+      void addFiles(fileInput.files);
+      fileInput.value = "";
+    });
+
+    const filesBlock = el("div", null, { class: "history-annul-files" });
+    filesBlock.appendChild(addButton);
+    filesBlock.appendChild(fileInput);
+    filesBlock.appendChild(fileList);
+    filesBlock.appendChild(errorLine);
+    dialog.appendChild(filesBlock);
+    renderFiles();
+
     const actions = el("div", null, { class: "confirm-actions" });
     const cancelButton = el("button", t("confirmCancel"), {
       class: "secondary",
@@ -839,9 +949,11 @@ function promptAnnulmentReason(row) {
     };
 
     cancelButton.addEventListener("click", () => close(null));
-    sendButton.addEventListener("click", () =>
-      close(textarea.value.trim() || null)
-    );
+    sendButton.addEventListener("click", () => {
+      const reason = textarea.value.trim();
+      if (!reason) return;
+      close({ reason, documents: pickedFiles.slice() });
+    });
     actions.appendChild(cancelButton);
     actions.appendChild(sendButton);
     dialog.appendChild(actions);
@@ -855,12 +967,33 @@ function promptAnnulmentReason(row) {
   });
 }
 
+// Files are read here (not through a bridge): the renderer can read a picked
+// file with FileReader, which keeps the main process out of it entirely. The
+// same reader the request form uses (renderer/RequestPage/RequestPage.js).
+function readAnnulFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error(`Could not read "${file.name}"`));
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const comma = result.indexOf(",");
+      resolve({
+        filename: file.name,
+        mimeType: file.type || "application/octet-stream",
+        size: file.size,
+        base64: comma >= 0 ? result.slice(comma + 1) : result,
+      });
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 /** Send the annulment request for one policy, then re-read the history. */
 async function requestAnnulment(row) {
   const blancNumber = String((row && row.BlancNumber) || "").trim();
   if (!blancNumber) return;
-  const reason = await promptAnnulmentReason(row);
-  if (reason === null) return;
+  const answer = await promptAnnulmentReason(row);
+  if (!answer) return;
 
   try {
     await api("/client/annulments", {
@@ -868,7 +1001,10 @@ async function requestAnnulment(row) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         blancNumber,
-        reason,
+        reason: answer.reason,
+        // Optional: the photos the broker attached. The server keeps them as
+        // the card's documents, which the office decides the annulment with.
+        documents: answer.documents,
         // A retry of the same click must not open a second card (the server
         // answers with the one already stored).
         clientMessageId: `annul-${blancNumber}-${Date.now()}-${Math.random()
