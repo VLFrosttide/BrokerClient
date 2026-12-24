@@ -77,6 +77,32 @@
   justify-self: end;
 }
 
+/* The account card: one small form per way to change the password. */
+.settings-password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 8px;
+  background: var(--bg-soft);
+}
+.settings-password-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.settings-password-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 170px) minmax(160px, 340px);
+  align-items: center;
+  gap: 4px 16px;
+}
+.settings-password-row input {
+  width: 100%;
+}
+
 /* The printer choice: a dropdown in the value column, with the paper it uses
    beside it. */
 .settings-printer-row {

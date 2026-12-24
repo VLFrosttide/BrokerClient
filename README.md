@@ -115,6 +115,16 @@ to the default printer instead of failing. The paper and printable area the
 client fits documents to are read from the printer that will actually print
 them (`describePrinter` in `src/print.js`).
 
+The client never asks a printer for its driver when Windows says the printer is
+not connected: an offline printer (switched off, unplugged, off the network)
+answers a driver request with Windows' own **"Please wait for printer connection
+or cancel connection"** dialog, which is what appeared when the client started
+with the printer off. The query in `src/paperSize.js` therefore reads the
+spooler's view of the printer first (`Win32_Printer` → `WorkOffline`, or a status
+of Offline) and only then loads the driver (`parsePaperProbe`); an offline
+printer leaves the stored paper - or the fallback page - in place until it
+answers again.
+
 A request's document row carries two functions on the file name itself: its
 **left half prints**, its **right half saves a copy**. Hovering either half
 blurs that part of the name (`backdrop-filter`) and shows the word for what the

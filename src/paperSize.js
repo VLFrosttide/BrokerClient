@@ -26,6 +26,17 @@
 // Windows only, like the rest of this client's printer handling (printerName.js);
 // anywhere else, or when the driver will not answer, A4 with generous margins is
 // assumed - a page fitted to that still prints whole on any A4 printer.
+//
+// The driver is only asked when Windows says the printer is CONNECTED. Asking the
+// driver of a printer that is not there - switched off, unplugged, off the
+// network - is what makes Windows show its own system dialog "Please wait for
+// printer connection or cancel connection" over the client; that dialog popped up
+// when the client started with the printer off, because the printer warm-up in
+// main.js reads this printer's paper on every start. So the query below first
+// reads the spooler's own view of the printer (Win32_Printer: WorkOffline, or the
+// Offline status) and stops there when the printer is not connected
+// (parsePaperProbe); the stored paper, or the fallback page, is used until the
+// printer answers again.
 
 import { execFile } from "node:child_process";
 import fs from "node:fs";
@@ -45,7 +56,9 @@ const PT_PER_MM = 72 / 25.4;
 // 9 mm of white at the bottom, which is a far better outcome than a cut sheet.
 export const FALLBACK_PAPER = { widthPt: 595.28, heightPt: 792, insetPt: 6 * PT_PER_MM };
 
-const PAPER_TIMEOUT_MS = 5000;
+// PowerShell is started once per printer, and the script asks the spooler before
+// it asks the driver (queryWindowsPaper): a few seconds on a busy machine.
+const PAPER_TIMEOUT_MS = 10000;
 // A machine whose driver will not answer (PowerShell locked down, the timeout)
 // must not spawn PowerShell again for every Settings open: the fallback paper is
 // used until this much time has passed.
@@ -108,10 +121,39 @@ export function parsePaperReport(text) {
   };
 }
 
+/**
+ * Read the report of the connectivity probe + paper query in queryWindowsPaper().
+ *
+ * The script does not ask a disconnected printer for its driver (see the note at
+ * the top of this file). Its output is one of:
+ *
+ *   status=missing                     not installed, or the spooler would not say
+ *   status=offline                     WorkOffline, or a status of Offline
+ *   status=online invalid              connected, but the driver said nothing usable
+ *   status=online paper=...;area=...   connected: the driver's paper below
+ *
+ * @param {string} text  the query's stdout.
+ * @returns {{state: "missing"|"offline"|"invalid"|"online", paper: Object|null}}
+ *   `state` is "online" only when Windows said the printer is there; `paper` is
+ *   the parsed paper when the driver answered, otherwise null.
+ */
+export function parsePaperProbe(text) {
+  const raw = String(text == null ? "" : text);
+  if (/status=missing/i.test(raw)) return { state: "missing", paper: null };
+  if (/status=offline/i.test(raw)) return { state: "offline", paper: null };
+  // No probe line at all: the script did not run as expected (a locked-down
+  // PowerShell, an error page). Nothing is known about the printer, so it is not
+  // treated as connected - the driver is not asked on a guess.
+  if (!/status=online/i.test(raw)) return { state: "missing", paper: null };
+  if (/\binvalid\b/i.test(raw)) return { state: "invalid", paper: null };
+  return { state: "online", paper: parsePaperReport(raw) };
+}
+
 // One PowerShell start per printer per run: the paper in the tray is not
 // something a print job changes.
 const cache = new Map();
-// Printers whose last query produced nothing, and when (see RETRY_AFTER_FAILURE_MS).
+// Printers whose last query produced no paper - not connected, or the driver would
+// not answer - and when (see RETRY_AFTER_FAILURE_MS).
 const failures = new Map();
 // What earlier runs learned, read once from userData/print-paper.json (usePaperStore
 // below). A saved printer answers at once and is refreshed in the background.
@@ -224,12 +266,27 @@ function refreshPaper(key) {
 function queryWindowsPaper(printerName) {
   if (process.platform !== "win32" || !printerName) return Promise.resolve(null);
 
+  // The spooler is asked FIRST, and the driver only when it says the printer is
+  // connected: asking an offline printer's driver for its paper is what makes
+  // Windows pop up "Please wait for printer connection or cancel connection".
+  // Win32_Printer is the spooler's own view (WorkOffline is what Windows sets on
+  // a printer that is off/unplugged here; Get-Printer calls the same printer
+  // "Normal", so it cannot be used for this) and does not load the driver.
+  // PrinterStatus/ExtendedPrinterStatus 7 is Offline (a network printer Windows
+  // knows it cannot reach).
+  //
   // PrinterSettings reads the driver's own DEVMODE, which is what Acrobat reads
   // too. Values are in 1/100 inch.
   const script = [
+    `$name = ${powershellString(printerName)};`,
+    "$printer = Get-CimInstance -ClassName Win32_Printer -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq $name } | Select-Object -First 1;",
+    "if (-not $printer) { 'status=missing'; exit 0 };",
+    "if ($printer.WorkOffline -eq $true) { 'status=offline'; exit 0 };",
+    "if ($printer.PrinterStatus -eq 7 -or $printer.ExtendedPrinterStatus -eq 7) { 'status=offline'; exit 0 };",
+    "'status=online';",
     "Add-Type -AssemblyName System.Drawing;",
     `$ps = New-Object System.Drawing.Printing.PrinterSettings;`,
-    `$ps.PrinterName = ${powershellString(printerName)};`,
+    `$ps.PrinterName = $name;`,
     "if (-not $ps.IsValid) { 'invalid'; exit 0 };",
     "$g = $ps.DefaultPageSettings; $p = $g.PaperSize; $a = $g.PrintableArea;",
     "'paper={0}x{1};area={2},{3},{4},{5};landscape={6}' -f $p.Width, $p.Height, $a.X, $a.Y, $a.Width, $a.Height, $g.Landscape",
@@ -241,7 +298,14 @@ function queryWindowsPaper(printerName) {
         "powershell.exe",
         ["-NoProfile", "-NonInteractive", "-Command", script],
         { timeout: PAPER_TIMEOUT_MS, windowsHide: true },
-        (err, stdout) => resolve(err ? null : parsePaperReport(stdout))
+        (err, stdout) => {
+          if (err) {
+            resolve(null);
+            return;
+          }
+          const probe = parsePaperProbe(stdout);
+          resolve(probe.state === "online" ? probe.paper : null);
+        }
       );
     } catch {
       resolve(null);

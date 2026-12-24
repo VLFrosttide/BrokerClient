@@ -56,6 +56,12 @@ const state = {
   paperPrinter: "",
   paperLoading: false,
   diagnostics: { dir: "", files: [] },
+  // The broker's own account: the last password-change request (its state only -
+  // the password itself never comes back from the server) and whether a
+  // password form is being sent.
+  account: null,
+  accountError: "",
+  passwordBusy: false,
   busy: false,
 };
 
@@ -174,6 +180,22 @@ async function loadPaper(printer) {
       render();
     }
   }
+}
+
+/**
+ * The account's password-request state (GET /account). The forms are drawn at
+ * once; this only fills the line that says whether a request is waiting or was
+ * rejected by the office.
+ */
+async function loadAccount() {
+  try {
+    const data = await api("/account");
+    state.account = data || null;
+    state.accountError = "";
+  } catch (err) {
+    state.accountError = (err && err.message) || String(err);
+  }
+  render();
 }
 
 // ---------------------------------------------------------------------------
@@ -475,6 +497,203 @@ function requestsSection() {
   return card;
 }
 
+// ---------------------------------------------------------------------------
+// Account: the broker's own password
+// ---------------------------------------------------------------------------
+// Two ways to change it:
+//   * self-service - the current password plus the new one; POST /account/password
+//     changes it at once (the server signs every OTHER session out).
+//   * a request - for when the current password is not at hand: the broker types
+//     the new one and the office approves it (POST /account/password-request).
+//     The server keeps only the hash; GET /account says whether a request is
+//     waiting or was rejected.
+
+function settingsPasswordRow(labelKey, id, autocomplete) {
+  const line = el("div", null, { class: "settings-password-row" });
+  line.appendChild(
+    el("label", t(labelKey), { class: "settings-label", for: id })
+  );
+  line.appendChild(
+    el("input", null, {
+      type: "password",
+      id,
+      autocomplete: autocomplete || "new-password",
+    })
+  );
+  return line;
+}
+
+function accountSection() {
+  const { card, body } = section("settings.accountTitle", "settings.accountHint");
+
+  const request = state.account && state.account.passwordRequest;
+  if (request && request.status === "pending") {
+    body.appendChild(
+      row(
+        t("settings.passwordRequestStatus"),
+        t("settings.passwordRequestPending"),
+        request.requestedAt ? formatDateTime(request.requestedAt) : ""
+      )
+    );
+  } else if (request && request.status === "rejected") {
+    body.appendChild(
+      row(
+        t("settings.passwordRequestStatus"),
+        t("settings.passwordRequestRejected"),
+        request.decidedAt ? formatDateTime(request.decidedAt) : ""
+      )
+    );
+  }
+  if (state.accountError) {
+    body.appendChild(
+      errorNotice(
+        fmt(t("settings.accountLoadFailed"), { reason: state.accountError })
+      )
+    );
+  }
+
+  // Self-service change: the current password is asked for.
+  const changeForm = el("form", null, { class: "settings-password-form" });
+  changeForm.appendChild(
+    el("h4", t("settings.changePasswordTitle"), {
+      class: "settings-password-title",
+    })
+  );
+  changeForm.appendChild(
+    settingsPasswordRow(
+      "settings.currentPassword",
+      "CurrentPassword",
+      "current-password"
+    )
+  );
+  changeForm.appendChild(
+    settingsPasswordRow("settings.newPassword", "NewPassword")
+  );
+  changeForm.appendChild(
+    settingsPasswordRow("settings.confirmPassword", "ConfirmPassword")
+  );
+  const changeSubmit = el("button", t("settings.changePasswordSubmit"), {
+    class: "primary small",
+    type: "submit",
+  });
+  changeSubmit.disabled = state.passwordBusy;
+  changeForm.appendChild(changeSubmit);
+  changeForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    void changeOwnPassword();
+  });
+  body.appendChild(changeForm);
+
+  // A request the office approves.
+  const requestForm = el("form", null, { class: "settings-password-form" });
+  requestForm.appendChild(
+    el("h4", t("settings.passwordRequestTitle"), {
+      class: "settings-password-title",
+    })
+  );
+  requestForm.appendChild(
+    el("p", t("settings.passwordRequestHint"), { class: "settings-card-hint" })
+  );
+  requestForm.appendChild(
+    settingsPasswordRow("settings.newPassword", "RequestNewPassword")
+  );
+  requestForm.appendChild(
+    settingsPasswordRow("settings.confirmPassword", "RequestConfirmPassword")
+  );
+  const requestSubmit = el("button", t("settings.passwordRequestSubmit"), {
+    class: "secondary small",
+    type: "submit",
+  });
+  requestSubmit.disabled =
+    state.passwordBusy || Boolean(request && request.status === "pending");
+  requestForm.appendChild(requestSubmit);
+  requestForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    void requestPasswordChange();
+  });
+  body.appendChild(requestForm);
+
+  return card;
+}
+
+async function changeOwnPassword() {
+  if (state.passwordBusy) return;
+  const cur = document.getElementById("CurrentPassword");
+  const next = document.getElementById("NewPassword");
+  const confirm = document.getElementById("ConfirmPassword");
+  const currentPassword = cur ? cur.value : "";
+  const newPassword = next ? next.value : "";
+  const again = confirm ? confirm.value : "";
+  if (!currentPassword || !newPassword) {
+    toast(t("settings.passwordRequired"), "error");
+    return;
+  }
+  if (newPassword.length < 6) {
+    toast(fmt(t("settings.passwordTooShort"), { n: 6 }), "error");
+    return;
+  }
+  if (newPassword !== again) {
+    toast(t("settings.passwordMismatch"), "error");
+    return;
+  }
+  state.passwordBusy = true;
+  state.actionError = "";
+  render();
+  try {
+    await api("/account/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    toast(t("settings.passwordChanged"), "success");
+    state.passwordBusy = false;
+    render();
+  } catch (err) {
+    state.passwordBusy = false;
+    state.actionError = (err && err.message) || String(err);
+    toast(state.actionError, "error");
+    render();
+  }
+}
+
+async function requestPasswordChange() {
+  if (state.passwordBusy) return;
+  const next = document.getElementById("RequestNewPassword");
+  const confirm = document.getElementById("RequestConfirmPassword");
+  const newPassword = next ? next.value : "";
+  const again = confirm ? confirm.value : "";
+  if (!newPassword) {
+    toast(t("settings.passwordRequired"), "error");
+    return;
+  }
+  if (newPassword.length < 6) {
+    toast(fmt(t("settings.passwordTooShort"), { n: 6 }), "error");
+    return;
+  }
+  if (newPassword !== again) {
+    toast(t("settings.passwordMismatch"), "error");
+    return;
+  }
+  state.passwordBusy = true;
+  state.actionError = "";
+  render();
+  try {
+    await api("/account/password-request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ newPassword }),
+    });
+    toast(t("settings.passwordRequested"), "success");
+    await loadAccount();
+  } catch (err) {
+    state.actionError = (err && err.message) || String(err);
+    toast(state.actionError, "error");
+  } finally {
+    state.passwordBusy = false;
+    render();
+  }
+}
+
 function render() {
   renderHeader();
   renderNav();
@@ -483,6 +702,10 @@ function render() {
   const head = el("div", null, { class: "page-head" });
   head.appendChild(el("h2", t("settings.title")));
   Content.appendChild(head);
+
+  // The account password lives on the server (no bridge needed), so its card is
+  // drawn even when the print settings could not be read.
+  Content.appendChild(accountSection());
 
   if (state.error) {
     Content.appendChild(errorCard(state.error, () => void loadSettings()));
@@ -634,4 +857,5 @@ async function revealDiagnostics() {
 // Start
 // ---------------------------------------------------------------------------
 
+void loadAccount();
 void loadSettings();

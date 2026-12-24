@@ -575,6 +575,29 @@ const I18N = {
     "settings.requestsHint":
       "How this computer handles the files of the requests the office approves.",
     "settings.autoPrint": "Print approved files automatically",
+    // Account password (SettingsPage): change it here, or ask the office to.
+    "settings.accountTitle": "Account password",
+    "settings.accountHint":
+      "Change your own password, or ask the office to change it for you when you do not have the current one.",
+    "settings.changePasswordTitle": "Change password",
+    "settings.currentPassword": "Current password",
+    "settings.newPassword": "New password",
+    "settings.confirmPassword": "Confirm password",
+    "settings.changePasswordSubmit": "Change password",
+    "settings.passwordRequired": "Enter a password.",
+    "settings.passwordTooShort": "The password must be at least {n} characters.",
+    "settings.passwordMismatch": "The two passwords are not the same.",
+    "settings.passwordChanged": "Password changed.",
+    "settings.passwordRequestTitle": "Ask the office to change it",
+    "settings.passwordRequestHint":
+      "Send a request to the office with the new password. It becomes active once the office approves it.",
+    "settings.passwordRequestSubmit": "Send request",
+    "settings.passwordRequested":
+      "Password change requested. The office must approve it.",
+    "settings.passwordRequestStatus": "Password request",
+    "settings.passwordRequestPending": "Waiting for the office to approve it",
+    "settings.passwordRequestRejected": "Rejected by the office",
+    "settings.accountLoadFailed": "Could not read the account: {reason}",
     "settings.autoPrintHint":
       "New documents are printed as soon as a request is approved.",
     "settings.autoPrintOn": "Approved files will be printed automatically.",
@@ -1198,6 +1221,29 @@ const I18N = {
     "settings.requestsHint":
       "Как този компютър се справя с файловете на заявките, които офисът одобрява.",
     "settings.autoPrint": "Автоматичен печат на одобрените файлове",
+    // Парола на профила (SettingsPage): сменя се тук или се иска от офиса.
+    "settings.accountTitle": "Парола на профила",
+    "settings.accountHint":
+      "Сменете собствената си парола или помолете офиса да я смени, ако не помните текущата.",
+    "settings.changePasswordTitle": "Смяна на парола",
+    "settings.currentPassword": "Текуща парола",
+    "settings.newPassword": "Нова парола",
+    "settings.confirmPassword": "Потвърди паролата",
+    "settings.changePasswordSubmit": "Смени паролата",
+    "settings.passwordRequired": "Въведете парола.",
+    "settings.passwordTooShort": "Паролата трябва да е поне {n} знака.",
+    "settings.passwordMismatch": "Двете пароли не съвпадат.",
+    "settings.passwordChanged": "Паролата е сменена.",
+    "settings.passwordRequestTitle": "Заявка до офиса за смяна",
+    "settings.passwordRequestHint":
+      "Изпратете заявка до офиса с новата парола. Тя влиза в сила, след като офисът я одобри.",
+    "settings.passwordRequestSubmit": "Изпрати заявка",
+    "settings.passwordRequested":
+      "Заявката за смяна на паролата е изпратена. Офисът трябва да я одобри.",
+    "settings.passwordRequestStatus": "Заявка за парола",
+    "settings.passwordRequestPending": "Чака одобрение от офиса",
+    "settings.passwordRequestRejected": "Отхвърлена от офиса",
+    "settings.accountLoadFailed": "Профилът не можа да бъде прочетен: {reason}",
     "settings.autoPrintHint":
       "Новите документи се печатат веднага щом заявката бъде одобрена.",
     "settings.autoPrintOn": "Одобрените файлове ще се печатат автоматично.",
@@ -1811,6 +1857,29 @@ const I18N = {
     "settings.requestsHint":
       "Bu bilgisayarın ofisin onayladığı taleplerin dosyalarını nasıl işlediği.",
     "settings.autoPrint": "Onaylanan dosyaları otomatik yazdır",
+    // Hesap şifresi (SettingsPage): buradan değiştirin veya ofisten isteyin.
+    "settings.accountTitle": "Hesap şifresi",
+    "settings.accountHint":
+      "Kendi şifrenizi değiştirin veya mevcut şifreniz yoksa ofisten sizin için değiştirmesini isteyin.",
+    "settings.changePasswordTitle": "Şifre değiştir",
+    "settings.currentPassword": "Mevcut şifre",
+    "settings.newPassword": "Yeni şifre",
+    "settings.confirmPassword": "Şifreyi doğrula",
+    "settings.changePasswordSubmit": "Şifreyi değiştir",
+    "settings.passwordRequired": "Bir şifre girin.",
+    "settings.passwordTooShort": "Şifre en az {n} karakter olmalıdır.",
+    "settings.passwordMismatch": "İki şifre aynı değil.",
+    "settings.passwordChanged": "Şifre değiştirildi.",
+    "settings.passwordRequestTitle": "Ofisten şifre değişikliği iste",
+    "settings.passwordRequestHint":
+      "Yeni şifreyle ofise bir istek gönderin. Ofis onayladıktan sonra etkin olur.",
+    "settings.passwordRequestSubmit": "İstek gönder",
+    "settings.passwordRequested":
+      "Şifre değişikliği istendi. Ofisin onaylaması gerekiyor.",
+    "settings.passwordRequestStatus": "Şifre isteği",
+    "settings.passwordRequestPending": "Ofisin onayı bekleniyor",
+    "settings.passwordRequestRejected": "Ofis tarafından reddedildi",
+    "settings.accountLoadFailed": "Hesap okunamadı: {reason}",
     "settings.autoPrintHint":
       "Talep onaylanır onaylanmaz yeni belgeler yazdırılır.",
     "settings.autoPrintOn": "Onaylanan dosyalar otomatik yazdırılacak.",
