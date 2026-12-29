@@ -102,6 +102,33 @@ contextBridge.exposeInMainWorld("bridge", {
   LogEvent: (channel, message) =>
     ipcRenderer.send("ClientLog", String(channel || "client"), String(message || "")),
 
+  // A scan read from Desktop\Scans waiting to fill the request form
+  // ({ name, mimeType, size, base64, fields, suspicious, text }), or null. Taken
+  // once: the main process forgets it as it is handed over. Main sends
+  // "ScanReady" when the scan arrived while this page was already open.
+  ScansTake: () => ipcRenderer.invoke("ScansTake"),
+  OnScanReady: (callback) => {
+    const listener = () => callback();
+    ipcRenderer.on("ScanReady", listener);
+    return () => ipcRenderer.removeListener("ScanReady", listener);
+  },
+  // The board's Scan button: one page from the flatbed scanner into
+  // Desktop\Scans. The reply is { ok: true, name } once the page is acquired (the
+  // form arrives on its own, through main -> the request page), or
+  // { ok: false, error }.
+  ScansScan: () => ipcRenderer.invoke("ScansScan"),
+  // The Settings tab: the scanners on this computer and which one the Scan
+  // button uses ("" = the first flatbed scanner).
+  ScanSettings: () => ipcRenderer.invoke("ScanSettings"),
+  ScanScannerSet: (id) => ipcRenderer.invoke("ScanScannerSet", id),
+  // A scan that was acquired but could not be read (main.js -> SetupScans): the
+  // board stops waiting for a form that is not coming.
+  OnScanFailed: (callback) => {
+    const listener = (event, payload) => callback(payload);
+    ipcRenderer.on("ScanFailed", listener);
+    return () => ipcRenderer.removeListener("ScanFailed", listener);
+  },
+
   // Who is using this window, so a diagnostics bundle (src/diagnostics.js) says
   // whose computer it came from. A name and a role - never a password or a token.
   Identify: (username, role) =>

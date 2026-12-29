@@ -96,6 +96,76 @@ on the office machine); the models are read from Bulins' own public
 script caches its progress in `scripts/.vehicle-models-cache.json` and can be run
 in batches. Re-run it when the portal changes its lists.
 
+## Scans folder
+
+A scan becomes a request: the picture is read, its paper copy is printed on the
+printer chosen in Settings, and the request form is filled in from it - with the
+printed page attached. A scan arrives one of two ways: the **Scan** button on
+the Requests board (next to **New request**) takes one page from the flatbed at
+200 dpi (`src/scans.js` -> `scanFlatbedInto`, the Windows scanner API with a
+direct-WIA fallback for scanners that only WIA sees), or the broker's own
+scanner writes a picture into `Desktop\Scans`. Both land in that folder, and the
+watcher reads them the same.
+
+The reader is the office client's walk-in kiosk reader, ported whole because it
+was tuned on these certificates: the page is turned the right way up (the QR
+code it prints, or the certificate's own words when the code cannot be read),
+cut to its outline and split into its two panels (`src/scanOrient.js`,
+`src/scanSplit.js`), each panel is read by the OCR engine built into Windows
+(`Windows.Media.Ocr`, Turkish pack, `src/scans.js`) and its words are placed into
+the printed grid (`src/scanPanels.js`, `src/scanPrepare.js`).
+
+**What the request carries is the page that was printed**: the scan turned
+upright and trimmed to the certificate's outline (a JPEG under the scan's own
+name, `scan-<time>.jpg`). Only a scan with nothing to straighten - a PDF, a
+picture with no outline - travels as its own file.
+
+What the certificate gives the form (`renderer/requestScanFill.js`):
+
+| The certificate | The form |
+| --- | --- |
+| (E) ŞASE NO - the VIN | Шаси / VIN (`chassisNumber`) |
+| (A) PLAKA - the plate | Регистрационен номер (`carNumber`) |
+| (P.5) MOTOR NO | Номер на двигател (`engineNumber`) |
+| (D.1) MARKASI, (D.2) TİPİ | Марка and Модел, by the portal's own lists - a make or model the list does not know goes to „Друга ...“ / „Друг ...“ with the scanned name beside it |
+| (R) RENGİ | Цвят - the colour the reader translated to Bulgarian, chosen from the portal's colours; left empty when no option matches |
+| (P.1) SİLİNDİR HACMİ | Обем на двигателя and the size band the portal asks for („Леки автомобили от 1601 см3 до 1800 см3“) |
+| (P.2) MOTOR GÜCÜ | Вид МПС („Лек автомобил до 120 Kw“ / „над 120 Kw“) |
+| (S.1) KOLTUK SAYISI | Места |
+| (C.1.1) + (C.1.2), (C.1.3) | Клиент and Адрес |
+
+The form is always the **express** one - it is the form that carries the car
+facts - and nothing is sent: the broker reads the filled form over and presses
+Send. A value the reader itself was unsure of is named in a second toast
+(„Проверете: …“). A scan read before sign-in fills nothing; its paper copy is
+still printed.
+
+A scan that arrives while the window is on another signed-in page opens the
+request page itself. On the request page a scan fills a new, untouched form as
+it is; anything else on screen (another request, words already typed) is asked
+about first, because filling a new request from the scan throws that work away.
+The scanned file is attached the way a picked file is (the form's own rule: a
+PDF or a picture, at most 5 files of 10 MB each).
+
+The board's **Scan** button says what it is doing - Scanning… while the flatbed
+runs, Reading the document… while the OCR works - and cannot be pressed again
+until the request page opens. A scanner that is missing, busy or fails, and a
+scan that could not be read, come back to the button as a message naming the
+reason.
+
+With more than one scanner on the computer, **Settings → Scanner** picks the one
+the Scan button uses (`src/scannerChoice.js`, `userData/scanner.json`, read fresh
+on every scan; the list is the Windows scanner API's, with the scanners only the
+WIA path sees after it). **Automatic** is the first flatbed scanner Windows
+reports; a chosen scanner that has since been unplugged is ignored and the first
+one answers instead of failing the scan. Only a scanner listed right now can be
+chosen.
+
+Every step is logged under `scans` in `userData/logs/network.log`: the fields
+read, what the straightener decided, the scanner and dpi the page came from, the
+printer the paper copy went to. On a computer without the Turkish OCR language
+pack the client asks Windows to install it (`ensureOcrLanguages`).
+
 ## Printing
 
 Documents print silently on the printer chosen in the Settings tab, which
@@ -334,8 +404,8 @@ The window title is `Broker Client v<version>`, built in `src/main.js` from
 
 | Path | Contents |
 | --- | --- |
-| `src/` | Main process: the window and its navigation allow-list, the IPC bridge, silent printing, the printer choice (`printerChoice.js`, `printerName.js`), the print zoom and its setup window (`printZoom.js`, `printPreview.js`, `zoomWindow.js`), the diagnostics bundle (`diagnostics.js`), the `.xlsx` export, the encrypted login record |
-| `renderer/` | `LoginPage/`, `RegisterPage/`, `RequestsPage/`, `RequestPage/`, `HistoryPage/`, `BillsPage/`, `NotificationsPage/`, `SettingsPage/` and the zoom setup window (`ZoomPage/`), plus the shared scripts (`common.js`, `appShell.js`, `dateField.js`, `money.js`, ...) and the pure helpers. `requestVehicleData.js` is generated, not edited |
+| `src/` | Main process: the window and its navigation allow-list, the IPC bridge, silent printing, the printer choice (`printerChoice.js`, `printerName.js`), the scanner choice (`scannerChoice.js`), the print zoom and its setup window (`printZoom.js`, `printPreview.js`, `zoomWindow.js`), the diagnostics bundle (`diagnostics.js`), the `.xlsx` export, the encrypted login record, the scans folder (`scans.js` - the OCR engine, the flatbed/WIA acquisition and the watcher, `scanPrepare.js`, `scanOrient.js`, `scanSplit.js`, `scanPanels.js`, `scanPlate.js`, `scanLifecycle.js`) |
+| `renderer/` | `LoginPage/`, `RegisterPage/`, `RequestsPage/`, `RequestPage/`, `HistoryPage/`, `BillsPage/`, `NotificationsPage/`, `SettingsPage/` and the zoom setup window (`ZoomPage/`), plus the shared scripts (`common.js`, `appShell.js`, `dateField.js`, `money.js`, ...) and the pure helpers (`requestScanFill.js` is what a scan fills in). `requestVehicleData.js` is generated, not edited |
 | `scripts/` | `build-vehicle-data.mjs` (the Bulins vehicle-list import) and the release helper |
 | `test/client/` | The Node test suite |
 | `dist/` | Build output (not committed) |

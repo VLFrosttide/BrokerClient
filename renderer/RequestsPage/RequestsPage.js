@@ -214,6 +214,49 @@ function openNewRequest() {
   loadPage(REQUEST_PAGE);
 }
 
+// --- The Scan button -------------------------------------------------------
+// One page from the flatbed scanner lands in Desktop\Scans (main.js ->
+// ScansScan); the watcher reads it, prints its paper copy and main opens the
+// request page filled from it, with the straightened page attached. While that
+// runs the button says what is happening and cannot be pressed again: a scan
+// that could not be read is reported back (main.js -> ScanFailed), so the board
+// never waits for a form that is not coming.
+let scanButtonNode = null;
+let scanLabelNode = null;
+
+function setScanBusy(busy, label) {
+  if (!scanButtonNode) return;
+  scanButtonNode.disabled = Boolean(busy);
+  scanButtonNode.classList.toggle("is-busy", Boolean(busy));
+  if (scanLabelNode && label) scanLabelNode.textContent = label;
+}
+
+/** Scan one page and let the scan fill a new request (main.js -> ScansScan). */
+async function scanDocument() {
+  if (!window.bridge || typeof window.bridge.ScansScan !== "function") return;
+  setScanBusy(true, t("requests.scanning"));
+  let result = null;
+  try {
+    result = await window.bridge.ScansScan();
+  } catch (err) {
+    result = { ok: false, error: (err && err.message) || String(err) };
+  }
+  if (!result || result.ok !== true) {
+    setScanBusy(false, t("requests.scan"));
+    toast(fmt(t("requests.scanFailed"), { reason: (result && result.error) || "" }), "error");
+    return;
+  }
+  // The page is acquired; the request page opens as soon as it is read.
+  setScanBusy(true, t("requests.scanReading"));
+}
+
+/** A scan that was acquired could not be read: the button comes back. */
+function scanReadFailed(payload) {
+  setScanBusy(false, t("requests.scan"));
+  const reason = String((payload && payload.error) || "");
+  toast(fmt(t("requests.scanFailed"), { reason: reason }), "error");
+}
+
 // ---------------------------------------------------------------------------
 // Rendering: search bar + the card blocks
 // ---------------------------------------------------------------------------
@@ -233,6 +276,19 @@ function render() {
   heading.appendChild(countChip);
   toolbar.appendChild(heading);
   toolbar.appendChild(el("div", null, { class: "spacer" }));
+
+  // Scan sits beside New request: it takes a page from the flatbed scanner and
+  // the scan fills a new request by itself (see scanDocument).
+  const scanButton = el("button", null, { type: "button", class: "secondary scan-action" });
+  const scanIcon = el("span", null, { class: "btn-icon", "aria-hidden": "true" });
+  scanIcon.innerHTML =
+    '<svg viewBox="0 0 24 24" focusable="false"><path d="M4 8V6a2 2 0 0 1 2-2h2"/><path d="M20 8V6a2 2 0 0 0-2-2h-2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M20 16v2a2 2 0 0 1-2 2h-2"/><path d="M7 12h10"/></svg>';
+  scanButton.appendChild(scanIcon);
+  scanButtonNode = scanButton;
+  scanLabelNode = el("span", t("requests.scan"), { class: "scan-label" });
+  scanButton.appendChild(scanLabelNode);
+  scanButton.addEventListener("click", () => void scanDocument());
+  toolbar.appendChild(scanButton);
 
   const newButton = el("button", null, { type: "button", class: "primary-action" });
   const plus = el("span", null, { class: "btn-icon", "aria-hidden": "true" });
@@ -1002,6 +1058,11 @@ function init() {
   startAutoRefresh();
   setupRealtime();
   void flushQueuedRequests();
+  // A scan the Scan button started that could not be read: the button comes
+  // back with the reason (main.js -> ScanFailed).
+  if (window.bridge && typeof window.bridge.OnScanFailed === "function") {
+    window.bridge.OnScanFailed((payload) => scanReadFailed(payload));
+  }
 
   window.addEventListener("online", () => {
     void flushQueuedRequests();

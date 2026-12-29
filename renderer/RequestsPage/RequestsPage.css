@@ -80,6 +80,19 @@
 .primary-action:hover {
   box-shadow: 0 6px 18px rgba(75, 102, 214, 0.28);
 }
+/* The Scan button sits beside New request: the same height and corner, quieter
+   (it waits for the scanner and the form then opens by itself). While a scan is
+   running it says so and cannot be pressed again. */
+.scan-action {
+  padding: 10px 16px;
+  border-radius: 13px;
+  font-size: 13.5px;
+  margin-right: 10px;
+}
+.scan-action[disabled] {
+  cursor: progress;
+  opacity: 0.72;
+}
 
 /* Search bar above the cards: filters the cards by their content (subject,
    message, client and policy details, file names, the office's answer). */

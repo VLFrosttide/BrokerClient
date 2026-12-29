@@ -50,6 +50,14 @@ const state = {
   defaultPrinter: "",
   requestedPrinter: "",
   printerProblem: "",
+  // The scanners this computer has, and which one the Scan button uses. Read in
+  // a second, slower call (ScanSettings -> PowerShell): the row is filled in
+  // when the answer arrives, like the paper.
+  scanners: [],
+  selectedScanner: "",
+  scannerProblem: "",
+  scannerListProblem: "",
+  scannersLoaded: false,
   paper: null,
   // The paper is read in a second, slower call (PrintPaper): the page is drawn
   // while it is on its way, blurred under a spinner until the reply arrives.
@@ -148,8 +156,43 @@ async function loadSettings() {
   } finally {
     state.loading = false;
     render();
-    // Draw first, then wait for the slow value: the page is already usable.
+    // Draw first, then wait for the slow values: the page is already usable.
     if (!state.error && state.paperLoading) void loadPaper(state.paperPrinter);
+    if (!state.error) void loadScanners();
+  }
+}
+
+/**
+ * The scanners on this computer, and which one the Scan button uses
+ * (src/main.js -> ScanSettings). Asked separately because listing scanners runs
+ * PowerShell: the card is drawn at once and its scanner row fills in when the
+ * answer arrives.
+ */
+async function loadScanners() {
+  const api = printBridge();
+  if (!api || typeof api.ScanSettings !== "function") {
+    state.scannersLoaded = true;
+    render();
+    return;
+  }
+  try {
+    const data = await api.ScanSettings();
+    state.scanners = (data && Array.isArray(data.scanners) ? data.scanners : []).map(
+      (scanner) => ({
+        id: String((scanner && scanner.id) || ""),
+        name: String((scanner && scanner.name) || (scanner && scanner.id) || ""),
+      })
+    );
+    state.selectedScanner = String((data && data.selected) || "");
+    state.scannerProblem = String((data && data.problem) || "");
+    state.scannerListProblem = String((data && data.listProblem) || "");
+  } catch (err) {
+    console.error("Failed to read the scanner settings:", err);
+    state.scanners = [];
+    state.scannerListProblem = (err && err.message) || String(err);
+  } finally {
+    state.scannersLoaded = true;
+    render();
   }
 }
 
@@ -403,6 +446,71 @@ function printSection() {
   if (state.problem) {
     body.appendChild(
       errorNotice(fmt(t("settings.zoomStoreProblem"), { reason: state.problem }))
+    );
+  }
+  return card;
+}
+
+// ---------------------------------------------------------------------------
+// The scanner (the board's Scan button)
+// ---------------------------------------------------------------------------
+
+/** Whether this build's bridge can change the scanner (only read it otherwise). */
+function canChooseScanner() {
+  return Boolean(window.bridge && typeof window.bridge.ScanScannerSet === "function");
+}
+
+/**
+ * The scanner row: a dropdown of the scanners on this computer (plus
+ * "Automatic"), and what that means for the Scan button - which scanner it will
+ * ask, or that the saved one is not connected.
+ */
+function scannerRow() {
+  const line = el("div", null, { class: "settings-row settings-scanner-row" });
+  line.appendChild(el("span", t("settings.scanner"), { class: "settings-label" }));
+
+  const control = el("div", null, { class: "settings-scanner-control" });
+  const select = el("select", null, { class: "settings-select", id: "ScannerSelect" });
+  select.disabled =
+    state.busy || !state.scannersLoaded || !state.scanners.length || !canChooseScanner();
+  select.appendChild(el("option", t("settings.scannerDefault"), { value: "" }));
+  for (const scanner of state.scanners) {
+    const option = el("option", scanner.name || scanner.id, { value: scanner.id });
+    if (scanner.id === state.selectedScanner) option.selected = true;
+    select.appendChild(option);
+  }
+  select.value = state.selectedScanner || "";
+  select.addEventListener("change", () => void chooseScanner(select.value));
+  control.appendChild(select);
+  line.appendChild(control);
+
+  const notes = [];
+  if (!state.scannersLoaded) {
+    notes.push(t("loading"));
+  } else if (!state.scanners.length) {
+    notes.push(
+      state.scannerListProblem
+        ? fmt(t("settings.scannerListProblem"), { reason: state.scannerListProblem })
+        : t("settings.scannerNone")
+    );
+  } else {
+    const chosen = state.scanners.find((scanner) => scanner.id === state.selectedScanner);
+    if (chosen) {
+      notes.push(fmt(t("settings.scannerChosenHint"), { scanner: chosen.name || chosen.id }));
+    } else if (state.selectedScanner) {
+      notes.push(fmt(t("settings.scannerMissing"), { scanner: state.selectedScanner }));
+    }
+  }
+  if (notes.length) line.appendChild(el("span", notes.join(" · "), { class: "settings-note" }));
+  return line;
+}
+
+function scannerSection() {
+  const { card, body } = section("settings.scanTitle", "settings.scanHint");
+  body.appendChild(scannerRow());
+  if (state.scannerProblem) {
+    body.appendChild(
+      errorNotice(fmt(t("settings.scannerStoreProblem"), { reason: state.scannerProblem }))
     );
   }
   return card;
@@ -719,6 +827,7 @@ function render() {
   // asked for them); until they do, they sit blurred under a spinner. The paper
   // inside the printing card is the slow value and carries its own spinner.
   Content.appendChild(withPending(printSection(), state.loading));
+  Content.appendChild(withPending(scannerSection(), state.loading));
   Content.appendChild(withPending(diagnosticsSection(), state.loading));
 }
 
@@ -768,6 +877,45 @@ async function choosePrinter(name) {
     state.selectedPrinter = previous;
     state.busy = false;
     state.actionError = fmt(t("settings.printerSetFailed"), {
+      reason: (err && err.message) || String(err),
+    });
+    toast(state.actionError, "error");
+    render();
+  }
+}
+
+/** Remember which scanner the Scan button uses ("" = the first flatbed one). */
+async function chooseScanner(id) {
+  const api = printBridge();
+  const next = String(id == null ? "" : id);
+  if (!api || state.busy || typeof api.ScanScannerSet !== "function") return;
+  if (next === (state.selectedScanner || "")) return;
+
+  const previous = state.selectedScanner || "";
+  state.selectedScanner = next;
+  state.busy = true;
+  state.actionError = "";
+  render();
+  try {
+    const result = await api.ScanScannerSet(next);
+    if (!result || !result.ok) {
+      throw new Error((result && result.error) || t("serverError"));
+    }
+    const chosen = String(result.scanner || "");
+    const found = state.scanners.find((scanner) => scanner.id === chosen);
+    toast(
+      chosen
+        ? fmt(t("settings.scannerSetDone"), { scanner: (found && found.name) || chosen })
+        : t("settings.scannerSetDefaultDone"),
+      "success"
+    );
+    state.busy = false;
+    await loadSettings();
+  } catch (err) {
+    console.error("Failed to change the scanner:", err);
+    state.selectedScanner = previous;
+    state.busy = false;
+    state.actionError = fmt(t("settings.scannerSetFailed"), {
       reason: (err && err.message) || String(err),
     });
     toast(state.actionError, "error");

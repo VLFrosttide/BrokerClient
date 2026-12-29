@@ -262,6 +262,10 @@ const I18N = {
 
     "requests.title": "Requests",
     "requests.new": "New request",
+    "requests.scan": "Scan",
+    "requests.scanning": "Scanning…",
+    "requests.scanReading": "Reading the document…",
+    "requests.scanFailed": "The scan failed: {reason}",
     "requests.tabs.ongoing": "Ongoing requests",
     "requests.tabs.finished": "Finished requests",
     "requests.searchPlaceholder": "Search requests…",
@@ -515,6 +519,13 @@ const I18N = {
     "requests.form.queueFailed":
       "No connection, and this request is too large to keep on this computer. Reconnect and send it again.",
     "requests.form.failed": "The request could not be sent: {reason}",
+    // A scan read from Desktop\Scans (src/scans.js): its form is ready to fill.
+    "requests.form.scanTitle": "A scan is ready",
+    "requests.form.scanConfirm":
+      "A scan was read and its request form is ready. What is on screen now has not been sent; filling a new request from the scan throws it away.",
+    "requests.form.scanYes": "Fill a new request from the scan",
+    "requests.form.scanFilled": "From the scan “{name}”.",
+    "requests.form.scanCheck": "Check these: {fields}",
 
     "requests.documents": "Documents",
     "requests.noDocuments": "No documents yet.",
@@ -621,6 +632,20 @@ const I18N = {
     "settings.printerStoreProblem": "The saved printer could not be read: {reason}",
     "settings.paper": "{width} × {height} mm paper",
     "settings.paperLabel": "Paper",
+    "settings.scanTitle": "Scanner",
+    "settings.scanHint":
+      "The Scan button on the Requests board takes its page from this scanner. Automatic uses the first flatbed scanner Windows reports.",
+    "settings.scanner": "Scanner",
+    "settings.scannerDefault": "Automatic (the first flatbed scanner)",
+    "settings.scannerNone": "No scanner was found on this computer",
+    "settings.scannerChosenHint": "The Scan button scans on {scanner}.",
+    "settings.scannerMissing":
+      "The chosen scanner {scanner} is not connected; the first flatbed scanner is used instead.",
+    "settings.scannerSetDone": "The Scan button will scan on {scanner}.",
+    "settings.scannerSetDefaultDone": "The Scan button will use the first flatbed scanner.",
+    "settings.scannerSetFailed": "The scanner could not be changed: {reason}",
+    "settings.scannerStoreProblem": "The saved scanner could not be read: {reason}",
+    "settings.scannerListProblem": "The scanners could not be listed: {reason}",
     "settings.zoomNotSet": "Not set",
     "settings.zoomNotSetHint":
       "It is asked the first time a {label} document is printed on this computer.",
@@ -892,6 +917,10 @@ const I18N = {
 
     "requests.title": "Заявки",
     "requests.new": "Нова заявка",
+    "requests.scan": "Сканирай",
+    "requests.scanning": "Сканиране…",
+    "requests.scanReading": "Разчитане на документа…",
+    "requests.scanFailed": "Сканирането не успя: {reason}",
     "requests.tabs.ongoing": "Текущи заявки",
     "requests.tabs.finished": "Приключени заявки",
     "requests.searchPlaceholder": "Търсене в заявките…",
@@ -1161,6 +1190,13 @@ const I18N = {
     "requests.form.queueFailed":
       "Няма връзка, а заявката е твърде голяма, за да се запази на този компютър. Свържете се отново и я изпратете.",
     "requests.form.failed": "Заявката не може да бъде изпратена: {reason}",
+    // Скан от Desktop\Scans (src/scans.js): формулярът е готов за попълване.
+    "requests.form.scanTitle": "Готов е скан",
+    "requests.form.scanConfirm":
+      "Сканът е разчетен и формулярът му е готов. Написаното на екрана не е изпратено и ще бъде изгубено, ако попълните нова заявка от скана.",
+    "requests.form.scanYes": "Попълни нова заявка от скана",
+    "requests.form.scanFilled": "От скана „{name}“.",
+    "requests.form.scanCheck": "Проверете: {fields}",
 
     "requests.documents": "Документи",
     "requests.noDocuments": "Все още няма документи.",
@@ -1267,6 +1303,20 @@ const I18N = {
     "settings.printerStoreProblem": "Записаният принтер не можа да бъде прочетен: {reason}",
     "settings.paper": "Хартия {width} × {height} мм",
     "settings.paperLabel": "Хартия",
+    "settings.scanTitle": "Скенер",
+    "settings.scanHint":
+      "Бутонът „Сканирай“ на таблото взима страницата от този скенер. Автоматично означава първият плосък скенер, който Windows познава.",
+    "settings.scanner": "Скенер",
+    "settings.scannerDefault": "Автоматично (първият плосък скенер)",
+    "settings.scannerNone": "На този компютър не е намерен скенер",
+    "settings.scannerChosenHint": "Бутонът „Сканирай“ сканира на {scanner}.",
+    "settings.scannerMissing":
+      "Избраният скенер {scanner} не е свързан; използва се първият плосък скенер.",
+    "settings.scannerSetDone": "Бутонът „Сканирай“ ще сканира на {scanner}.",
+    "settings.scannerSetDefaultDone": "Бутонът „Сканирай“ ще използва първия плосък скенер.",
+    "settings.scannerSetFailed": "Скенерът не можа да бъде сменен: {reason}",
+    "settings.scannerStoreProblem": "Записаният скенер не можа да бъде прочетен: {reason}",
+    "settings.scannerListProblem": "Скенерите не можаха да бъдат изброени: {reason}",
     "settings.zoomNotSet": "Не е зададен",
     "settings.zoomNotSetHint":
       "Ще бъде поискан при първия печат на документ {label} на този компютър.",
@@ -1539,6 +1589,10 @@ const I18N = {
 
     "requests.title": "Talepler",
     "requests.new": "Yeni talep",
+    "requests.scan": "Tara",
+    "requests.scanning": "Taranıyor…",
+    "requests.scanReading": "Belge okunuyor…",
+    "requests.scanFailed": "Tarama başarısız: {reason}",
     "requests.tabs.ongoing": "Devam eden talepler",
     "requests.tabs.finished": "Tamamlanan talepler",
     "requests.searchPlaceholder": "Taleplerde ara…",
@@ -1797,6 +1851,13 @@ const I18N = {
     "requests.form.queueFailed":
       "Bağlantı yok ve bu talep bu bilgisayarda saklanamayacak kadar büyük. Yeniden bağlanıp tekrar gönderin.",
     "requests.form.failed": "Talep gönderilemedi: {reason}",
+    // Desktop\Scans klasöründen okunan tarama (src/scans.js): formu doldurulmaya hazır.
+    "requests.form.scanTitle": "Bir tarama hazır",
+    "requests.form.scanConfirm":
+      "Tarama okundu ve talep formu hazır. Ekrandakiler gönderilmedi; taramadan yeni bir talep doldurulursa kaybolur.",
+    "requests.form.scanYes": "Taramadan yeni talep doldur",
+    "requests.form.scanFilled": "“{name}” taramasından.",
+    "requests.form.scanCheck": "Şunları kontrol edin: {fields}",
 
     "requests.documents": "Belgeler",
     "requests.noDocuments": "Henüz belge yok.",
@@ -1903,6 +1964,20 @@ const I18N = {
     "settings.printerStoreProblem": "Kayıtlı yazıcı okunamadı: {reason}",
     "settings.paper": "{width} × {height} mm kâğıt",
     "settings.paperLabel": "Kağıt",
+    "settings.scanTitle": "Tarayıcı",
+    "settings.scanHint":
+      "Panodaki Tara düğmesi sayfayı bu tarayıcıdan alır. Otomatik, Windows'un bildirdiği ilk düz yataklı tarayıcıyı kullanır.",
+    "settings.scanner": "Tarayıcı",
+    "settings.scannerDefault": "Otomatik (ilk düz yataklı tarayıcı)",
+    "settings.scannerNone": "Bu bilgisayarda tarayıcı bulunamadı",
+    "settings.scannerChosenHint": "Tara düğmesi {scanner} üzerinden tarar.",
+    "settings.scannerMissing":
+      "Seçilen tarayıcı {scanner} bağlı değil; ilk düz yataklı tarayıcı kullanılır.",
+    "settings.scannerSetDone": "Tara düğmesi {scanner} üzerinden tarayacak.",
+    "settings.scannerSetDefaultDone": "Tara düğmesi ilk düz yataklı tarayıcıyı kullanacak.",
+    "settings.scannerSetFailed": "Tarayıcı değiştirilemedi: {reason}",
+    "settings.scannerStoreProblem": "Kayıtlı tarayıcı okunamadı: {reason}",
+    "settings.scannerListProblem": "Tarayıcılar listelenemedi: {reason}",
     "settings.zoomNotSet": "Ayarlanmadı",
     "settings.zoomNotSetHint":
       "Bu bilgisayarda bir {label} belgesi ilk kez yazdırılırken sorulur.",

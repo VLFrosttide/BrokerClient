@@ -748,6 +748,35 @@ function historyAnnulButton(row) {
 }
 
 /**
+ * The photos picked for an annulment request, drawn into the dialog: one row
+ * per photo with its name, size and a remove button. `onRemove(index)` takes
+ * that photo off the list; the caller draws the list again.
+ *
+ * @param {HTMLElement} fileList    The <ul> the rows go into.
+ * @param {HTMLElement} fileCounter The "n / max" line.
+ * @param {Array} pickedFiles       The photos picked so far.
+ * @param {Function} onRemove       Called with the index of the row's X.
+ */
+function renderAnnulFiles(fileList, fileCounter, pickedFiles, onRemove) {
+  fileList.replaceChildren();
+  pickedFiles.forEach((file, index) => {
+    const item = el("li", null, { class: "history-annul-file" });
+    item.appendChild(el("span", file.filename, { class: "doc-name" }));
+    item.appendChild(el("span", formatFileSize(file.size), { class: "doc-size" }));
+    const remove = el("button", "✕", {
+      class: "file-remove",
+      type: "button",
+      title: t("history.annulRemovePhoto"),
+      "aria-label": `${t("history.annulRemovePhoto")}: ${file.filename}`,
+    });
+    remove.addEventListener("click", () => onRemove(index));
+    item.appendChild(remove);
+    fileList.appendChild(item);
+  });
+  fileCounter.textContent = `${pickedFiles.length} / ${MAX_REQUEST_FILES}`;
+}
+
+/**
  * Ask why the policy is being annulled and which photos go with it. Resolves
  * `{ reason, documents }`, or null when the broker closes the question. It wears
  * the app's themed dialog (app.css: confirm-backdrop / confirm-dialog) with a
@@ -846,27 +875,13 @@ function promptAnnulmentReason(row) {
       role: "alert",
     });
 
-    function renderFiles() {
-      fileList.replaceChildren();
-      pickedFiles.forEach((file, index) => {
-        const item = el("li", null, { class: "history-annul-file" });
-        item.appendChild(el("span", file.filename, { class: "doc-name" }));
-        item.appendChild(el("span", formatFileSize(file.size), { class: "doc-size" }));
-        const remove = el("button", "✕", {
-          class: "file-remove",
-          type: "button",
-          title: t("history.annulRemovePhoto"),
-          "aria-label": `${t("history.annulRemovePhoto")}: ${file.filename}`,
-        });
-        remove.addEventListener("click", () => {
-          pickedFiles.splice(index, 1);
-          renderFiles();
-        });
-        item.appendChild(remove);
-        fileList.appendChild(item);
+    // The dialog draws its photos through the page's own helper (renderAnnulFiles
+    // at the top of this file); this closure only says which list to draw.
+    const drawFiles = () =>
+      renderAnnulFiles(fileList, fileCounter, pickedFiles, (index) => {
+        pickedFiles.splice(index, 1);
+        drawFiles();
       });
-      fileCounter.textContent = `${pickedFiles.length} / ${MAX_REQUEST_FILES}`;
-    }
 
     async function addFiles(files) {
       errorLine.textContent = "";
@@ -894,7 +909,7 @@ function promptAnnulmentReason(row) {
         }
         try {
           pickedFiles.push(await readAnnulFileAsBase64(file));
-          renderFiles();
+          drawFiles();
         } catch (err) {
           problems.push((err && err.message) || String(err));
         }
@@ -918,7 +933,7 @@ function promptAnnulmentReason(row) {
     filesBlock.appendChild(fileList);
     filesBlock.appendChild(errorLine);
     dialog.appendChild(filesBlock);
-    renderFiles();
+    drawFiles();
 
     const actions = el("div", null, { class: "confirm-actions" });
     const cancelButton = el("button", t("confirmCancel"), {

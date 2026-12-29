@@ -13,6 +13,7 @@ import {
   dialog,
   ipcMain,
   Menu,
+  nativeImage,
   powerMonitor,
   safeStorage,
   session,
@@ -32,6 +33,11 @@ import {
   listPrinterNames,
 } from "./print.js";
 import { PRINTER_CHOICE_FILE, writePrinterChoice } from "./printerChoice.js";
+import {
+  SCANNER_CHOICE_FILE,
+  readScannerChoice,
+  writeScannerChoice,
+} from "./scannerChoice.js";
 import { paperFor, storedPaperFor, usePaperStore } from "./paperSize.js";
 import { buildXlsx, exportFileName } from "./xlsx.js";
 import { decodeDocument } from "./documentBytes.js";
@@ -64,6 +70,14 @@ import {
   writeRememberedLogin,
   forgetRememberedLogin,
 } from "./loginStore.js";
+import {
+  ScanWatcher,
+  ensureOcrLanguages,
+  recognizeFile,
+  scanFlatbedInto,
+  listScanners,
+} from "./scans.js";
+import { createScanPreparer } from "./scanPrepare.js";
 
 // electron-updater's singleton: releases come from this repo's GitHub Releases
 // page (see SetupAutoUpdater below).
@@ -1098,6 +1112,304 @@ ipcMain.on("ClientLog", (event, channel, message) => {
 });
 
 // ---------------------------------------------------------------------------
+// Scans folder (Desktop\Scans)
+// ---------------------------------------------------------------------------
+// A scan dropped into Desktop\Scans is read the way the office client's kiosk
+// reads one: the picture is turned upright and cut to the certificate's outline
+// (src/scanPrepare.js), the OCR engine built into Windows reads it (src/scans.js
+// is that reader, ported from the kiosk), and the printed fields are mapped -
+// plate, VIN, engine number, make, model, colour, capacity, power, owner.
+//
+// The scan's own paper copy is printed on the printer chosen in Settings, and
+// the broker's request form is filled in from the fields with the scan itself
+// attached. Nothing is sent: the broker reads the form over and presses Send.
+const REQUEST_PAGE = "renderer/RequestPage/RequestPage.html";
+// Nobody is signed in on these pages, so there is no form a scan could fill.
+const SIGNED_OUT_PAGES = new Set([LOGIN_PAGE, "renderer/RegisterPage/RegisterPage.html"]);
+
+const LogScan = (message) => appendLog("scans", String(message || ""));
+
+// A logger in the shape src/scans.js and src/scanPrepare.js take (console-like),
+// writing every line to userData/logs/network.log under the scans channel.
+function scanLogger(...args) {
+  const line = args
+    .map((arg) => (arg && arg.message ? arg.message : typeof arg === "string" ? arg : String(arg)))
+    .join(" ");
+  LogScan(line);
+}
+const SCAN_LOG = { log: scanLogger, warn: scanLogger, error: scanLogger };
+
+// What the next new-request form fills from: the read scan and its file. A scan
+// read while the broker is on another page waits here until the request form
+// takes it (ScansTake); one nobody takes is dropped.
+const PENDING_SCAN_FILL_MS = 10 * 60 * 1000;
+let pendingScanFill = null;
+let scanWatcher = null;
+
+const ScanDir = () => path.join(app.getPath("desktop"), "Scans");
+// The scanner the broker chose in Settings (src/scannerChoice.js); read on
+// every scan, never cached.
+const ScannerFile = () => path.join(app.getPath("userData"), SCANNER_CHOICE_FILE);
+
+/** The MIME type of a scan file, from its extension. */
+function scanMimeType(name) {
+  const extension = path.extname(String(name || "")).toLowerCase();
+  if (extension === ".pdf") return "application/pdf";
+  if (extension === ".png") return "image/png";
+  if (extension === ".bmp") return "image/bmp";
+  if (extension === ".tif" || extension === ".tiff") return "image/tiff";
+  return "image/jpeg";
+}
+
+/**
+ * Print the scan's own paper copy: the document the request carries - the
+ * straightened, trimmed page the straightener made when it made one, the
+ * scanned file itself otherwise. A failed print is logged, never thrown: the
+ * form is still worth filling.
+ */
+async function printScanCopy(scan, attachment) {
+  if (!attachment) return;
+  const payload = {
+    filename: attachment.filename,
+    mimeType: attachment.mimeType,
+    base64: attachment.base64,
+    printId: "scan",
+  };
+  try {
+    const result = await printDocument(payload, { tag: "[Scan]", log: LogScan });
+    LogScan(`"${scan.name}" scanned copy printed on "${result.printer || "the system default"}"`);
+  } catch (err) {
+    LogScan(`"${scan.name}" scanned copy was not printed: ${(err && err.message) || err}`);
+  }
+}
+
+/**
+ * Show the form a read scan is for. On the request page the page takes the
+ * fill itself (ScanReady); on any other signed-in page the request page is
+ * loaded and its init takes it. A scan read before sign-in fills nothing - the
+ * paper copy has still been printed.
+ */
+function deliverScanFill() {
+  if (!pendingScanFill || !win || win.isDestroyed()) return;
+  if (SIGNED_OUT_PAGES.has(currentPage)) {
+    LogScan(`"${pendingScanFill.name}" was read before sign-in; no form to fill`);
+    pendingScanFill = null;
+    return;
+  }
+  if (currentPage === REQUEST_PAGE) {
+    win.webContents.send("ScanReady");
+    return;
+  }
+  currentPage = REQUEST_PAGE;
+  const loading = win.loadFile(path.join(app.getAppPath(), REQUEST_PAGE));
+  // A page that fails to load is logged (as watchWindow does), never left as an
+  // unhandled rejection in the main process.
+  if (loading && typeof loading.catch === "function") {
+    loading.catch((err) =>
+      LogScan(`the request page did not load for "${pendingScanFill ? pendingScanFill.name : ""}": ${(err && err.message) || err}`)
+    );
+  }
+}
+
+// The request form asks for the scan waiting for it (renderer/preload.js ->
+// ScansTake). Taken once: the form that gets it fills from it.
+ipcMain.handle("ScansTake", () => {
+  const pending = pendingScanFill;
+  pendingScanFill = null;
+  if (!pending) return null;
+  if (Date.now() - pending.at > PENDING_SCAN_FILL_MS) {
+    LogScan(`"${pending.name}" was not picked up in time; no form filled from it`);
+    return null;
+  }
+  return pending;
+});
+
+/**
+ * Tell the page waiting for a scan's form that it will not come (the board's
+ * Scan button, which is showing "Reading the scan…"). The request page takes a
+ * scan itself and a signed-out page has no form, so neither is told.
+ */
+function notifyScanFailed(name, error) {
+  if (!win || win.isDestroyed()) return;
+  if (currentPage === REQUEST_PAGE || SIGNED_OUT_PAGES.has(currentPage)) return;
+  try {
+    win.webContents.send("ScanFailed", { name: String(name || ""), error: String(error || "") });
+  } catch (err) {
+    // The window is closing: nothing to tell.
+  }
+}
+
+/**
+ * One scan has been read (src/scans.js): print its paper copy and hand the
+ * fields, and the document that was printed, to the request form.
+ *
+ * The document the request carries IS the one that is printed: the page as the
+ * straightener left it (upright, cut to the certificate's outline), so the
+ * office receives the readable page and not a sideways photograph. A scan with
+ * nothing to straighten (a PDF, a picture with no outline) travels as its own
+ * file.
+ */
+async function HandleScanRead(scan) {
+  let attachment = null;
+  if (scan.picture) {
+    const picture = Buffer.from(String(scan.picture), "base64");
+    if (picture.length > 0) {
+      attachment = {
+        filename: `${path.parse(scan.name).name}.jpg`,
+        mimeType: "image/jpeg",
+        size: picture.length,
+        base64: String(scan.picture),
+      };
+    }
+  }
+  if (!attachment) {
+    try {
+      const bytes = await fs.promises.readFile(scan.file);
+      attachment = {
+        filename: scan.name,
+        mimeType: scanMimeType(scan.name),
+        size: bytes.length,
+        base64: bytes.toString("base64"),
+      };
+    } catch (err) {
+      LogScan(`"${scan.name}" could not be read back for the request: ${(err && err.message) || err}`);
+    }
+  }
+  const fields = Object.keys(scan.fields || {});
+  LogScan(
+    `"${scan.name}" read: ${fields.length} field(s)` +
+      (fields.length ? ` (${fields.join(", ")})` : "") +
+      (scan.unreadable ? " - no text found" : "") +
+      (Array.isArray(scan.suspicious) && scan.suspicious.length
+        ? `; check: ${scan.suspicious.join(", ")}`
+        : "")
+  );
+  await printScanCopy(scan, attachment);
+  if (!attachment) {
+    LogScan(`"${scan.name}" fills no form: there is no document to print or attach`);
+    notifyScanFailed(scan.name, "The scan carried no usable page.");
+    return;
+  }
+  pendingScanFill = {
+    at: Date.now(),
+    name: scan.name,
+    attachment,
+    fields: { ...(scan.fields || {}) },
+    suspicious: Array.isArray(scan.suspicious) ? [...scan.suspicious] : [],
+    text: String(scan.text || ""),
+  };
+  deliverScanFill();
+}
+
+// The board's Scan button (renderer/RequestsPage -> ScansScan): one page from
+// the flatbed scanner into Desktop\Scans. The watcher reads it like any new
+// scan - the paper copy is printed, the request form opens filled - so the
+// reply only says whether the page was acquired. The scanner is the one chosen
+// in Settings, read fresh on every press (src/scannerChoice.js); "" is the
+// first flatbed scanner.
+ipcMain.handle("ScansScan", async () => {
+  const { scanner } = readScannerChoice(ScannerFile());
+  const result = await scanFlatbedInto(ScanDir(), { scanner, log: SCAN_LOG });
+  if (!result || result.ok !== true) {
+    return { ok: false, error: (result && result.error) || "The scan failed." };
+  }
+  LogScan(`"${result.name}" acquired from the scanner at ${result.dpi} dpi; waiting to be read`);
+  return { ok: true, name: result.name };
+});
+
+// The Settings tab: the scanners on this computer and which one the Scan button
+// uses. The list is read fresh every time it is asked for - a scanner is
+// plugged in or out while the client runs - and can take a second (PowerShell),
+// so the page draws the rest of Settings first and fills this row in when the
+// answer arrives.
+ipcMain.handle("ScanSettings", async () => {
+  const { scanner, problem } = readScannerChoice(ScannerFile());
+  try {
+    const scanners = await listScanners();
+    return { ok: true, scanners, selected: scanner, problem, listProblem: "" };
+  } catch (err) {
+    // The saved choice still counts: the row can say what is stored even when
+    // no scanner answered (none plugged in, a scanner driver that fell over).
+    const message = (err && err.message) || String(err);
+    return { ok: true, scanners: [], selected: scanner, problem, listProblem: message };
+  }
+});
+
+// Choosing the scanner the Scan button uses (the Settings dropdown). An empty
+// id clears the choice and returns to the first flatbed scanner. The id is
+// checked against the scanners connected right now, so a stale or invented id
+// cannot be stored; every scan reads the store fresh.
+ipcMain.handle("ScanScannerSet", async (event, id) => {
+  const wanted = String(id == null ? "" : id).trim();
+  let chosen = "";
+  if (wanted) {
+    let present = [];
+    try {
+      present = await listScanners();
+    } catch (err) {
+      present = [];
+    }
+    chosen = present.some((scanner) => scanner && scanner.id === wanted) ? wanted : "";
+    if (!chosen) {
+      const error = `The scanner "${wanted}" is not connected to this computer`;
+      LogScan(`scanner choice refused: ${error}`);
+      return { ok: false, error };
+    }
+  }
+  const result = writeScannerChoice(ScannerFile(), chosen);
+  if (!result.ok) {
+    LogScan(`scanner choice could not be saved: ${result.error}`);
+    return { ok: false, error: result.error };
+  }
+  LogScan(
+    chosen
+      ? `scanner chosen: ${chosen}`
+      : "scanner choice cleared: the first flatbed scanner"
+  );
+  return { ok: true, scanner: chosen };
+});
+
+/**
+ * Watch Desktop\Scans for new scans. The folder is created when it is missing -
+ * the scanner writes there - and the OCR engine is asked for the Turkish
+ * language pack once (Windows shows its own prompt when it has to be
+ * installed). A failure to watch is logged: the rest of the client carries on.
+ */
+function SetupScans() {
+  try {
+    const prepare = createScanPreparer({
+      nativeImage,
+      log: SCAN_LOG,
+      recognize: (file, options) => recognizeFile(file, options),
+    });
+    scanWatcher = new ScanWatcher({
+      dir: ScanDir(),
+      // The recognised text is not written next to the folder: the fields it
+      // gave the form are in the log (userData/logs/network.log, channel scans).
+      outFile: null,
+      log: SCAN_LOG,
+      // A scan made moments before the app finished starting is still read;
+      // anything older was already in the folder and is not a new scan.
+      startupGraceMs: 2 * 60 * 1000,
+      prepare,
+      onScan: (scan) => void HandleScanRead(scan),
+      onError: (info) => {
+        const error = info.error || "unknown error";
+        LogScan(`"${info.name}" could not be read: ${error}`);
+        notifyScanFailed(info.name, error);
+      },
+    });
+    scanWatcher.start();
+    LogScan(`watching ${ScanDir()}`);
+  } catch (err) {
+    LogScan(`the scans folder could not be watched: ${(err && err.message) || err}`);
+  }
+  ensureOcrLanguages({ log: SCAN_LOG }).catch((err) =>
+    LogScan(`the OCR language packs could not be checked: ${(err && err.message) || err}`)
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Startup
 // ---------------------------------------------------------------------------
 
@@ -1120,6 +1432,9 @@ app.whenReady().then(() => {
   // page reports the download (see SetupAutoUpdater above).
   SetupAutoUpdater();
   createWindow();
+  // Desktop\Scans: a new scan is read, printed and fills the request form
+  // (see the Scans folder section above).
+  SetupScans();
 
   // Read the printer and its paper in the background, so the first Settings open
   // and the first print find them cached instead of waiting for the driver.

@@ -113,6 +113,17 @@
   max-width: 420px;
   width: 100%;
 }
+/* The scanner row in Settings is laid out like the printer's (a label, a
+   control column, the note under it); the row keeps its own name so the page's
+   two pickers read apart. */
+.settings-scanner-row {
+  align-items: center;
+}
+.settings-scanner-control {
+  min-width: 0;
+  max-width: 420px;
+  width: 100%;
+}
 .settings-select {
   width: 100%;
   padding: 7px 30px 7px 10px;

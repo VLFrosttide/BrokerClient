@@ -59,6 +59,11 @@ const state = {
   // The request has been moved to permanent storage: the server answered 410
   // and there is nothing to show but the explanation.
   archived: null,
+  // A scan read out of Desktop\Scans, waiting for the new-request form to be
+  // built from it (src/scans.js -> main.js -> ScansTake): { name, mimeType,
+  // size, base64, fields, suspicious }. Taken once - a re-render (a language
+  // change) must not fill from it again.
+  scanPrefill: null,
   loading: false,
   error: "",
 };
@@ -414,7 +419,7 @@ async function reloadRequest() {
 function render() {
   renderHeader();
 
-  const preserved = mountedForm ? mountedForm.readValues() : null;
+  let preserved = mountedForm ? mountedForm.readValues() : null;
   mountedForm = null;
 
   const head = el("div", null, { class: "page-head" });
@@ -518,6 +523,15 @@ function render() {
     });
     mountedForm = form;
     body.appendChild(form.node);
+    if (state.scanPrefill) {
+      // A scan read out of Desktop\Scans fills this new request (applyScanFill).
+      // It is taken here, once, and what was on screen before is not put back
+      // over it.
+      const scanPrefill = state.scanPrefill;
+      state.scanPrefill = null;
+      form.applyScanFill(scanPrefill);
+      preserved = null;
+    }
     if (preserved) form.applyValues(preserved);
     form.focusFirstEmpty();
   } else {
@@ -1874,6 +1888,47 @@ function buildRequestForm(config) {
     if (typeof cfg.done === "function") cfg.done(result);
   });
 
+  /**
+   * Fill this form from a scan read out of Desktop\Scans. The certificate's
+   * fields become the form's values (renderer/requestScanFill.js decides which
+   * and how they match the portal's lists) and the document that was printed is
+   * attached to the request: the page turned upright and cut to the
+   * certificate's outline, so the office reads the readable page.
+   *
+   * @param {{name: string, attachment: {filename: string, mimeType: string,
+   *   size: number, base64: string}, fields: Object, suspicious?: string[]}} prefill
+   * @returns {boolean} whether any field was filled.
+   */
+  function applyScanFill(prefill) {
+    const scan = prefill && typeof prefill === "object" ? prefill : null;
+    if (!scan) return false;
+    const fill = requestScanFillValues(scan.fields, scan.suspicious);
+    applyValues(fill.fields);
+    const attachment =
+      scan.attachment && typeof scan.attachment === "object" ? scan.attachment : null;
+    const name = String((attachment && attachment.filename) || "").trim();
+    const total = keptFiles.length + pickedFiles.length;
+    if (
+      attachment &&
+      name &&
+      attachment.base64 &&
+      total < MAX_REQUEST_FILES &&
+      Number(attachment.size) <= MAX_REQUEST_FILE_BYTES &&
+      isAcceptedRequestFile({ filename: name, mimeType: attachment.mimeType }) &&
+      !pickedFiles.some((file) => file.filename === name)
+    ) {
+      pickedFiles.push({
+        filename: name,
+        mimeType: attachment.mimeType || "",
+        size: Number(attachment.size) || 0,
+        base64: String(attachment.base64),
+      });
+      renderFiles();
+    }
+    if (Object.keys(fill.fields).length > 0 || pickedFiles.length > 0) markDirty();
+    return Object.keys(fill.fields).length > 0;
+  }
+
   renderFiles();
   refreshSubject();
 
@@ -1881,6 +1936,7 @@ function buildRequestForm(config) {
     node: form,
     readValues,
     applyValues,
+    applyScanFill,
     // Unsaved WORK, not merely unsaved input events: a blank form leaves without
     // a confirmation (see hasContent).
     isDirty: () => dirty && hasContent(),
@@ -1934,6 +1990,80 @@ function readFileAsBase64(file) {
 }
 
 // ---------------------------------------------------------------------------
+// From a scan
+// ---------------------------------------------------------------------------
+// A scan dropped into Desktop\Scans is read by the main process (src/scans.js)
+// and waits there for this page (main.js -> ScansTake). On the request page a
+// scan that arrives while the page is already open is announced (ScanReady) and
+// taken the same way.
+
+/** The scan waiting in main, or null. Taken once: main forgets it. */
+function takeScanPrefill() {
+  if (!window.bridge || typeof window.bridge.ScansTake !== "function") {
+    return Promise.resolve(null);
+  }
+  return window.bridge
+    .ScansTake()
+    .then((prefill) => (prefill && prefill.name ? prefill : null))
+    .catch(() => null);
+}
+
+/**
+ * Start a new request from a scan: the express form is the one that carries the
+ * car facts the scan read, and whatever the page was showing (another request,
+ * a rejection being corrected, its lease) is let go first.
+ */
+function applyScanPrefill(prefill) {
+  releaseClaim();
+  state.mode = "new";
+  state.submitMode = "";
+  state.request = null;
+  state.policy = null;
+  state.error = "";
+  state.requestMode = REQUEST_MODE_EXPRESS;
+  state.scanPrefill = prefill;
+  render();
+  toast(fmt(t("requests.form.scanFilled"), { name: prefill.name }), "success");
+  // A value the reader itself was unsure of is named, so the broker looks at it.
+  const suspect = requestScanFillValues(prefill.fields, prefill.suspicious).suspect;
+  if (suspect.length > 0) {
+    const labels = suspect
+      .map((key) => {
+        const field = typeof requestField === "function" ? requestField(key) : null;
+        return field ? t(field.labelKey) : key;
+      })
+      .join(", ");
+    toast(fmt(t("requests.form.scanCheck"), { fields: labels }), "");
+  }
+}
+
+/**
+ * A scan was read while this page was open (main.js -> ScanReady). A new form
+ * nobody has touched takes it as it is; anything else - another request on
+ * screen, words already typed - is asked about first, because filling a new
+ * request from the scan throws that work away.
+ */
+async function handleScanReady() {
+  if (!window.bridge || typeof window.bridge.ScansTake !== "function") return;
+  const fresh = state.mode === "new" && mountedForm && !mountedForm.isDirty();
+  if (!fresh) {
+    const take = await appConfirm(t("requests.form.scanConfirm"), {
+      title: t("requests.form.scanTitle"),
+      confirmLabel: t("requests.form.scanYes"),
+      danger: true,
+    });
+    if (!take) {
+      // The scan fills nothing. Its paper copy has been printed and the file is
+      // still in the Scans folder; taking it here is what forgets it in main.
+      await takeScanPrefill();
+      return;
+    }
+  }
+  const prefill = await takeScanPrefill();
+  if (prefill) applyScanPrefill(prefill);
+}
+
+// ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
 
@@ -1964,7 +2094,15 @@ function init() {
   state.mode = "new";
   // The board's last choice is the default for a new request.
   state.requestMode = readRequestMode();
-  render();
+  // A scan read while this page is open is announced by main (ScanReady); one
+  // read before it opened is waiting for it (ScansTake).
+  if (window.bridge && typeof window.bridge.OnScanReady === "function") {
+    window.bridge.OnScanReady(() => void handleScanReady());
+  }
+  void takeScanPrefill().then((prefill) => {
+    if (prefill) applyScanPrefill(prefill);
+    else render();
+  });
 }
 
 init();
