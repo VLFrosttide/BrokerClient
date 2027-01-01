@@ -587,6 +587,68 @@ function cardsContainer() {
 // ---------------------------------------------------------------------------
 
 /**
+ * The "Copy payment link" button on a request card whose card payment is open.
+ *
+ * The link is copied automatically when it is first created, but it may be
+ * needed again later (a new employee, a lost clipboard, a page reload). The
+ * button fetches the still-open Checkout URL from the server and copies it.
+ * Nothing is shown in a dialog.
+ */
+function requestPaymentLinkButton(request) {
+  const payment = request && request.payment;
+  if (!payment || String(payment.status || "").toLowerCase() !== "open") {
+    return null;
+  }
+  if (requestIsFinished(request)) return null;
+  const button = el("button", t("requests.copyPaymentLink"), {
+    class: "request-card-copy-link",
+    type: "button",
+    title: t("requests.copyPaymentLinkHint"),
+  });
+  button.addEventListener("keydown", (event) => event.stopPropagation());
+  button.addEventListener("click", async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (button.disabled) return;
+    button.disabled = true;
+    try {
+      const data = await api(
+        `/client/requests/${Number(request.id)}/payment-link`
+      );
+      const url = data && data.url ? String(data.url) : "";
+      if (!url) throw new Error(t("history.payLinkCopyFailed"));
+      let result = null;
+      if (window.bridge && typeof window.bridge.CopyText === "function") {
+        result = await window.bridge.CopyText(url);
+      } else if (
+        typeof navigator !== "undefined" &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.writeText === "function"
+      ) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        throw new Error(t("history.payLinkCopyFailed"));
+      }
+      if (result && result.ok === false) {
+        throw new Error(result.error || t("history.payLinkCopyFailed"));
+      }
+      toast(t("history.payLinkCopied"), "success");
+    } catch (err) {
+      console.error("Could not copy the request's payment link:", err);
+      toast((err && err.message) || t("history.payLinkCopyFailed"), "error");
+      // The link may have expired / been paid meanwhile: repaint the card so
+      // the copy button disappears when it is no longer valid.
+      if (err && (err.code === "no_open_link" || err.code === "already_paid")) {
+        void loadRequests({ silent: true });
+      }
+    } finally {
+      button.disabled = false;
+    }
+  });
+  return button;
+}
+
+/**
  * One card - it only opens the request's page.
  *
  * Every card carries its request id, which is how a card is found again after
@@ -718,6 +780,12 @@ function requestCard(request, shownIds) {
   open.addEventListener("click", () => openRequestPage(request));
   card.appendChild(open);
 
+  // The link was copied automatically when it was created; this is the manual
+  // way back to it from the card if it was lost. It only exists while the
+  // request really has an open card-payment link.
+  const copyPaymentLink = requestPaymentLinkButton(request);
+  if (copyPaymentLink) card.appendChild(copyPaymentLink);
+
   // Documents are on the card itself: the broker must be able to print an
   // approved file without opening anything. A print that completes the office's
   // set finishes the request, so the board is read again.
@@ -734,7 +802,13 @@ function requestCard(request, shownIds) {
   // Last, so it is drawn on top of the card's own button (see .request-card-x).
   // A finished card has no X: nothing is left to finish, and the request stays
   // readable from History even after it leaves this tab.
-  if (!finished) card.appendChild(requestDeleteButton(request));
+  // A card-paid request must not disappear through the X: the money has to go
+  // through the refund workflow first. Once refunded (payment.status is then
+  // "refunded") the normal remove action is available again.
+  const paidAwaitingRefund =
+    request.payment &&
+    String(request.payment.status || "").toLowerCase() === "paid";
+  if (!finished && !paidAwaitingRefund) card.appendChild(requestDeleteButton(request));
 
   return card;
 }
@@ -1071,4 +1145,3 @@ function init() {
 }
 
 init();
-

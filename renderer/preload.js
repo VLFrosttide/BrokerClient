@@ -73,6 +73,13 @@ contextBridge.exposeInMainWorld("bridge", {
   // { ok: true, path } / { ok: false, canceled: true } / { ok: false, error }.
   ExportExcel: (payload) => ipcRenderer.invoke("ExportExcel", payload),
 
+  // Card payments on the History tab: open the hosted Stripe Checkout page in
+  // the system browser. The main process only accepts a real
+  // https://checkout.stripe.com/c/pay/... URL (src/externalUrl.js).
+  OpenCheckout: (url) => ipcRenderer.invoke("OpenCheckout", url),
+  // Put a payment link on the clipboard ("Copy link").
+  CopyText: (text) => ipcRenderer.invoke("CopyText", text),
+
   // Timed GET /ping from the main process (DNS/connect/TLS/first byte), used to
   // explain a failed login.
   DiagnoseServer: () => ipcRenderer.invoke("ServerDiagnose"),

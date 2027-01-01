@@ -314,6 +314,39 @@ body {
   width: 30px;
   text-align: center;
 }
+/* The actions cell now also carries the always-visible "Take payment"
+   button of a live policy (the X stays a hover icon). */
+.history-table tbody tr .history-annul-cell.history-actions-cell {
+  width: auto;
+  text-align: right;
+  white-space: nowrap;
+}
+.history-table th.history-annul-head {
+  width: auto;
+  white-space: nowrap;
+}
+.history-pay-button {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 3px 9px;
+  border: 1px solid rgba(79, 140, 255, 0.45);
+  border-radius: 7px;
+  background: rgba(79, 140, 255, 0.12);
+  color: var(--text);
+  font-size: 11.5px;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.history-pay-button:hover,
+.history-pay-button:focus-visible {
+  background: rgba(79, 140, 255, 0.24);
+  border-color: rgba(79, 140, 255, 0.7);
+}
+.history-actions-cell button.row-hover-x {
+  vertical-align: middle;
+}
 .history-status.is-annul-pending {
   border-color: rgba(240, 180, 41, 0.55);
   color: #f0d9a8;
@@ -435,5 +468,179 @@ body {
   line-height: 1.4;
 }
 .history-annul-files-error:empty {
+  display: none;
+}
+
+/* ---------------------------------------------------------------------------
+   Card payments (Stripe Checkout) - the "Take payment" dialog
+   --------------------------------------------------------------------------- */
+.history-pay-dialog {
+  width: min(540px, calc(100vw - 48px));
+}
+.history-pay-icon {
+  background: rgba(63, 185, 80, 0.18);
+  color: var(--success);
+  font-size: 17px;
+}
+.history-pay-policy {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.history-pay-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+.history-pay-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.history-pay-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.history-pay-option:hover:not(:disabled),
+.history-pay-option:focus-visible:not(:disabled) {
+  border-color: rgba(79, 140, 255, 0.7);
+  background: rgba(79, 140, 255, 0.08);
+}
+.history-pay-option:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.history-pay-option-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.history-pay-option-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.history-pay-status {
+  min-height: 18px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.history-pay-status.is-error {
+  color: var(--danger);
+}
+.history-pay-opened {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.history-pay-amount {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.history-pay-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.history-pay-link-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.history-pay-link-url {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 6px;
+  color: var(--text);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: break-all;
+  /* Windows' copy cursor is indistinguishable from the normal arrow. A hand
+     pointer plus the always-visible hint pill below announces the click. */
+  cursor: pointer;
+  user-select: none;
+}
+.history-pay-link-url::after {
+  content: attr(data-copy-hint);
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(79, 140, 255, 0.45);
+  background: rgba(79, 140, 255, 0.14);
+  color: #b9c8ff;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  word-break: normal;
+}
+.history-pay-link-url:hover,
+.history-pay-link-url:focus-visible {
+  background: rgba(79, 140, 255, 0.14);
+  outline: 1px solid rgba(79, 140, 255, 0.5);
+  outline-offset: 1px;
+}
+.history-pay-link-url:hover::after,
+.history-pay-link-url:focus-visible::after {
+  background: rgba(79, 140, 255, 0.3);
+  border-color: rgba(79, 140, 255, 0.8);
+  color: #fff;
+}
+.history-pay-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.history-pay-link-actions button {
+  min-width: 0;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.history-pay-link-actions button[hidden] {
+  display: none;
+}
+.history-pay-link-state {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.history-pay-link-state.is-paid {
+  color: var(--success);
+  font-weight: 600;
+}
+.history-pay-link-state.is-bad {
+  color: var(--danger);
+}
+.history-pay-link-expiry {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.history-pay-link-expiry:empty {
   display: none;
 }

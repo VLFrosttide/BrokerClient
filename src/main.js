@@ -10,6 +10,7 @@
 import {
   app,
   BrowserWindow,
+  clipboard,
   dialog,
   ipcMain,
   Menu,
@@ -26,6 +27,7 @@ import https from "node:https";
 import dnsLookup from "node:dns";
 import electronUpdater from "electron-updater";
 import { API } from "./config.js";
+import { safeCheckoutUrl } from "./externalUrl.js";
 import {
   printDocument,
   clearPrintTemp,
@@ -846,6 +848,39 @@ ipcMain.handle("SaveDocument", async (event, file) => {
     return { ok: true, path: target };
   } catch (err) {
     appendLog("save", `could not write ${target}: ${(err && err.message) || err}`);
+    return { ok: false, error: (err && err.message) || String(err) };
+  }
+});
+
+// Card payments (History tab -> "Take payment"): open the hosted Stripe
+// Checkout page in the broker's own browser. Only a real hosted Checkout URL
+// is accepted (src/externalUrl.js) - the renderer cannot ask this process to
+// open any other address. The card form stays on Stripe's page; no card data
+// ever reaches this client or the server.
+ipcMain.handle("OpenCheckout", async (event, rawUrl) => {
+  const url = safeCheckoutUrl(rawUrl);
+  if (!url) {
+    appendLog("payments", `Refused to open an external payment address: ${String(rawUrl || "").slice(0, 120)}`);
+    return { ok: false, error: "Only Stripe Checkout links can be opened here" };
+  }
+  try {
+    await shell.openExternal(url);
+    appendLog("payments", "Opened the Stripe Checkout page in the system browser");
+    return { ok: true };
+  } catch (err) {
+    appendLog("payments", `Could not open the Stripe Checkout page: ${(err && err.message) || err}`);
+    return { ok: false, error: (err && err.message) || String(err) };
+  }
+});
+
+// Copy a payment link (or any short text the page built) to the Windows
+// clipboard. The sandboxed renderer has no reliable clipboard API of its own,
+// so the main process does it.
+ipcMain.handle("CopyText", (event, text) => {
+  try {
+    clipboard.writeText(String(text === undefined || text === null ? "" : text).slice(0, 8000));
+    return { ok: true };
+  } catch (err) {
     return { ok: false, error: (err && err.message) || String(err) };
   }
 });
@@ -1675,4 +1710,3 @@ app.on("window-all-closed", () => {
 app.on("before-quit", () => {
   closeZoomSetup();
 });
-

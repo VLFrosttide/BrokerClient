@@ -145,8 +145,14 @@ check("a finished card has no X", () => {
   const card = functionBody(BOARD, "requestCard");
   ok(card.includes("requestIsFinished(request)"), "the card knows it is finished");
   ok(
-    card.includes("if (!finished) card.appendChild(requestDeleteButton(request))"),
+    card.includes(
+      "if (!finished && !paidAwaitingRefund) card.appendChild(requestDeleteButton(request))"
+    ),
     "the X is left off"
+  );
+  ok(
+    card.includes('String(request.payment.status || "").toLowerCase() === "paid"'),
+    "a card-paid request would still be deletable before its refund"
   );
 });
 

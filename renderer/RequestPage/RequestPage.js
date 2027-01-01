@@ -499,6 +499,15 @@ function render() {
     body.appendChild(el("p", t("requests.staleHint"), { class: "request-stale-note" }));
   }
 
+  // --- Card pre-payment, before the office has created the policy ----------
+  // A saved request can already carry a paid (or still open) card payment. The
+  // block stays on the page for every state: the office's answer does not erase
+  // what the customer paid.
+  if (request) {
+    const payment = requestPaymentSection(request);
+    if (payment) body.appendChild(payment);
+  }
+
   // --- The form, or what the broker sent read-only -------------------------
   if (state.mode === "new" || state.mode === "edit") {
     const editingPending = state.mode === "edit" && state.submitMode === "pending";
@@ -506,6 +515,11 @@ function render() {
       request: state.mode === "edit" ? request : null,
       // The form asks for what this mode requires (and shows only its groups).
       mode: state.requestMode,
+      // A NEW request may be sent straight into its card payment. Once a
+      // request exists, the Card payment block on its own page is the entry.
+      allowTakePayment:
+        state.mode === "new" &&
+        (typeof brokerSeesPrices !== "function" || brokerSeesPrices()),
       // The form hands over the payload; a correction (or a pending edit) needs
       // the request it belongs to as well, so both are bound to it here.
       submit:
@@ -1065,12 +1079,18 @@ async function createRequest(payload) {
     .toString(16)
     .slice(2, 8)}`;
   try {
-    await api("/client/requests", {
+    const data = await api("/client/requests", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    return { ok: true };
+    // The saved request lets "Send & take payment" open its payment dialog at
+    // once. An older server that answers without the request still saves it;
+    // the caller then returns to the board as before.
+    return {
+      ok: true,
+      request: data && data.request ? data.request : null,
+    };
   } catch (err) {
     if (isNetworkError(err)) {
       if (!queueRequest(body)) {
@@ -1163,6 +1183,25 @@ function handleFormDone(result) {
             : "requests.form.sentAgain",
         type: "success",
       });
+      return;
+    }
+    // "Send & take payment": the request is already saved on the server. Stay
+    // on its page (the same one the board opens) and start the card-payment
+    // dialog straight away instead of making the broker hunt for the button.
+    if (result.takePayment && result.request && result.request.id) {
+      state.request = result.request;
+      state.origin = "requests";
+      applyRequestMode(state.request);
+      void enterMode()
+        .then(() => {
+          render();
+          if (state.request) promptRequestPayment(state.request);
+        })
+        .catch((err) => {
+          console.error("Could not open the card payment for the new request:", err);
+          toast(t("history.payFailed"), "error");
+          goBack({ key: "requests.form.sent", type: "success" });
+        });
       return;
     }
     goBack({
@@ -1411,6 +1450,13 @@ function buildRequestForm(config) {
     grid.appendChild(field);
     fieldNodes[definition.key] = field;
     controls[definition.key] = control;
+    // After a failed submit marks the field red, the first real interaction
+    // with it clears the outline at once. Listen on the FIELD, not the raw
+    // control: the date, country and searchable widgets put their editable
+    // input inside a wrapper, and their events bubble through here. The next
+    // submit still validates the value again.
+    field.addEventListener("input", () => setInvalid(definition.key, false));
+    field.addEventListener("change", () => setInvalid(definition.key, false));
   }
 
   /** Redraw the * / "optional" marks for what the mode (and the "other" choice) requires. */
@@ -1823,12 +1869,27 @@ function buildRequestForm(config) {
 
   // --- Actions ------------------------------------------------------------
   form.appendChild(errorLine);
+  let payButton = null;
+  if (cfg.allowTakePayment) {
+    form.appendChild(
+      el("p", t("requests.form.payHint"), { class: "form-hint request-pay-hint" })
+    );
+  }
   const actions = el("div", null, { class: "form-actions" });
   const cancelButton = el("button", t("cancel"), { class: "secondary", type: "button" });
   cancelButton.addEventListener("click", () => void handleBack());
   const sendButton = el("button", t(submitKey), { type: "submit" });
   actions.appendChild(cancelButton);
   actions.appendChild(sendButton);
+  // DOM order matters: Enter in a field activates the FIRST submit button
+  // (sendButton), so the optional payment path is appended after it.
+  if (cfg.allowTakePayment) {
+    payButton = el("button", t("requests.form.sendPay"), {
+      class: "secondary send-pay-button",
+      type: "submit",
+    });
+    actions.appendChild(payButton);
+  }
   form.appendChild(actions);
 
   function describeError(error) {
@@ -1841,6 +1902,7 @@ function buildRequestForm(config) {
     event.preventDefault();
     errorLine.textContent = "";
     clearInvalid();
+    const wantsPayment = Boolean(payButton && event.submitter === payButton);
 
     const values = readValues();
     // The files already on the request count: correcting a number must not force
@@ -1867,6 +1929,14 @@ function buildRequestForm(config) {
     }
 
     const payload = buildRequestPayload(values, pickedFiles, mode);
+    if (wantsPayment) {
+      // The request starts as a hidden DRAFT: it becomes a real request only
+      // when a remote link is created, or (for a local card payment) when the
+      // paid webhook arrives. Until then neither side sees it; an abandoned or
+      // failed attempt is deleted. The ordinary Send request sets neither flag.
+      payload.paymentRequired = true;
+      payload.draft = true;
+    }
     if (editing && removedIds.size > 0) {
       // The attachments the broker took off. The server flags them when it
       // stores the correction, so the office sees only the current set.
@@ -1875,8 +1945,13 @@ function buildRequestForm(config) {
 
     sendButton.disabled = true;
     sendButton.textContent = t(savingKey);
+    if (payButton) {
+      payButton.disabled = true;
+      payButton.textContent = t(savingKey);
+    }
     const result = await cfg.submit(payload);
     if (result && result.ok) {
+      if (wantsPayment) result.takePayment = true;
       // Leaving the page is done()'s business: it knows where to go and what to
       // say there.
       if (typeof cfg.done === "function") cfg.done(result);
@@ -1884,6 +1959,10 @@ function buildRequestForm(config) {
     }
     sendButton.disabled = false;
     sendButton.textContent = t(submitKey);
+    if (payButton) {
+      payButton.disabled = false;
+      payButton.textContent = t("requests.form.sendPay");
+    }
     errorLine.textContent = (result && result.error) || t("serverError");
     if (typeof cfg.done === "function") cfg.done(result);
   });
@@ -2106,4 +2185,3 @@ function init() {
 }
 
 init();
-

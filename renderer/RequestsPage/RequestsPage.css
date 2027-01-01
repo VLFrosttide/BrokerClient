@@ -396,6 +396,37 @@
   box-shadow: inset 0 0 0 2px rgba(109, 141, 255, 0.55);
 }
 
+/* Manual copy of a request's still-open card-payment link. Sits outside the
+   card's big open button (like the X), so clicking it never opens the request. */
+button.request-card-copy-link {
+  display: block;
+  margin: -2px 12px 10px auto;
+  padding: 4px 10px;
+  border: 1px solid rgba(79, 140, 255, 0.45);
+  border-radius: 8px;
+  background: rgba(79, 140, 255, 0.12);
+  color: #c9d9ff;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.35;
+  box-shadow: none;
+  cursor: pointer;
+}
+button.request-card-copy-link:hover:not(:disabled),
+button.request-card-copy-link:focus-visible:not(:disabled) {
+  border-color: rgba(79, 140, 255, 0.85);
+  background: rgba(79, 140, 255, 0.25);
+  color: #fff;
+  transform: none;
+  filter: none;
+  box-shadow: none;
+}
+button.request-card-copy-link:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 /* The X in the top right corner: deletes the request after a confirmation. It
    mirrors the office client's .email-card-x, and sits outside the card's own
    button so a click can never open the card as well. */

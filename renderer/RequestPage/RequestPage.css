@@ -485,6 +485,24 @@
   padding: 10px 18px;
   border-radius: 12px;
 }
+.request-pay-hint {
+  margin: 14px 0 0;
+  text-align: right;
+  color: var(--muted);
+  font-size: 12px;
+}
+/* The optional card-payment path of a NEW request. It is a submit button of its
+   own so the normal Send request (and Enter in a field) stays untouched. */
+.form-actions button.send-pay-button {
+  border: 1px solid rgba(79, 140, 255, 0.55);
+  background: rgba(79, 140, 255, 0.12);
+  color: var(--text);
+  box-shadow: none;
+}
+.form-actions button.send-pay-button:hover:not(:disabled) {
+  border-color: rgba(79, 140, 255, 0.9);
+  background: rgba(79, 140, 255, 0.24);
+}
 
 /* ---------------------------------------------------------------------------
    One screen: the form fits a normal window without scrolling.
@@ -948,4 +966,265 @@
 .request-archived-meta {
   font-size: 12.5px;
   color: #d8c38c;
+}
+
+/* ---------------------------------------------------------------------------
+   Card pre-payment of a request (renderer/requestPayment.js). The dialog uses
+   the same history-pay-* pieces as the History tab's policy payment dialog.
+   --------------------------------------------------------------------------- */
+.request-payment {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 14px 0 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(79, 140, 255, 0.3);
+  border-radius: 12px;
+  background: rgba(79, 140, 255, 0.06);
+}
+.request-payment-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.request-payment-state {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffd27d;
+}
+.request-payment-state.is-paid {
+  color: var(--success);
+}
+.request-payment-state.is-failed {
+  color: var(--danger);
+}
+.request-payment-state.is-expired,
+.request-payment-state.is-cancelled {
+  color: var(--muted);
+}
+.request-payment-hint {
+  margin: 0;
+  max-width: 76ch;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.request-payment-button {
+  align-self: flex-start;
+}
+.request-payment-refund {
+  margin: 0;
+  color: #ffd27d;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.request-payment-refund.is-refunded {
+  color: var(--success);
+}
+.request-payment-refund.is-failed,
+.request-payment-refund.is-rejected {
+  color: var(--danger);
+}
+.request-refund-button {
+  align-self: flex-start;
+}
+.request-refund-label {
+  display: block;
+  margin: 16px 0 6px;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.request-refund-textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 92px;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #2c3b57);
+  border-radius: 8px;
+  background: rgba(8, 15, 29, 0.5);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.45;
+}
+.request-refund-error {
+  min-height: 18px;
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+/* The modal itself: identical pieces to HistoryPage.css's payment dialog. */
+.history-pay-dialog {
+  width: min(540px, calc(100vw - 48px));
+}
+.history-pay-icon {
+  background: rgba(63, 185, 80, 0.18);
+  color: var(--success);
+  font-size: 17px;
+}
+.history-pay-policy {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.history-pay-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+.history-pay-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.history-pay-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.history-pay-option:hover:not(:disabled),
+.history-pay-option:focus-visible:not(:disabled) {
+  border-color: rgba(79, 140, 255, 0.7);
+  background: rgba(79, 140, 255, 0.08);
+}
+.history-pay-option:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.history-pay-option-title {
+  font-size: 14px;
+  font-weight: 600;
+}
+.history-pay-option-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.history-pay-status {
+  min-height: 18px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.history-pay-status.is-error {
+  color: var(--danger);
+}
+.history-pay-opened {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.history-pay-amount {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.history-pay-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.history-pay-link-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--panel-border);
+  border-radius: 9px;
+  background: var(--bg);
+}
+.history-pay-link-url {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 6px;
+  color: var(--text);
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
+  word-break: break-all;
+  /* Windows' copy cursor is indistinguishable from the normal arrow. A hand
+     pointer plus the always-visible hint pill below announces the click. */
+  cursor: pointer;
+  user-select: none;
+}
+.history-pay-link-url::after {
+  content: attr(data-copy-hint);
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(79, 140, 255, 0.45);
+  background: rgba(79, 140, 255, 0.14);
+  color: #b9c8ff;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  word-break: normal;
+}
+.history-pay-link-url:hover,
+.history-pay-link-url:focus-visible {
+  background: rgba(79, 140, 255, 0.14);
+  outline: 1px solid rgba(79, 140, 255, 0.5);
+  outline-offset: 1px;
+}
+.history-pay-link-url:hover::after,
+.history-pay-link-url:focus-visible::after {
+  background: rgba(79, 140, 255, 0.3);
+  border-color: rgba(79, 140, 255, 0.8);
+  color: #fff;
+}
+.history-pay-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.history-pay-link-actions button {
+  min-width: 0;
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.history-pay-link-actions button[hidden] {
+  display: none;
+}
+.history-pay-link-state {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.history-pay-link-state.is-paid {
+  color: var(--success);
+  font-weight: 600;
+}
+.history-pay-link-state.is-bad {
+  color: var(--danger);
+}
+.history-pay-link-expiry {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.history-pay-link-expiry:empty {
+  display: none;
 }

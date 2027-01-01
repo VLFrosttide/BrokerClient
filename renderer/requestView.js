@@ -71,6 +71,32 @@ function requestModeBadge(request) {
   return chip;
 }
 
+/** The request's card-payment status ("open", "paid", ...), or "". */
+function requestPaymentStatus(request) {
+  const payment = request && request.payment;
+  if (!payment || typeof payment !== "object") return "";
+  return String(payment.status || "").trim().toLowerCase();
+}
+
+/**
+ * The broker-facing progress label: awaiting payment -> pending creation ->
+ * created (or the terminal answer). The server sends `progress`; the payment
+ * status tells a paid request in the office queue from an ordinary one.
+ */
+function requestProgressKey(request) {
+  const progress = String((request && request.progress) || "").trim().toLowerCase();
+  if (progress === "awaiting_payment") return "requests.progress.awaitingPayment";
+  if (progress === "pending_creation") {
+    return requestPaymentStatus(request) === "paid"
+      ? "requests.progress.paidPendingCreation"
+      : "requests.progress.pendingCreation";
+  }
+  if (progress === "created") return "requests.progress.created";
+  if (progress === "expired") return "requests.progress.expired";
+  if (progress === "refunded") return "requests.progress.refunded";
+  return "";
+}
+
 /**
  * The badges of one request: the status (always), "Expired" when a rejection can
  * no longer be corrected, and the office's answer next to them - never instead
@@ -92,7 +118,15 @@ function requestStatusBadges(request, options) {
 
   const badge = el("span", null, { class: "request-badge" });
   badge.appendChild(el("span", null, { class: "request-badge-dot" }));
-  badge.appendChild(document.createTextNode(t(requestStatusKey(request.status))));
+  // The broker sees the real stage: a Send & take payment request is
+  // "Awaiting payment" (not "Awaiting approval" - the office does not have it
+  // yet), a paid one is "Paid - pending creation", and an approved one is
+  // "Created". Older payloads without `progress` keep the raw status label.
+  badge.appendChild(
+    document.createTextNode(
+      t(requestProgressKey(request) || requestStatusKey(request.status))
+    )
+  );
   if (status === "approved") badge.classList.add("is-approved");
   if (status === "rejected") badge.classList.add("is-rejected");
   host.appendChild(badge);

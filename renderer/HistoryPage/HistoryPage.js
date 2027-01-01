@@ -465,7 +465,7 @@ const HISTORY_COLUMNS = [
   { key: "Annulled", labelKey: "history.columns.status", width: 12 },
   // The actions column: one X per live policy, shown on hover. It has no
   // cell in the Excel export (see historyExportSheet).
-  { key: "AnnulRequest", labelKey: "history.columns.annul", width: 8, actions: true },
+  { key: "AnnulRequest", labelKey: "history.columns.actions", width: 14, actions: true },
 ];
 
 /** The columns this account may see: a hidden-prices account gets no price. */
@@ -628,7 +628,9 @@ function historyTable() {
     }
     for (const column of visibleColumns) {
       if (column.actions) {
-        const cell = el("td", null, { class: "history-annul-cell" });
+        const cell = el("td", null, { class: "history-annul-cell history-actions-cell" });
+        const payButton = historyPayButton(entry);
+        if (payButton) cell.appendChild(payButton);
         const button = historyAnnulButton(entry);
         if (button) cell.appendChild(button);
         tr.appendChild(cell);
@@ -1039,6 +1041,524 @@ async function requestAnnulment(row) {
     toast((err && err.message) || t("history.annulFailed"), "error");
   }
 }
+
+// ---------------------------------------------------------------------------
+// Card payments (Stripe Checkout)
+//
+// A live policy can be paid by card in two ways:
+//
+//   walk-in - the broker opens the hosted Stripe Checkout here (the system
+//             browser on this PC) and the customer types the card at the desk;
+//   remote  - the server creates the same Checkout Session and the broker
+//             sends its link to the customer, who pays from their own phone
+//             or computer.
+//
+// The total comes from the broker's saved card price (the Set Prices tab), so
+// the page never sends an amount. The webhook credits the broker's balance;
+// this dialog only follows the link (open -> paid) and never settles anything.
+// ---------------------------------------------------------------------------
+
+let payDialogOpen = false;
+
+/** Whether a row may be paid by card: a live policy of an account that sees prices. */
+function historyPayable(row) {
+  if (!pricesVisible()) return false;
+  if (historyRowAnnulled(row)) return false;
+  return String((row && row.BlancNumber) || "").trim() !== "";
+}
+
+/** The row's "Take payment" button (opens the card-payment dialog). */
+function historyPayButton(row) {
+  if (!historyPayable(row)) return null;
+  const button = el("button", t("history.payButton"), {
+    class: "history-pay-button",
+    type: "button",
+    title: t("history.payButton"),
+  });
+  // The row itself opens the stored request on click / Enter: paying is a
+  // different action and must not reach the row.
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    promptCardPayment(row);
+  });
+  button.addEventListener("keydown", (event) => event.stopPropagation());
+  return button;
+}
+
+/** "€50,00", or the amount in the policy's own currency (TRY at the border). */
+function formatPaymentMoney(value, currency) {
+  const amount = Number(value);
+  if (!Number.isFinite(amount)) return "";
+  const code = String(currency || "EUR").trim().toUpperCase() || "EUR";
+  if (code === "EUR") return formatEuro(amount, getLang());
+  const locale = getLang() === "en" ? "en-GB" : getLang() === "tr" ? "tr-TR" : "bg-BG";
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: code,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${code}`;
+  }
+}
+
+/** The endpoint that creates a Checkout Session for one of this broker's policies. */
+function checkoutPath(blancNumber) {
+  return `/client/insurances/${encodeURIComponent(String(blancNumber || "").trim())}/checkout`;
+}
+
+/** The broker's own payment links, optionally for one policy. */
+async function loadPaymentLinks(blancNumber) {
+  const query = blancNumber
+    ? `?blancNumber=${encodeURIComponent(String(blancNumber).trim())}`
+    : "";
+  const data = await api(`/client/payment-links${query}`);
+  return Array.isArray(data && data.links) ? data.links : [];
+}
+
+/**
+ * The "Take payment" dialog for one policy: pay on this computer (walk-in) or
+ * send a payment link (remote). The remote link is followed every few seconds
+ * while the dialog is open, so it flips to "Paid" on its own.
+ */
+function promptCardPayment(row) {
+  if (payDialogOpen) return;
+  const blanc = String((row && row.BlancNumber) || "").trim();
+  if (!blanc) return;
+  if (!window.bridge || typeof window.bridge.OpenCheckout !== "function") {
+    toast(t("history.payFailed"), "error");
+    return;
+  }
+  payDialogOpen = true;
+
+  const policy = String((row && row.PolicyNumber) || "").trim();
+  const car = String((row && row.CarNumber) || "").trim();
+  let closed = false;
+  let busy = false;
+  let link = null;
+  let pollTimer = null;
+  let optionButtons = [];
+
+  const backdrop = el("div", null, { class: "confirm-backdrop" });
+  const dialog = el("div", null, {
+    class: "confirm-dialog history-pay-dialog",
+    role: "dialog",
+    "aria-modal": "true",
+    "aria-labelledby": "PayDialogTitle",
+  });
+
+  const header = el("div", null, { class: "confirm-header" });
+  header.appendChild(
+    el("span", "€", { class: "confirm-icon history-pay-icon", "aria-hidden": "true" })
+  );
+  header.appendChild(
+    el("h2", t("history.payTitle"), {
+      class: "confirm-title",
+      id: "PayDialogTitle",
+    })
+  );
+  dialog.appendChild(header);
+  dialog.appendChild(
+    el(
+      "p",
+      fmt(t("history.annulPolicy"), {
+        policy: policy || "—",
+        blanc: blanc || "—",
+        car: car || "—",
+      }),
+      { class: "confirm-message history-pay-policy" }
+    )
+  );
+
+  const body = el("div", null, { class: "history-pay-body" });
+  dialog.appendChild(body);
+  const status = el("p", null, { class: "history-pay-status", role: "status" });
+  dialog.appendChild(status);
+
+  const actions = el("div", null, { class: "confirm-actions" });
+  const closeButton = el("button", t("history.payClose"), {
+    class: "secondary",
+    type: "button",
+  });
+  actions.appendChild(closeButton);
+  dialog.appendChild(actions);
+  backdrop.appendChild(dialog);
+
+  const stopPoll = () => {
+    if (pollTimer) clearInterval(pollTimer);
+    pollTimer = null;
+  };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    stopPoll();
+    document.removeEventListener("keydown", keydown, true);
+    if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+    payDialogOpen = false;
+  };
+  const keydown = (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    close();
+  };
+  closeButton.addEventListener("click", close);
+  backdrop.addEventListener("click", (event) => {
+    if (event.target === backdrop) close();
+  });
+  document.addEventListener("keydown", keydown, true);
+
+  const setOptionsDisabled = (disabled) => {
+    for (const button of optionButtons) button.disabled = disabled;
+  };
+
+  const optionButton = (titleKey, hintKey, onPick) => {
+    const button = el("button", null, {
+      class: "history-pay-option",
+      type: "button",
+    });
+    button.appendChild(
+      el("strong", t(titleKey), { class: "history-pay-option-title" })
+    );
+    button.appendChild(
+      el("span", t(hintKey), { class: "history-pay-option-hint" })
+    );
+    button.addEventListener("click", onPick);
+    return button;
+  };
+
+  const renderStart = () => {
+    body.replaceChildren();
+    body.appendChild(el("p", t("history.payHint"), { class: "history-pay-hint" }));
+    const walkIn = optionButton("history.payWalkIn", "history.payWalkInHint", () => {
+      void startWalkIn();
+    });
+    const remote = optionButton("history.payRemote", "history.payRemoteHint", () => {
+      void startRemote();
+    });
+    optionButtons = [walkIn, remote];
+    body.appendChild(walkIn);
+    body.appendChild(remote);
+  };
+
+  const showOpened = (data) => {
+    body.replaceChildren();
+    body.appendChild(el("p", t("history.payOpened"), { class: "history-pay-opened" }));
+    const amount = formatPaymentMoney(data.totalAmount, data.currency);
+    if (amount) {
+      body.appendChild(
+        el("p", fmt(t("history.payAmount"), { amount }), {
+          class: "history-pay-amount",
+        })
+      );
+    }
+    status.textContent = "";
+    status.className = "history-pay-status";
+  };
+
+  async function copyLinkText(url) {
+    if (!url) return false;
+    try {
+      if (window.bridge && typeof window.bridge.CopyText === "function") {
+        const result = await window.bridge.CopyText(String(url));
+        if (result && result.ok === false) throw new Error(result.error || "");
+      } else if (
+        typeof navigator !== "undefined" &&
+        navigator.clipboard &&
+        typeof navigator.clipboard.writeText === "function"
+      ) {
+        await navigator.clipboard.writeText(String(url));
+      } else {
+        throw new Error(t("history.payLinkCopyFailed"));
+      }
+      toast(t("history.payLinkCopied"), "success");
+      return true;
+    } catch (err) {
+      console.error("Could not copy the payment link:", err);
+      toast(t("history.payLinkCopyFailed"), "error");
+      return false;
+    }
+  }
+
+  async function openCheckout(url) {
+    if (!url) return;
+    try {
+      const result = await window.bridge.OpenCheckout(String(url));
+      if (result && result.ok === false) {
+        toast(result.error || t("history.payFailed"), "error");
+      }
+    } catch (err) {
+      console.error("Could not open Stripe Checkout:", err);
+      toast(t("history.payFailed"), "error");
+    }
+  }
+
+  async function startWalkIn() {
+    if (busy) return;
+    busy = true;
+    setOptionsDisabled(true);
+    status.className = "history-pay-status";
+    status.textContent = t("history.payOpening");
+    try {
+      const data = await api(checkoutPath(blanc), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: "walk_in" }),
+      });
+      if (!data || !data.url) throw new Error(t("history.payFailed"));
+      const opened = await window.bridge.OpenCheckout(String(data.url));
+      if (opened && opened.ok === false) {
+        throw new Error(opened.error || t("history.payFailed"));
+      }
+      busy = false;
+      showOpened(data);
+    } catch (err) {
+      busy = false;
+      setOptionsDisabled(false);
+      console.error("Failed to start the card payment:", err);
+      status.className = "history-pay-status is-error";
+      status.textContent = (err && err.message) || t("history.payFailed");
+    }
+  }
+
+  async function cancelLink() {
+    if (busy || !link || !link.id) return;
+    busy = true;
+    try {
+      const data = await api(`/client/payment-links/${Number(link.id)}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      busy = false;
+      toast(t("history.payLinkCancelledToast"), "success");
+      showLink({ ...link, status: (data && data.status) || "cancelled" });
+    } catch (err) {
+      busy = false;
+      console.error("Could not cancel the payment link:", err);
+      toast((err && err.message) || t("history.payFailed"), "error");
+    }
+  }
+
+  async function createRemoteLink() {
+    if (busy) return;
+    busy = true;
+    stopPoll();
+    status.className = "history-pay-status";
+    status.textContent = t("history.payCreating");
+    try {
+      const data = await api(checkoutPath(blanc), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channel: "remote" }),
+      });
+      if (!data || !data.url) throw new Error(t("history.payFailed"));
+      // Automatic hand-off: copy the new link, close the dialog and stay on the
+      // History dashboard (the copy toast is shown there). Only if the
+      // clipboard fails do we fall back to the link view below.
+      const copied = await copyLinkText(data.url);
+      busy = false;
+      if (copied) {
+        close();
+        return;
+      }
+      showLink({
+        id: data.linkId,
+        url: data.url,
+        totalAmount: data.totalAmount,
+        creditAmount: data.creditAmount,
+        currency: data.currency,
+        expiresAt: data.expiresAt,
+        status: "open",
+        channel: "remote",
+      });
+    } catch (err) {
+      busy = false;
+      console.error("Failed to create the payment link:", err);
+      status.className = "history-pay-status is-error";
+      status.textContent = (err && err.message) || t("history.payFailed");
+      if (link) {
+        if (link.status === "open") startPoll();
+      } else {
+        setOptionsDisabled(false);
+      }
+    }
+  }
+
+  async function startRemote() {
+    if (busy) return;
+    busy = true;
+    setOptionsDisabled(true);
+    status.className = "history-pay-status";
+    status.textContent = t("history.payCreating");
+    let existing = null;
+    try {
+      // A link that is still open for this policy is shown again instead of
+      // making a new one every time the broker opens the dialog.
+      try {
+        const links = await loadPaymentLinks(blanc);
+        existing = links.find(
+          (item) => item.channel === "remote" && item.status === "open" && item.url
+        );
+      } catch (err) {
+        console.warn("Could not read the payment links:", err);
+      }
+      busy = false;
+      if (existing) {
+        // The link was already created earlier: copy that same link and close
+        // the dialog instead of showing it again.
+        const copied = await copyLinkText(existing.url);
+        if (copied) {
+          close();
+          return;
+        }
+        showLink(existing);
+        return;
+      }
+      await createRemoteLink();
+    } catch (err) {
+      busy = false;
+      setOptionsDisabled(false);
+      console.error("Failed to create the payment link:", err);
+      status.className = "history-pay-status is-error";
+      status.textContent = (err && err.message) || t("history.payFailed");
+    }
+  }
+
+  const startPoll = () => {
+    stopPoll();
+    pollTimer = setInterval(() => {
+      void pollLink();
+    }, 4000);
+  };
+
+  async function pollLink() {
+    const shown = link;
+    if (closed || !shown || !shown.id || shown.status !== "open") return;
+    let links;
+    try {
+      links = await loadPaymentLinks(blanc);
+    } catch (err) {
+      return; // a failed poll is quiet: the next one tries again
+    }
+    if (closed || link !== shown) return;
+    const fresh = links.find((item) => Number(item.id) === Number(shown.id));
+    if (!fresh || fresh.status === shown.status) return;
+    const becamePaid = fresh.status === "paid";
+    const becameFailed = fresh.status === "failed";
+    showLink({ ...shown, ...fresh });
+    if (becamePaid) {
+      toast(t("history.payLinkPaid"), "success");
+      void loadHistory();
+    } else if (becameFailed) {
+      toast(t("history.payLinkFailed"), "error");
+    }
+  }
+
+  const showLink = (next) => {
+    link = next;
+    stopPoll();
+    body.replaceChildren();
+    status.className = "history-pay-status";
+    status.textContent = "";
+
+    const amount = formatPaymentMoney(link.totalAmount, link.currency);
+    if (amount) {
+      body.appendChild(
+        el("p", fmt(t("history.payAmount"), { amount }), {
+          class: "history-pay-amount",
+        })
+      );
+    }
+    body.appendChild(el("p", t("history.payLinkHint"), { class: "history-pay-note" }));
+
+    const box = el("div", null, { class: "history-pay-link-box" });
+    // The link itself is the copy control: clicking it puts the URL on the
+    // clipboard and closes the dialog again (the "link copied" note is shown
+    // on the History page). A small always-visible hint inside the field and
+    // the hand cursor say that it can be clicked; no separate Copy link button.
+    const linkUrl = el("code", link.url || "", {
+      class: "history-pay-link-url",
+      role: "button",
+      tabindex: link.url ? "0" : "-1",
+      title: t("history.payLinkClickHint"),
+      "data-copy-hint": t("history.payLinkClickHint"),
+      "aria-label": `${t("history.payLinkCopy")}: ${link.url || ""}`,
+    });
+    const copyUrl = async () => {
+      if (!link.url) return;
+      const copied = await copyLinkText(link.url);
+      if (copied) close();
+    };
+    linkUrl.addEventListener("click", () => void copyUrl());
+    linkUrl.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      void copyUrl();
+    });
+    box.appendChild(linkUrl);
+
+    const linkActions = el("div", null, { class: "history-pay-link-actions" });
+    const openButton = el("button", t("history.payLinkOpen"), {
+      class: "secondary",
+      type: "button",
+    });
+    openButton.addEventListener("click", () => void openCheckout(link.url));
+    const newButton = el("button", t("history.payLinkNew"), {
+      class: "secondary",
+      type: "button",
+    });
+    newButton.addEventListener("click", () => void createRemoteLink());
+    const cancelButton = el("button", t("history.payLinkCancel"), {
+      class: "secondary",
+      type: "button",
+    });
+    cancelButton.addEventListener("click", () => void cancelLink());
+    linkActions.appendChild(openButton);
+    linkActions.appendChild(newButton);
+    linkActions.appendChild(cancelButton);
+    box.appendChild(linkActions);
+    body.appendChild(box);
+
+    const live = el("p", null, { class: "history-pay-link-state", role: "status" });
+    const expiry = el("p", null, { class: "history-pay-link-expiry" });
+    body.appendChild(live);
+    body.appendChild(expiry);
+
+    live.classList.toggle("is-paid", link.status === "paid");
+    live.classList.toggle(
+      "is-bad",
+      link.status === "expired" ||
+        link.status === "cancelled" ||
+        link.status === "failed"
+    );
+    if (link.status === "paid") live.textContent = `✓ ${t("history.payLinkPaid")}`;
+    else if (link.status === "expired") live.textContent = t("history.payLinkExpired");
+    else if (link.status === "cancelled") live.textContent = t("history.payLinkCancelled");
+    else if (link.status === "failed") live.textContent = t("history.payLinkFailed");
+    else live.textContent = t("history.payLinkWaiting");
+    expiry.textContent =
+      link.status === "open" && link.expiresAt
+        ? fmt(t("history.payLinkExpires"), {
+            time: formatDateTime(link.expiresAt),
+          })
+        : "";
+    newButton.hidden = !(
+      link.status === "expired" ||
+      link.status === "cancelled" ||
+      link.status === "failed"
+    );
+    cancelButton.hidden = link.status !== "open";
+    openButton.hidden = link.status === "paid" || link.status === "failed";
+    if (link.status === "open" && link.id) startPoll();
+  };
+
+  renderStart();
+  document.body.appendChild(backdrop);
+}
+
 /** The persistent notice above the table (an archived request), or null. */
 function historyNotice() {
   if (!state.notice) return null;
@@ -1319,4 +1839,3 @@ function init() {
 }
 
 init();
-

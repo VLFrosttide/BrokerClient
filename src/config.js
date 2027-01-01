@@ -54,6 +54,10 @@ export const ALLOWED_PAGES = [
   // (Requests/BrokerBills.js on the server, renderer/BillsPage). Only an account
   // that sees prices is offered the tab; the page refuses politely otherwise.
   "renderer/BillsPage/BillsPage.html",
+  // The broker's own card prices: what his customer pays per vehicle type and
+  // duration, and the credit each price leaves him (Requests/BrokerPrices.js on
+  // the server, renderer/PricesPage). A price-only tab like the bills.
+  "renderer/PricesPage/PricesPage.html",
   // What the office sent to this broker account (Requests/Notifications.js on
   // the server, renderer/NotificationsPage).
   "renderer/NotificationsPage/NotificationsPage.html",

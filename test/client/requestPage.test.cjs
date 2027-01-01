@@ -407,6 +407,25 @@ check("Марка drives the Модел options, and the 'other' inputs follow",
   ok(body.includes("refreshRequiredMarks()"), "the required marks follow the mode");
 });
 
+check("a red-marked field loses its border on the next interaction", () => {
+  const body = functionBody("buildRequestForm");
+  ok(
+    body.includes('field.addEventListener("input", () => setInvalid(definition.key, false))'),
+    "typing in a marked field does not clear its border"
+  );
+  ok(
+    body.includes('field.addEventListener("change", () => setInvalid(definition.key, false))'),
+    "choosing a marked select/date does not clear its border"
+  );
+  ok(
+    /fieldNodes\[definition\.key\] = field;[\s\S]{0,400}field\.addEventListener/.test(body),
+    "the listener must be on the field wrapper so inner date/picker inputs bubble through it"
+  );
+  ok(
+    functionBody("setInvalid").includes('classList.toggle("is-invalid", invalid)'),
+    "is-invalid is the red border class"
+  );
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed > 0) process.exitCode = 1;
-

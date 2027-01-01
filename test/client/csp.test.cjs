@@ -18,6 +18,7 @@ const PAGES = [
   path.join(ROOT, "renderer", "RequestsPage", "RequestsPage.html"),
   path.join(ROOT, "renderer", "HistoryPage", "HistoryPage.html"),
   path.join(ROOT, "renderer", "BillsPage", "BillsPage.html"),
+  path.join(ROOT, "renderer", "PricesPage", "PricesPage.html"),
   path.join(ROOT, "renderer", "NotificationsPage", "NotificationsPage.html"),
   path.join(ROOT, "renderer", "SettingsPage", "SettingsPage.html"),
   path.join(ROOT, "renderer", "RequestPage", "RequestPage.html"),

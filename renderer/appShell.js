@@ -14,6 +14,7 @@ const BROKER_PAGES = {
   requests: "renderer/RequestsPage/RequestsPage.html",
   history: "renderer/HistoryPage/HistoryPage.html",
   bills: "renderer/BillsPage/BillsPage.html",
+  prices: "renderer/PricesPage/PricesPage.html",
   notifications: "renderer/NotificationsPage/NotificationsPage.html",
   settings: "renderer/SettingsPage/SettingsPage.html",
 };
@@ -31,6 +32,15 @@ const BROKER_NAV_ITEMS = [
     key: "bills",
     labelKey: "nav.bills",
     page: BROKER_PAGES.bills,
+    prices: true,
+  },
+  // The broker's own prices: what his customer pays by card for each type of
+  // insurance and the credit it leaves him. Money again, so it follows the
+  // Bills tab's rule - an account without prices never sees the pill.
+  {
+    key: "prices",
+    labelKey: "nav.prices",
+    page: BROKER_PAGES.prices,
     prices: true,
   },
   // What the office sent to this account. `badge: true` draws the unread count

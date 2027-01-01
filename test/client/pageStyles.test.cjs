@@ -24,6 +24,7 @@ const PAGES = [
   path.join(RENDERER, "RequestsPage", "RequestsPage.html"),
   path.join(RENDERER, "HistoryPage", "HistoryPage.html"),
   path.join(RENDERER, "BillsPage", "BillsPage.html"),
+  path.join(RENDERER, "PricesPage", "PricesPage.html"),
   path.join(RENDERER, "NotificationsPage", "NotificationsPage.html"),
   path.join(RENDERER, "SettingsPage", "SettingsPage.html"),
   path.join(RENDERER, "RequestPage", "RequestPage.html"),

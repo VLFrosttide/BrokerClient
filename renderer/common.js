@@ -126,6 +126,7 @@ const I18N = {
     "nav.requests": "Requests",
     "nav.history": "History",
     "nav.bills": "Bills",
+    "nav.prices": "Set Prices",
     "nav.notifications": "Notifications",
     "notifications.title": "Office notifications",
     "notifications.unread": "{n} unread",
@@ -207,6 +208,80 @@ const I18N = {
     "history.annulFailed": "The annulment request could not be sent.",
     "history.annulPendingHint":
       "The office is deciding this annulment. Nothing has been refunded yet.",
+    // Card payments on a policy row (HistoryPage -> promptCardPayment).
+    "history.columns.actions": "Actions",
+    "history.payButton": "Take payment",
+    "history.payTitle": "Card payment",
+    "history.payHint": "How will the customer pay?",
+    "history.payWalkIn": "Pay on this computer",
+    "history.payWalkInHint":
+      "Stripe Checkout opens in the browser on this PC. The customer enters their card details there.",
+    "history.payRemote": "Send a payment link",
+    "history.payRemoteHint":
+      "You send the link to the customer and they pay from their own phone or computer.",
+    "history.payOpening": "Opening Stripe Checkout…",
+    "history.payCreating": "Creating the payment link…",
+    "history.payLinkTitle": "Payment link",
+    "history.payLinkHint":
+      "Send this link to your customer. They pay on Stripe's secure page.",
+    "history.payLinkExpires": "Valid until {time}",
+    "history.payLinkExpired": "This link has expired. Create a new one.",
+    "history.payLinkPaid": "Paid — the money is on your account.",
+    "history.payLinkCancelled": "This link was cancelled.",
+    "history.payLinkFailed": "The payment failed. Create a new link.",
+    "history.payLinkWaiting": "Waiting for payment…",
+    "history.payLinkCopy": "Copy link",
+    "history.payLinkClickHint": "Click to copy",
+    "history.payLinkCopied": "Link copied.",
+    "history.payLinkCopyFailed": "The link could not be copied.",
+    "history.payLinkOpen": "Open",
+    "history.payLinkNew": "New link",
+    "history.payLinkCancel": "Cancel link",
+    "history.payLinkCancelledToast": "The payment link was cancelled.",
+    "history.payAmount": "Customer pays {amount}",
+    "history.payFailed": "The card payment could not be started.",
+    "history.payOpened":
+      "Stripe Checkout is open in your browser. The customer can enter the card details there.",
+    "history.payClose": "Close",
+    // Card pre-payment on an insurance request (RequestPage -> requestPayment.js).
+    "requests.payment.help":
+      "The customer can pay by card before the office creates the policy. The money is credited to your account; the policy price is charged from your balance when the policy is saved.",
+    "requests.payment.paidHint":
+      "The money is on your account. The office can issue the policy now; its price is charged from your balance as usual.",
+    "requests.payment.createdHint":
+      "The customer paid by card and the policy has been created.",
+    "requests.payment.abandoned":
+      "Payment cancelled — the request was not sent.",
+    "requests.payment.abandonFailed":
+      "The request could not be removed. Close the window and try again.",
+    "requests.payment.openHint":
+      "The payment is not confirmed yet. The link stays open until it is paid or expires.",
+    "requests.payment.forRequest": "Request: {subject}",
+    "requests.payment.dialogHint":
+      "The payment is for this request, before any policy exists.",
+    "requests.payment.badgePaid": "Paid by card",
+    "requests.payment.badgeOpen": "Card payment pending",
+    "requests.payment.badgeFailed": "Card payment failed",
+    "requests.payment.badgeExpired": "Card payment expired",
+    "requests.payment.badgeCancelled": "Card payment cancelled",
+    "requests.payment.badgeRefunded": "Refunded",
+    "requests.refund.button": "Request refund",
+    "requests.refund.title": "Request a full refund",
+    "requests.refund.hint":
+      "The customer paid {amount} by card. The office will review the refund. A full refund returns the whole amount to the customer's card; Stripe's card fee stays charged to your balance.",
+    "requests.refund.reason": "Reason for the refund",
+    "requests.refund.placeholder": "Tell the office why this payment should be refunded...",
+    "requests.refund.send": "Send refund request",
+    "requests.refund.cancel": "Cancel",
+    "requests.refund.required": "Please write a reason for the refund.",
+    "requests.refund.sent": "Refund request sent to the office.",
+    "requests.refund.failed": "The refund request could not be sent.",
+    "requests.refund.statusPending": "Refund request pending office approval",
+    "requests.refund.statusProcessing": "Refund approved - Stripe is processing it",
+    "requests.refund.statusRejected": "The office declined the last refund request",
+    "requests.refund.statusFailed": "The Stripe refund failed",
+    "requests.refund.statusRefunded": "Payment refunded in full",
+    "requests.refund.retryHint": "You can send a new refund request with a reason.",
     "history.totalsCount": "Policies:",
     "history.totalsSum": "Total:",
     "history.totalsOtherCurrency":
@@ -260,6 +335,28 @@ const I18N = {
       "Prices are hidden for this account, so there are no bills to show.",
     "bills.notEnabled": "Billing is not switched on yet.",
 
+    // The Set Prices tab (renderer/PricesPage): the broker's own card price per
+    // vehicle type x duration, and the credit it leaves him.
+    "prices.title": "Set Prices",
+    "prices.subtitle":
+      "Set what your customer pays by card for each type of insurance. The price must be more than the insurance price + the Stripe fee - the rest stays on your account as credit.",
+    "prices.columns.type": "Vehicle type",
+    "prices.insurancePrice": "Insurance price: {amount}",
+    "prices.leftover": "Credit: {amount}",
+    "prices.minimum": "At least {amount}",
+    "prices.days": "{n} days",
+    "prices.noInsurancePrice": "No insurance price set",
+    "prices.save": "Save",
+    "prices.saving": "Saving…",
+    "prices.saved": "Prices saved.",
+    "prices.saveFailed": "The prices could not be saved.",
+    "prices.invalidPrice": "Invalid price",
+    "prices.fixErrors": "Fix the marked prices first.",
+    "prices.loading": "Loading the prices…",
+    "prices.error": "The prices could not be loaded.",
+    "prices.hidden":
+      "Prices are hidden for this account, so there are no prices to set.",
+
     "requests.title": "Requests",
     "requests.new": "New request",
     "requests.scan": "Scan",
@@ -280,10 +377,19 @@ const I18N = {
     "requests.pageUnavailable":
       "This computer cannot open the request's page. Close and open the program again.",
     "requests.withdrawn": "Request withdrawn.",
+    "requests.copyPaymentLink": "Copy payment link",
+    "requests.copyPaymentLinkHint": "Copies the open card payment link again",
     "requests.status.pending": "Awaiting approval",
     "requests.status.approved": "Approved",
     "requests.status.rejected": "Rejected",
     "requests.status.cancelled": "Cancelled",
+    // The broker's real stage: payment first, then the office creates the policy.
+    "requests.progress.awaitingPayment": "Awaiting payment",
+    "requests.progress.paidPendingCreation": "Paid — pending creation",
+    "requests.progress.pendingCreation": "Pending creation",
+    "requests.progress.refunded": "Refunded",
+    "requests.progress.created": "Created",
+    "requests.progress.expired": "Expired",
     "requests.messageFromOffice": "Message from the office",
     "requests.unreadOfficeMessage": "New message from the office",
     "requests.you": "You",
@@ -504,6 +610,9 @@ const I18N = {
     "requests.form.tooManyFiles": "You can attach at most {n} files.",
     "requests.form.send": "Send request",
     "requests.form.sending": "Sending…",
+    "requests.form.sendPay": "Send & take payment",
+    "requests.form.payHint":
+      "To take the customer's card payment now, choose “Send & take payment”.",
     "requests.form.sent": "Request sent.",
     "requests.form.resend": "Send again",
     "requests.form.resending": "Sending again…",
@@ -781,6 +890,7 @@ const I18N = {
     "nav.requests": "Заявки",
     "nav.history": "История",
     "nav.bills": "Сметки",
+    "nav.prices": "Цени",
     "nav.notifications": "Известия",
     "notifications.title": "Известия от офиса",
     "notifications.unread": "{n} непрочетени",
@@ -863,6 +973,80 @@ const I18N = {
       "Заявката за анулиране не може да бъде изпратена.",
     "history.annulPendingHint":
       "Офисът решава тази анулация. До решението нищо не е върнато.",
+    // Card payments on a policy row (HistoryPage -> promptCardPayment).
+    "history.columns.actions": "Действия",
+    "history.payButton": "Приеми плащане",
+    "history.payTitle": "Плащане с карта",
+    "history.payHint": "Как ще плати клиентът?",
+    "history.payWalkIn": "Плащане на този компютър",
+    "history.payWalkInHint":
+      "Stripe Checkout се отваря в браузъра на този компютър. Клиентът въвежда данните на картата там.",
+    "history.payRemote": "Изпрати линк за плащане",
+    "history.payRemoteHint":
+      "Изпращате линка на клиента и той плаща от своя телефон или компютър.",
+    "history.payOpening": "Отваряне на Stripe Checkout…",
+    "history.payCreating": "Създаване на линка за плащане…",
+    "history.payLinkTitle": "Линк за плащане",
+    "history.payLinkHint":
+      "Изпратете този линк на клиента. Той плаща на сигурната страница на Stripe.",
+    "history.payLinkExpires": "Валиден до {time}",
+    "history.payLinkExpired": "Този линк е изтекъл. Създайте нов.",
+    "history.payLinkPaid": "Платено — сумата е по вашата сметка.",
+    "history.payLinkCancelled": "Този линк е отменен.",
+    "history.payLinkFailed": "Плащането не успя. Създайте нов линк.",
+    "history.payLinkWaiting": "Изчакване на плащане…",
+    "history.payLinkCopy": "Копирай линка",
+    "history.payLinkClickHint": "Щракнете за копиране",
+    "history.payLinkCopied": "Линкът е копиран.",
+    "history.payLinkCopyFailed": "Линкът не можа да бъде копиран.",
+    "history.payLinkOpen": "Отвори",
+    "history.payLinkNew": "Нов линк",
+    "history.payLinkCancel": "Отмени линка",
+    "history.payLinkCancelledToast": "Линкът за плащане е отменен.",
+    "history.payAmount": "Клиентът плаща {amount}",
+    "history.payFailed": "Плащането с карта не можа да бъде започнато.",
+    "history.payOpened":
+      "Stripe Checkout е отворен в браузъра. Клиентът може да въведе данните на картата там.",
+    "history.payClose": "Затвори",
+    // Card pre-payment on an insurance request (RequestPage -> requestPayment.js).
+    "requests.payment.help":
+      "Клиентът може да плати с карта, преди офисът да издаде полицата. Сумата се кредитира по вашата сметка, а цената на полицата се удържа от баланса ви при записването ѝ.",
+    "requests.payment.paidHint":
+      "Сумата е по вашата сметка. Офисът вече може да издаде полицата; цената ѝ се удържа от баланса ви както обикновено.",
+    "requests.payment.createdHint":
+      "Клиентът плати с карта и полицата е създадена.",
+    "requests.payment.abandoned":
+      "Плащането е отменено — заявката не е изпратена.",
+    "requests.payment.abandonFailed":
+      "Заявката не можа да бъде премахната. Затворете прозореца и опитайте отново.",
+    "requests.payment.openHint":
+      "Плащането още не е потвърдено. Линкът остава активен, докато бъде платен или изтече.",
+    "requests.payment.forRequest": "Заявка: {subject}",
+    "requests.payment.dialogHint":
+      "Плащането е за тази заявка, преди да има полица.",
+    "requests.payment.badgePaid": "Платено с карта",
+    "requests.payment.badgeOpen": "Чака се плащане с карта",
+    "requests.payment.badgeFailed": "Плащането с карта не успя",
+    "requests.payment.badgeExpired": "Плащането с карта изтече",
+    "requests.payment.badgeCancelled": "Плащането с карта е отменено",
+    "requests.payment.badgeRefunded": "Върнато",
+    "requests.refund.button": "Поискай връщане",
+    "requests.refund.title": "Поискай пълно връщане",
+    "requests.refund.hint":
+      "Клиентът плати {amount} с карта. Офисът ще прегледа заявката. Пълното връщане връща цялата сума по картата на клиента; таксата на Stripe остава за вашата сметка.",
+    "requests.refund.reason": "Причина за връщането",
+    "requests.refund.placeholder": "Кажете на офиса защо плащането трябва да бъде върнато...",
+    "requests.refund.send": "Изпрати заявката",
+    "requests.refund.cancel": "Отказ",
+    "requests.refund.required": "Моля, напишете причина за връщането.",
+    "requests.refund.sent": "Заявката за връщане е изпратена към офиса.",
+    "requests.refund.failed": "Заявката за връщане не можа да бъде изпратена.",
+    "requests.refund.statusPending": "Заявката за връщане чака одобрение от офиса",
+    "requests.refund.statusProcessing": "Връщането е одобрено - Stripe го обработва",
+    "requests.refund.statusRejected": "Офисът отхвърли последната заявка за връщане",
+    "requests.refund.statusFailed": "Връщането през Stripe не успя",
+    "requests.refund.statusRefunded": "Плащането е върнато изцяло",
+    "requests.refund.retryHint": "Можете да изпратите нова заявка с причина.",
     "history.totalsCount": "Полици:",
     "history.totalsSum": "Общо:",
     "history.totalsOtherCurrency":
@@ -915,6 +1099,27 @@ const I18N = {
       "За този профил цените са скрити, затова няма сметки за показване.",
     "bills.notEnabled": "Таксуването още не е включено.",
 
+    // The Set Prices tab (renderer/PricesPage).
+    "prices.title": "Моите цени",
+    "prices.subtitle":
+      "Задайте колко плаща клиентът с карта за всеки вид застраховка. Цената трябва да е повече от цената на застраховката + таксата на Stripe – остатъкът остава по сметката ви като кредит.",
+    "prices.columns.type": "Вид МПС",
+    "prices.insurancePrice": "Наша цена: {amount}",
+    "prices.leftover": "Кредит: {amount}",
+    "prices.minimum": "Поне {amount}",
+    "prices.days": "{n} дни",
+    "prices.noInsurancePrice": "Няма зададена цена на застраховката",
+    "prices.save": "Запази",
+    "prices.saving": "Запазване…",
+    "prices.saved": "Цените са запазени.",
+    "prices.saveFailed": "Цените не можаха да бъдат запазени.",
+    "prices.invalidPrice": "Невалидна цена",
+    "prices.fixErrors": "Поправете отбелязаните цени.",
+    "prices.loading": "Зареждане на цените…",
+    "prices.error": "Цените не можаха да бъдат заредени.",
+    "prices.hidden":
+      "Цените са скрити за този акаунт, така че няма какво да се задава.",
+
     "requests.title": "Заявки",
     "requests.new": "Нова заявка",
     "requests.scan": "Сканирай",
@@ -935,10 +1140,19 @@ const I18N = {
     "requests.pageUnavailable":
       "Този компютър не може да отвори страницата на заявката. Затворете и отворете програмата отново.",
     "requests.withdrawn": "Заявката е оттеглена.",
+    "requests.copyPaymentLink": "Копирай линка за плащане",
+    "requests.copyPaymentLinkHint": "Копира отново активния линк за плащане с карта",
     "requests.status.pending": "Чака одобрение",
     "requests.status.approved": "Одобрена",
     "requests.status.rejected": "Отказана",
     "requests.status.cancelled": "Оттеглена",
+    // The broker's real stage: payment first, then the office creates the policy.
+    "requests.progress.awaitingPayment": "Чака плащане",
+    "requests.progress.paidPendingCreation": "Платено — чака създаване",
+    "requests.progress.pendingCreation": "Чака създаване",
+    "requests.progress.refunded": "Върнато",
+    "requests.progress.created": "Създадена",
+    "requests.progress.expired": "Изтекла",
     "requests.messageFromOffice": "Съобщение от офиса",
     "requests.unreadOfficeMessage": "Ново съобщение от офиса",
     "requests.you": "Вие",
@@ -1175,6 +1389,9 @@ const I18N = {
     "requests.form.tooManyFiles": "Може да прикачите най-много {n} файла.",
     "requests.form.send": "Изпрати заявката",
     "requests.form.sending": "Изпращане…",
+    "requests.form.sendPay": "Изпрати и приеми плащане",
+    "requests.form.payHint":
+      "За да вземете плащането с карта на клиента сега, изберете „Изпрати и приеми плащане“.",
     "requests.form.sent": "Заявката е изпратена.",
     "requests.form.resend": "Изпрати отново",
     "requests.form.resending": "Изпращане отново…",
@@ -1453,6 +1670,7 @@ const I18N = {
     "nav.requests": "Talepler",
     "nav.history": "Geçmiş",
     "nav.bills": "Faturalar",
+    "nav.prices": "Fiyatlar",
     "nav.notifications": "Bildirimler",
     "notifications.title": "Ofis bildirimleri",
     "notifications.unread": "{n} okunmamış",
@@ -1535,6 +1753,80 @@ const I18N = {
     "history.annulFailed": "İptal talebi gönderilemedi.",
     "history.annulPendingHint":
       "Ofis bu iptali karara bağlıyor. Henüz bir iade yapılmadı.",
+    // Card payments on a policy row (HistoryPage -> promptCardPayment).
+    "history.columns.actions": "İşlemler",
+    "history.payButton": "Ödeme al",
+    "history.payTitle": "Kart ile ödeme",
+    "history.payHint": "Müşteri nasıl ödeyecek?",
+    "history.payWalkIn": "Bu bilgisayarda öde",
+    "history.payWalkInHint":
+      "Stripe Checkout bu bilgisayarın tarayıcısında açılır. Müşteri kart bilgilerini oraya girer.",
+    "history.payRemote": "Ödeme bağlantısı gönder",
+    "history.payRemoteHint":
+      "Bağlantıyı müşteriye gönderirsiniz; kendi telefonundan veya bilgisayarından öder.",
+    "history.payOpening": "Stripe Checkout açılıyor…",
+    "history.payCreating": "Ödeme bağlantısı oluşturuluyor…",
+    "history.payLinkTitle": "Ödeme bağlantısı",
+    "history.payLinkHint":
+      "Bu bağlantıyı müşterinize gönderin. Stripe'ın güvenli sayfasında öder.",
+    "history.payLinkExpires": "{time} tarihine kadar geçerli",
+    "history.payLinkExpired": "Bu bağlantının süresi doldu. Yeni bir tane oluşturun.",
+    "history.payLinkPaid": "Ödendi — tutar hesabınızda.",
+    "history.payLinkCancelled": "Bu bağlantı iptal edildi.",
+    "history.payLinkFailed": "Ödeme başarısız oldu. Yeni bir bağlantı oluşturun.",
+    "history.payLinkWaiting": "Ödeme bekleniyor…",
+    "history.payLinkCopy": "Bağlantıyı kopyala",
+    "history.payLinkClickHint": "Kopyalamak için tıklayın",
+    "history.payLinkCopied": "Bağlantı kopyalandı.",
+    "history.payLinkCopyFailed": "Bağlantı kopyalanamadı.",
+    "history.payLinkOpen": "Aç",
+    "history.payLinkNew": "Yeni bağlantı",
+    "history.payLinkCancel": "Bağlantıyı iptal et",
+    "history.payLinkCancelledToast": "Ödeme bağlantısı iptal edildi.",
+    "history.payAmount": "Müşteri öder: {amount}",
+    "history.payFailed": "Kart ödemesi başlatılamadı.",
+    "history.payOpened":
+      "Stripe Checkout tarayıcınızda açık. Müşteri kart bilgilerini oraya girebilir.",
+    "history.payClose": "Kapat",
+    // Card pre-payment on an insurance request (RequestPage -> requestPayment.js).
+    "requests.payment.help":
+      "Müşteri, ofis poliçeyi düzenlemeden önce kart ile ödeme yapabilir. Para hesabınıza alacak yazılır; poliçe kaydedilirken poliçe fiyatı bakiyenizden düşülür.",
+    "requests.payment.paidHint":
+      "Para hesabınızda. Ofis poliçeyi artık düzenleyebilir; poliçe fiyatı her zamanki gibi bakiyenizden düşülür.",
+    "requests.payment.createdHint":
+      "Müşteri kart ile ödedi ve poliçe oluşturuldu.",
+    "requests.payment.abandoned":
+      "Ödeme iptal edildi — talep gönderilmedi.",
+    "requests.payment.abandonFailed":
+      "Talep kaldırılamadı. Pencereyi kapatıp yeniden deneyin.",
+    "requests.payment.openHint":
+      "Ödeme henüz onaylanmadı. Bağlantı, ödenene veya süresi dolana kadar açık kalır.",
+    "requests.payment.forRequest": "Talep: {subject}",
+    "requests.payment.dialogHint":
+      "Ödeme, henüz poliçe yokken bu talep içindir.",
+    "requests.payment.badgePaid": "Kart ile ödendi",
+    "requests.payment.badgeOpen": "Kart ödemesi bekleniyor",
+    "requests.payment.badgeFailed": "Kart ödemesi başarısız",
+    "requests.payment.badgeExpired": "Kart ödemesinin süresi doldu",
+    "requests.payment.badgeCancelled": "Kart ödemesi iptal edildi",
+    "requests.payment.badgeRefunded": "İade edildi",
+    "requests.refund.button": "İade talep et",
+    "requests.refund.title": "Tam iade talep et",
+    "requests.refund.hint":
+      "Müşteri kart ile {amount} ödedi. Ofis iade talebini inceleyecek. Tam iade tutarın tamamını müşterinin kartına geri öder; Stripe kart ücreti bakiyenizde kalır.",
+    "requests.refund.reason": "İade nedeni",
+    "requests.refund.placeholder": "Bu ödemenin neden iade edilmesi gerektiğini ofise yazın...",
+    "requests.refund.send": "İade talebini gönder",
+    "requests.refund.cancel": "Vazgeç",
+    "requests.refund.required": "Lütfen iade için bir neden yazın.",
+    "requests.refund.sent": "İade talebi ofise gönderildi.",
+    "requests.refund.failed": "İade talebi gönderilemedi.",
+    "requests.refund.statusPending": "İade talebi ofis onayını bekliyor",
+    "requests.refund.statusProcessing": "İade onaylandı - Stripe işliyor",
+    "requests.refund.statusRejected": "Ofis son iade talebini reddetti",
+    "requests.refund.statusFailed": "Stripe iadesi başarısız oldu",
+    "requests.refund.statusRefunded": "Ödeme tamamen iade edildi",
+    "requests.refund.retryHint": "Nedenini yazarak yeni bir iade talebi gönderebilirsiniz.",
     "history.totalsCount": "Poliçe:",
     "history.totalsSum": "Toplam:",
     "history.totalsOtherCurrency":
@@ -1587,6 +1879,27 @@ const I18N = {
       "Bu hesapta fiyatlar gizli, bu yüzden gösterilecek fatura yok.",
     "bills.notEnabled": "Faturalama henüz açık değil.",
 
+    // The Set Prices tab (renderer/PricesPage).
+    "prices.title": "Fiyatlarım",
+    "prices.subtitle":
+      "Her sigorta türü için müşterinin kartla ödeyeceği tutarı belirleyin. Fiyat, sigorta fiyatı + Stripe ücretinden fazla olmalıdır – kalan kısım hesabınızda kredi olarak kalır.",
+    "prices.columns.type": "Araç türü",
+    "prices.insurancePrice": "Sigorta fiyatı: {amount}",
+    "prices.leftover": "Kredi: {amount}",
+    "prices.minimum": "En az {amount}",
+    "prices.days": "{n} gün",
+    "prices.noInsurancePrice": "Sigorta fiyatı tanımlı değil",
+    "prices.save": "Kaydet",
+    "prices.saving": "Kaydediliyor…",
+    "prices.saved": "Fiyatlar kaydedildi.",
+    "prices.saveFailed": "Fiyatlar kaydedilemedi.",
+    "prices.invalidPrice": "Geçersiz fiyat",
+    "prices.fixErrors": "Önce işaretli fiyatları düzeltin.",
+    "prices.loading": "Fiyatlar yükleniyor…",
+    "prices.error": "Fiyatlar yüklenemedi.",
+    "prices.hidden":
+      "Fiyatlar bu hesap için gizli, ayarlanacak fiyat yok.",
+
     "requests.title": "Talepler",
     "requests.new": "Yeni talep",
     "requests.scan": "Tara",
@@ -1607,10 +1920,19 @@ const I18N = {
     "requests.pageUnavailable":
       "Bu bilgisayar talebin sayfasını açamıyor. Programı kapatıp yeniden açın.",
     "requests.withdrawn": "Talep geri çekildi.",
+    "requests.copyPaymentLink": "Ödeme bağlantısını kopyala",
+    "requests.copyPaymentLinkHint": "Açık kart ödeme bağlantısını yeniden kopyalar",
     "requests.status.pending": "Onay bekliyor",
     "requests.status.approved": "Onaylandı",
     "requests.status.rejected": "Reddedildi",
     "requests.status.cancelled": "Geri çekildi",
+    // The broker's real stage: payment first, then the office creates the policy.
+    "requests.progress.awaitingPayment": "Ödeme bekleniyor",
+    "requests.progress.paidPendingCreation": "Ödendi — oluşturma bekliyor",
+    "requests.progress.pendingCreation": "Oluşturma bekliyor",
+    "requests.progress.refunded": "İade edildi",
+    "requests.progress.created": "Oluşturuldu",
+    "requests.progress.expired": "Süresi doldu",
     "requests.messageFromOffice": "Ofisten mesaj",
     "requests.unreadOfficeMessage": "Ofisten yeni mesaj",
     "requests.you": "Siz",
@@ -1836,6 +2158,9 @@ const I18N = {
     "requests.form.tooManyFiles": "En fazla {n} dosya ekleyebilirsiniz.",
     "requests.form.send": "Talebi gönder",
     "requests.form.sending": "Gönderiliyor…",
+    "requests.form.sendPay": "Gönder ve ödeme al",
+    "requests.form.payHint":
+      "Müşterinin kart ödemesini şimdi almak için “Gönder ve ödeme al”ı seçin.",
     "requests.form.sent": "Talep gönderildi.",
     "requests.form.resend": "Tekrar gönder",
     "requests.form.resending": "Tekrar gönderiliyor…",
@@ -2886,4 +3211,3 @@ function buildLangSwitch(onChange) {
   }
   return { node: group, sync };
 }
-
