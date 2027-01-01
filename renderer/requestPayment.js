@@ -225,6 +225,30 @@ function promptRequestRefund(request) {
       class: "confirm-message request-refund-hint",
     })
   );
+  const faultLabel = el("label", t("requests.refund.fault"), {
+    class: "request-refund-label",
+    for: "RequestRefundFault",
+  });
+  dialog.appendChild(faultLabel);
+  const faultSelect = el("select", null, {
+    class: "request-refund-fault",
+    id: "RequestRefundFault",
+  });
+  for (const fault of ["broker", "worker", "client", "none"]) {
+    faultSelect.appendChild(
+      el("option", t(`requests.refund.fault.${fault}`), { value: fault })
+    );
+  }
+  dialog.appendChild(faultSelect);
+  const faultHint = el("p", t("requests.refund.fault.brokerHint"), {
+    class: "request-refund-fault-hint",
+  });
+  faultSelect.addEventListener("change", () => {
+    faultHint.textContent = t(
+      `requests.refund.fault.${faultSelect.value || "none"}Hint`
+    );
+  });
+  dialog.appendChild(faultHint);
   const label = el("label", t("requests.refund.reason"), {
     class: "request-refund-label",
     for: "RequestRefundReason",
@@ -290,7 +314,7 @@ function promptRequestRefund(request) {
       await api(`/client/requests/${requestId}/refund-request`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason }),
+        body: JSON.stringify({ reason, fault: faultSelect.value || "none" }),
       });
       busy = false;
       closed = true;

@@ -842,6 +842,30 @@ function promptAnnulmentReason(row) {
     });
     label.appendChild(textarea);
     dialog.appendChild(label);
+    const faultLabel = el("label", t("requests.refund.fault"), {
+      class: "history-annul-label",
+      for: "AnnulFaultInput",
+    });
+    const faultSelect = el("select", null, {
+      id: "AnnulFaultInput",
+      class: "request-refund-fault",
+    });
+    for (const fault of ["broker", "worker", "client", "none"]) {
+      faultSelect.appendChild(
+        el("option", t(`requests.refund.fault.${fault}`), { value: fault })
+      );
+    }
+    faultLabel.appendChild(faultSelect);
+    dialog.appendChild(faultLabel);
+    const faultHint = el("p", t("requests.refund.fault.brokerHint"), {
+      class: "request-refund-fault-hint",
+    });
+    faultSelect.addEventListener("change", () => {
+      faultHint.textContent = t(
+        `requests.refund.fault.${faultSelect.value || "none"}Hint`
+      );
+    });
+    dialog.appendChild(faultHint);
 
     // --- Photos -------------------------------------------------------------
     // Optional: an annulment without a picture is still a valid request, so
@@ -969,7 +993,11 @@ function promptAnnulmentReason(row) {
     sendButton.addEventListener("click", () => {
       const reason = textarea.value.trim();
       if (!reason) return;
-      close({ reason, documents: pickedFiles.slice() });
+      close({
+        reason,
+        documents: pickedFiles.slice(),
+        fault: faultSelect.value || "none",
+      });
     });
     actions.appendChild(cancelButton);
     actions.appendChild(sendButton);
@@ -1019,6 +1047,7 @@ async function requestAnnulment(row) {
       body: JSON.stringify({
         blancNumber,
         reason: answer.reason,
+        fault: answer.fault,
         // Optional: the photos the broker attached. The server keeps them as
         // the card's documents, which the office decides the annulment with.
         documents: answer.documents,

@@ -44,7 +44,7 @@ check("the refund dialog requires a reason and sends it to the server", () => {
   ok(PAY.includes("String(input.value || \"\").trim()"));
   ok(PAY.includes("requests.refund.required"));
   ok(PAY.includes("/refund-request"));
-  ok(PAY.includes("JSON.stringify({ reason })"));
+  ok(PAY.includes("JSON.stringify({ reason, fault: faultSelect.value || \"none\" })"));
   ok(PAY.includes('toast(t("requests.refund.sent"), "success")'));
   ok(PAY.includes("requests.refund.statusPending"));
 });

@@ -282,6 +282,19 @@ const I18N = {
     "requests.refund.statusFailed": "The Stripe refund failed",
     "requests.refund.statusRefunded": "Payment refunded in full",
     "requests.refund.retryHint": "You can send a new refund request with a reason.",
+    "requests.refund.fault": "Who is at fault? (the office decides)",
+    "requests.refund.fault.broker": "Broker fault - broker pays all fees",
+    "requests.refund.fault.worker": "Employee fault - employee salary pays all fees",
+    "requests.refund.fault.client": "Client fault - client gets a partial refund and pays all fees",
+    "requests.refund.fault.none": "No fault - no fee",
+    "requests.refund.fault.brokerHint":
+      "The client gets the full amount back. Stripe's fee and the annulment fee are charged to the broker.",
+    "requests.refund.fault.workerHint":
+      "The client gets the full amount back. Stripe's fee and the annulment fee are docked from the employee's salary.",
+    "requests.refund.fault.clientHint":
+      "The client's refund is reduced by the annulment fee and the unreturned Stripe fee.",
+    "requests.refund.fault.noneHint":
+      "The client gets the full amount back and no annulment fee is charged.",
     "history.totalsCount": "Policies:",
     "history.totalsSum": "Total:",
     "history.totalsOtherCurrency":
@@ -1047,6 +1060,19 @@ const I18N = {
     "requests.refund.statusFailed": "Връщането през Stripe не успя",
     "requests.refund.statusRefunded": "Плащането е върнато изцяло",
     "requests.refund.retryHint": "Можете да изпратите нова заявка с причина.",
+    "requests.refund.fault": "Кой е виновен? (офисът решава)",
+    "requests.refund.fault.broker": "Виновен брокер - брокерът плаща всички такси",
+    "requests.refund.fault.worker": "Виновен служител - всички такси се удържат от заплатата",
+    "requests.refund.fault.client": "Виновен клиент - клиентът получава частично връщане и понася всички такси",
+    "requests.refund.fault.none": "Без вина - без такса",
+    "requests.refund.fault.brokerHint":
+      "Клиентът получава цялата сума. Таксата на Stripe и таксата за анулиране се зареждат на брокера.",
+    "requests.refund.fault.workerHint":
+      "Клиентът получава цялата сума. Таксата на Stripe и таксата за анулиране се удържат от заплатата на служителя.",
+    "requests.refund.fault.clientHint":
+      "Връщането към клиента се намалява с таксата за анулиране и невърнатата такса на Stripe.",
+    "requests.refund.fault.noneHint":
+      "Клиентът получава цялата сума и не се начислява такса за анулиране.",
     "history.totalsCount": "Полици:",
     "history.totalsSum": "Общо:",
     "history.totalsOtherCurrency":
@@ -1827,6 +1853,19 @@ const I18N = {
     "requests.refund.statusFailed": "Stripe iadesi başarısız oldu",
     "requests.refund.statusRefunded": "Ödeme tamamen iade edildi",
     "requests.refund.retryHint": "Nedenini yazarak yeni bir iade talebi gönderebilirsiniz.",
+    "requests.refund.fault": "Kimin hatası? (ofis karar verir)",
+    "requests.refund.fault.broker": "Broker hatası - tüm ücretleri broker öder",
+    "requests.refund.fault.worker": "Personel hatası - tüm ücretler maaştan kesilir",
+    "requests.refund.fault.client": "Müşteri hatası - kısmi iade alır ve tüm ücretleri öder",
+    "requests.refund.fault.none": "Hata yok - ücret yok",
+    "requests.refund.fault.brokerHint":
+      "Müşteri tüm tutarı geri alır. Stripe ücreti ve iptal ücreti brokera yazılır.",
+    "requests.refund.fault.workerHint":
+      "Müşteri tüm tutarı geri alır. Stripe ücreti ve iptal ücreti çalışanın maaşından kesilir.",
+    "requests.refund.fault.clientHint":
+      "Müşterinin iadesi iptal ücreti ve geri ödenmeyen Stripe ücreti kadar azaltılır.",
+    "requests.refund.fault.noneHint":
+      "Müşteri tüm tutarı geri alır ve iptal ücreti alınmaz.",
     "history.totalsCount": "Poliçe:",
     "history.totalsSum": "Toplam:",
     "history.totalsOtherCurrency":

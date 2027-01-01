@@ -365,6 +365,23 @@ body {
   font-weight: 600;
   color: var(--muted);
 }
+.request-refund-fault {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--border, #2c3b57);
+  border-radius: 8px;
+  background: rgba(8, 15, 29, 0.5);
+  color: var(--text);
+  font: inherit;
+}
+.request-refund-fault-hint {
+  min-height: 32px;
+  margin: 6px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
 .history-annul-textarea {
   width: 100%;
   min-height: 96px;
