@@ -268,7 +268,7 @@ const I18N = {
     "requests.refund.button": "Request refund",
     "requests.refund.title": "Request a full refund",
     "requests.refund.hint":
-      "The customer paid {amount} by card. The office will review the refund. A full refund returns the whole amount to the customer's card; Stripe's card fee stays charged to your balance.",
+      "The customer paid {amount} by card. The office decides the fault and the refund. The unreturned Stripe fee is the only fee before a policy exists; an issued policy also follows the annulment fee rules.",
     "requests.refund.reason": "Reason for the refund",
     "requests.refund.placeholder": "Tell the office why this payment should be refunded...",
     "requests.refund.send": "Send refund request",
@@ -288,13 +288,13 @@ const I18N = {
     "requests.refund.fault.client": "Client fault - client gets a partial refund and pays all fees",
     "requests.refund.fault.none": "No fault - no fee",
     "requests.refund.fault.brokerHint":
-      "The client gets the full amount back. Stripe's fee and the annulment fee are charged to the broker.",
+      "The client gets the full amount back. The unreturned Stripe fee and, if a policy was issued, the annulment fee are charged to the broker.",
     "requests.refund.fault.workerHint":
-      "The client gets the full amount back. Stripe's fee and the annulment fee are docked from the employee's salary.",
+      "Only for an issued policy: the client gets the full amount back. The unreturned Stripe fee and the annulment fee are docked from the employee's salary.",
     "requests.refund.fault.clientHint":
-      "The client's refund is reduced by the annulment fee and the unreturned Stripe fee.",
+      "The client gets a partial refund, reduced by the unreturned Stripe fee and, if a policy was issued, the annulment fee.",
     "requests.refund.fault.noneHint":
-      "The client gets the full amount back and no annulment fee is charged.",
+      "The client gets the full amount back, no annulment fee is charged, and the office absorbs the unreturned Stripe fee.",
     "history.totalsCount": "Policies:",
     "history.totalsSum": "Total:",
     "history.totalsOtherCurrency":
@@ -1046,7 +1046,7 @@ const I18N = {
     "requests.refund.button": "Поискай връщане",
     "requests.refund.title": "Поискай пълно връщане",
     "requests.refund.hint":
-      "Клиентът плати {amount} с карта. Офисът ще прегледа заявката. Пълното връщане връща цялата сума по картата на клиента; таксата на Stripe остава за вашата сметка.",
+      "Клиентът плати {amount} с карта. Офисът решава вината и връщането. Невърнатата такса на Stripe е единствената такса преди да има полица; при издадена полица важат и правилата за такса анулиране.",
     "requests.refund.reason": "Причина за връщането",
     "requests.refund.placeholder": "Кажете на офиса защо плащането трябва да бъде върнато...",
     "requests.refund.send": "Изпрати заявката",
@@ -1066,13 +1066,13 @@ const I18N = {
     "requests.refund.fault.client": "Виновен клиент - клиентът получава частично връщане и понася всички такси",
     "requests.refund.fault.none": "Без вина - без такса",
     "requests.refund.fault.brokerHint":
-      "Клиентът получава цялата сума. Таксата на Stripe и таксата за анулиране се зареждат на брокера.",
+      "Клиентът получава цялата сума. Невърнатата такса на Stripe и, ако има издадена полица, таксата за анулиране се зареждат на брокера.",
     "requests.refund.fault.workerHint":
-      "Клиентът получава цялата сума. Таксата на Stripe и таксата за анулиране се удържат от заплатата на служителя.",
+      "Само при издадена полица: клиентът получава цялата сума. Невърнатата такса на Stripe и таксата за анулиране се удържат от заплатата на служителя.",
     "requests.refund.fault.clientHint":
-      "Връщането към клиента се намалява с таксата за анулиране и невърнатата такса на Stripe.",
+      "Клиентът получава частично връщане, намалено с невърнатата такса на Stripe и, ако има издадена полица, с таксата за анулиране.",
     "requests.refund.fault.noneHint":
-      "Клиентът получава цялата сума и не се начислява такса за анулиране.",
+      "Клиентът получава цялата сума, не се начислява такса за анулиране, а невърнатата такса на Stripe остава за офиса.",
     "history.totalsCount": "Полици:",
     "history.totalsSum": "Общо:",
     "history.totalsOtherCurrency":
@@ -1839,7 +1839,7 @@ const I18N = {
     "requests.refund.button": "İade talep et",
     "requests.refund.title": "Tam iade talep et",
     "requests.refund.hint":
-      "Müşteri kart ile {amount} ödedi. Ofis iade talebini inceleyecek. Tam iade tutarın tamamını müşterinin kartına geri öder; Stripe kart ücreti bakiyenizde kalır.",
+      "Müşteri kart ile {amount} ödedi. Hatayı ve iadeyi ofis belirler. Poliçe yokken tek ücret geri ödenmeyen Stripe ücretidir; poliçe varsa iptal ücreti kuralları da uygulanır.",
     "requests.refund.reason": "İade nedeni",
     "requests.refund.placeholder": "Bu ödemenin neden iade edilmesi gerektiğini ofise yazın...",
     "requests.refund.send": "İade talebini gönder",
@@ -1859,13 +1859,13 @@ const I18N = {
     "requests.refund.fault.client": "Müşteri hatası - kısmi iade alır ve tüm ücretleri öder",
     "requests.refund.fault.none": "Hata yok - ücret yok",
     "requests.refund.fault.brokerHint":
-      "Müşteri tüm tutarı geri alır. Stripe ücreti ve iptal ücreti brokera yazılır.",
+      "Müşteri tüm tutarı geri alır. Geri ödenmeyen Stripe ücreti ve poliçe varsa iptal ücreti brokera yazılır.",
     "requests.refund.fault.workerHint":
-      "Müşteri tüm tutarı geri alır. Stripe ücreti ve iptal ücreti çalışanın maaşından kesilir.",
+      "Yalnızca poliçe varsa: müşteri tüm tutarı geri alır. Geri ödenmeyen Stripe ücreti ve iptal ücreti çalışanın maaşından kesilir.",
     "requests.refund.fault.clientHint":
-      "Müşterinin iadesi iptal ücreti ve geri ödenmeyen Stripe ücreti kadar azaltılır.",
+      "Müşteri kısmi iade alır; iadesi geri ödenmeyen Stripe ücreti ve poliçe varsa iptal ücreti kadar azaltılır.",
     "requests.refund.fault.noneHint":
-      "Müşteri tüm tutarı geri alır ve iptal ücreti alınmaz.",
+      "Müşteri tüm tutarı geri alır, iptal ücreti alınmaz ve geri ödenmeyen Stripe ücreti ofiste kalır.",
     "history.totalsCount": "Poliçe:",
     "history.totalsSum": "Toplam:",
     "history.totalsOtherCurrency":

@@ -234,7 +234,7 @@ function promptRequestRefund(request) {
     class: "request-refund-fault",
     id: "RequestRefundFault",
   });
-  for (const fault of ["broker", "worker", "client", "none"]) {
+  for (const fault of ["broker", "client", "none"]) {
     faultSelect.appendChild(
       el("option", t(`requests.refund.fault.${fault}`), { value: fault })
     );
